@@ -3,6 +3,7 @@ import { SHOP_NAME, HOTLINE, SHOP_EMAIL, SHOP_ADDRESS } from '../config.js';
 import { icon, escapeHtml, qs } from '../utils/dom.js';
 import { getCurrentUser, logout } from '../services/auth.js';
 import { getCartCount } from '../services/cart.js';
+import { initCustomerChat } from './chat-widget.js';
 
 const NAV_LINKS = [
   { href: '/banh-kem/banh-sinh-nhat', label: 'Bánh sinh nhật' },
@@ -146,4 +147,5 @@ export function initLayout() {
   updateCartCount();
   window.addEventListener('cart:changed', updateCartCount);
   window.addEventListener('storage', updateCartCount); // đồng bộ giữa các tab
+  initCustomerChat();
 }
