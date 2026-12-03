@@ -217,6 +217,7 @@
 @media (min-width: 56rem) { .cart-layout { grid-template-columns: 1.5fr 1fr; } }
 .cart-list { display: grid; gap: var(--space-4); }
 .cart-item { display: grid; gap: var(--space-4); grid-template-columns: 5.5rem 1fr; padding: var(--space-4); background: var(--surface); border: 2px solid var(--border); border-radius: var(--radius-card); box-shadow: var(--shadow-box); }
+.cart-item > * { min-width: 0; }
 .cart-item-img { width: 5.5rem; aspect-ratio: 4 / 5; object-fit: cover; border-radius: var(--radius-field); border: 1px solid var(--border); }
 .cart-item-head { display: flex; justify-content: space-between; gap: var(--space-2); align-items: flex-start; }
 .cart-item-title { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-lg); color: var(--text); text-decoration: none; }

@@ -46,6 +46,8 @@
 
 .admin-mobile-toggle { display: inline-grid; }
 .admin-desktop-toggle { display: none; }
+.admin-user-badge { display: none; max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (min-width: 40rem) { .admin-user-badge { display: inline-flex; } }
 @media (min-width: 64rem) { .admin-mobile-toggle { display: none; } .admin-desktop-toggle { display: inline-grid; } }
 
 /* Drawer mobile admin bằng <dialog> */

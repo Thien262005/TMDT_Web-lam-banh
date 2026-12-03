@@ -99,7 +99,7 @@ export function initAdminLayout(pageTitle = 'Quản trị') {
         </div>
         <div class="row" style="gap:.5rem">
           <button type="button" class="icon-btn" id="admin-theme-btn" aria-label="Đổi giao diện sáng tối"></button>
-          <span class="badge">${escapeHtml(user.fullName)}</span>
+          <span class="badge admin-user-badge">${escapeHtml(user.fullName)}</span>
         </div>
       </header>
       <main id="main" tabindex="-1" class="admin-content"></main>

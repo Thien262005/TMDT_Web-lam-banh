@@ -74,7 +74,15 @@ if (admin) {
   }
 
   async function loadRows() {
-    const res = await adminListOrders(state);
+    qs('#orders-table').innerHTML = '<div class="skeleton" style="height:10rem;margin:1rem"></div>';
+    let res;
+    try {
+      res = await adminListOrders(state);
+    } catch (error) {
+      qs('#orders-table').innerHTML = `<div class="state-box" style="border:0">${icon('error')}<p>Không tải được danh sách đơn hàng.</p><button type="button" class="btn btn-secondary" id="ord-retry">Thử lại</button></div>`;
+      qs('#ord-retry').addEventListener('click', loadRows);
+      return;
+    }
     if (res.items.length === 0) {
       qs('#orders-table').innerHTML = `<div class="state-box" style="border:0">${icon('receipt_long')}<p class="muted">Không có đơn hàng nào khớp bộ lọc.</p></div>`;
       qs('#orders-pagination').innerHTML = '';

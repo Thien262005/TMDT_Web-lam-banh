@@ -4,7 +4,7 @@ import { productCardHtml, productSkeletonHtml } from '../../components/product-c
 import { showToast } from '../../components/toast.js';
 import { listCategories, listProducts } from '../../services/products.js';
 import { listPublicCoupons } from '../../services/coupons.js';
-import { listTestimonials, subscribeNewsletter } from '../../services/settings.js';
+import { listTestimonials, subscribeNewsletter, listBanners } from '../../services/settings.js';
 import { escapeHtml, icon, qs, starsHtml } from '../../utils/dom.js';
 import { validateEmail, validateForm, attachLiveValidation } from '../../utils/validate.js';
 
@@ -101,8 +101,27 @@ newsletterForm.addEventListener('submit', async (event) => {
   }
 });
 
+async function loadPromoBanner() {
+  const box = qs('#home-banner');
+  try {
+    const banners = await listBanners();
+    const promo = banners.find((b) => b.order >= 3) || banners[banners.length - 1];
+    if (!promo) return;
+    box.innerHTML = `
+      <img src="${escapeHtml(promo.image)}" alt="" width="1600" height="900" loading="lazy">
+      <div class="promo-main-body">
+        <h3>${escapeHtml(promo.title)}</h3>
+        <p>${escapeHtml(promo.subtitle)}</p>
+        <a class="btn btn-berry" href="${escapeHtml(promo.link)}">Xem ưu đãi</a>
+      </div>`;
+  } catch (error) {
+    /* giữ nội dung mặc định trong HTML */
+  }
+}
+
 loadCategories();
 loadProductRow('#home-bestsellers', { featured: 'bestseller', pageSize: 4, sort: 'popular' });
 loadProductRow('#home-new', { featured: 'new', pageSize: 4, sort: 'newest' });
+loadPromoBanner();
 loadCoupons();
 loadTestimonials();

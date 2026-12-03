@@ -34,7 +34,15 @@ if (admin) {
   }
 
   async function loadTable() {
-    const res = await adminListProducts(state);
+    qs('#products-table').innerHTML = '<div class="skeleton" style="height:10rem;margin:1rem"></div>';
+    let res;
+    try {
+      res = await adminListProducts(state);
+    } catch (error) {
+      qs('#products-table').innerHTML = `<div class="state-box" style="border:0">${icon('error')}<p>Không tải được danh sách bánh.</p><button type="button" class="btn btn-secondary" id="prod-retry">Thử lại</button></div>`;
+      qs('#prod-retry').addEventListener('click', loadTable);
+      return;
+    }
     currentItems = res.items;
     const catMap = Object.fromEntries(categories.map((c) => [c.slug, c.name]));
 

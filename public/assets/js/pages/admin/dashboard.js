@@ -88,7 +88,14 @@ if (admin) {
   }
 
   async function refresh() {
-    lastData = await getDashboardStats({ range, groupBy });
+    qs('#kpi-grid').innerHTML = '<div class="skeleton" style="height:6rem"></div><div class="skeleton" style="height:6rem"></div><div class="skeleton" style="height:6rem"></div><div class="skeleton" style="height:6rem"></div>';
+    try {
+      lastData = await getDashboardStats({ range, groupBy });
+    } catch (error) {
+      qs('#kpi-grid').innerHTML = `<div class="state-box" style="grid-column:1/-1">${icon('error')}<p>Không tải được dữ liệu thống kê.</p><button type="button" class="btn btn-secondary" id="dash-retry">Thử lại</button></div>`;
+      qs('#dash-retry').addEventListener('click', refresh);
+      return;
+    }
     const { kpis, statusCounts, topProducts, recentOrders } = lastData;
 
     qs('#kpi-grid').innerHTML = `
