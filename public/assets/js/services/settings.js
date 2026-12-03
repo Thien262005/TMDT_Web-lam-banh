@@ -21,3 +21,13 @@ export async function listTestimonials() {
   await wait(80);
   return db.getTable('testimonials');
 }
+
+// Ðang ký nh?n b?n tin. Mock: luu danh sách email vào localStorage.
+export async function subscribeNewsletter(email) {
+  if (!USE_MOCK) return http.post('/newsletter', { email });
+  await wait(300);
+  const list = JSON.parse(localStorage.getItem('tbm_newsletter') || '[]');
+  if (!list.includes(email)) list.push(email);
+  localStorage.setItem('tbm_newsletter', JSON.stringify(list));
+  return { ok: true };
+}
