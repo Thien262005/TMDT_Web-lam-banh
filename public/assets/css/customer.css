@@ -225,3 +225,20 @@
 .coupon-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
 .coupon-chip { padding: 0.25rem 0.75rem; min-height: 2.25rem; border: 1px dashed var(--caramel-600); border-radius: var(--radius-pill); background: var(--cream-50); color: var(--caramel-700); font-size: var(--fs-sm); font-weight: 600; }
 .coupon-chip:hover { background: var(--cream-100); }
+
+/* ===== Tài khoản & xác thực ===== */
+.auth-box { max-width: 28rem; margin-inline: auto; }
+.demo-accounts { padding: var(--space-3) var(--space-4); border-radius: var(--radius-field); background: var(--surface-soft); border: 1px dashed var(--caramel-600); font-size: var(--fs-sm); }
+.account-layout { display: grid; gap: var(--space-6); align-items: start; }
+@media (min-width: 56rem) { .account-layout { grid-template-columns: 15rem 1fr; } }
+.account-nav { display: flex; flex-direction: column; gap: var(--space-1); }
+.account-nav button, .account-nav a {
+  display: flex; align-items: center; gap: var(--space-2); min-height: 2.75rem; padding: 0 var(--space-4);
+  border: 0; border-radius: var(--radius-field); background: transparent; color: var(--text); text-decoration: none;
+  font-weight: 500; text-align: left;
+}
+.account-nav button:hover, .account-nav a:hover { background: var(--surface-soft); }
+.account-nav button[aria-selected='true'] { background: var(--cream-100); color: var(--caramel-700); font-weight: 700; }
+.address-grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); }
+.address-card { padding: var(--space-4); border: 2px solid var(--border); border-radius: var(--radius-card); background: var(--surface); display: flex; flex-direction: column; gap: var(--space-2); }
+.address-card.is-default { border-color: var(--primary); }

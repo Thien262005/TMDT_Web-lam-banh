@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tài khoản của tôi | Tiệm Bánh Mây</title>
+  <meta name="description" content="Quản lý thông tin cá nhân, mật khẩu và sổ địa chỉ giao hàng.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#fff8ec">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0..1,0&display=block">
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+  <link rel="stylesheet" href="/assets/css/customer.css">
+</head>
+<body class="page-layout">
+  <a class="skip-link" href="#main">Bỏ qua, đến nội dung chính</a>
+  <header class="site-header" id="site-header"></header>
+  <main id="main" tabindex="-1">
+    <div class="page-title-bar">
+      <div class="container">
+        <nav class="breadcrumb" aria-label="Đường dẫn">
+          <ol><li><a href="/">Trang chủ</a></li><li><span aria-current="page">Tài khoản</span></li></ol>
+        </nav>
+        <h1>Tài khoản của tôi</h1>
+        <p id="account-welcome"></p>
+      </div>
+    </div>
+
+    <div class="container section account-layout">
+      <aside class="card" style="padding:var(--space-3)">
+        <nav class="account-nav" aria-label="Mục tài khoản" role="tablist">
+          <button type="button" role="tab" aria-selected="true" data-tab="profile"><span class="material-symbols-outlined icon-sm" aria-hidden="true">person</span>Thông tin cá nhân</button>
+          <button type="button" role="tab" aria-selected="false" data-tab="addresses"><span class="material-symbols-outlined icon-sm" aria-hidden="true">location_on</span>Sổ địa chỉ</button>
+          <button type="button" role="tab" aria-selected="false" data-tab="password"><span class="material-symbols-outlined icon-sm" aria-hidden="true">lock</span>Đổi mật khẩu</button>
+          <a href="/don-hang"><span class="material-symbols-outlined icon-sm" aria-hidden="true">receipt_long</span>Đơn hàng của tôi</a>
+          <a href="/admin" id="admin-link" hidden><span class="material-symbols-outlined icon-sm" aria-hidden="true">dashboard</span>Trang quản trị</a>
+          <button type="button" id="account-logout"><span class="material-symbols-outlined icon-sm" aria-hidden="true">logout</span>Đăng xuất</button>
+        </nav>
+      </aside>
+
+      <section id="tab-profile" class="card stack" role="tabpanel">
+        <h2 style="font-size:1.5rem">Thông tin cá nhân</h2>
+        <form id="profile-form" novalidate>
+          <div class="form-row cols-2">
+            <div class="field">
+              <label for="prof-name">Họ và tên</label>
+              <input class="input" id="prof-name" name="fullName" type="text" maxlength="60">
+              <p class="field-error" id="prof-name-error" role="alert"></p>
+            </div>
+            <div class="field">
+              <label for="prof-phone">Số điện thoại</label>
+              <input class="input" id="prof-phone" name="phone" type="tel" maxlength="15">
+              <p class="field-error" id="prof-phone-error" role="alert"></p>
+            </div>
+          </div>
+          <div class="field">
+            <label for="prof-email">Email</label>
+            <input class="input" id="prof-email" type="email" disabled>
+          </div>
+          <button type="submit" class="btn">Lưu thay đổi</button>
+        </form>
+      </section>
+
+      <section id="tab-addresses" class="card stack" role="tabpanel" hidden>
+        <div class="row" style="justify-content:space-between">
+          <h2 style="font-size:1.5rem;margin:0">Sổ địa chỉ</h2>
+          <button type="button" class="btn btn-secondary btn-sm" id="open-addr-btn"><span class="material-symbols-outlined icon-sm" aria-hidden="true">add</span>Thêm địa chỉ</button>
+        </div>
+        <div class="address-grid" id="address-list"></div>
+      </section>
+
+      <section id="tab-password" class="card stack" role="tabpanel" hidden>
+        <h2 style="font-size:1.5rem">Đổi mật khẩu</h2>
+        <div id="pass-alert" class="alert alert-error" role="alert" hidden></div>
+        <form id="password-form" novalidate>
+          <div class="field">
+            <label for="pw-current">Mật khẩu hiện tại</label>
+            <input class="input" id="pw-current" name="currentPassword" type="password" maxlength="64">
+            <p class="field-error" id="pw-current-error" role="alert"></p>
+          </div>
+          <div class="field">
+            <label for="pw-new">Mật khẩu mới (ít nhất 8 ký tự, có chữ và số)</label>
+            <input class="input" id="pw-new" name="newPassword" type="password" maxlength="64">
+            <p class="field-error" id="pw-new-error" role="alert"></p>
+          </div>
+          <div class="field">
+            <label for="pw-confirm">Nhập lại mật khẩu mới</label>
+            <input class="input" id="pw-confirm" name="confirmPassword" type="password" maxlength="64">
+            <p class="field-error" id="pw-confirm-error" role="alert"></p>
+          </div>
+          <button type="submit" class="btn">Cập nhật mật khẩu</button>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="addr-dialog" aria-labelledby="addr-dialog-title">
+    <div class="dialog-body">
+      <h2 id="addr-dialog-title" style="font-size:1.375rem">Thêm địa chỉ giao hàng</h2>
+      <form id="addr-form" novalidate style="margin-top:1rem">
+        <div class="form-row cols-2">
+          <div class="field">
+            <label for="addr-label">Tên gợi nhớ</label>
+            <input class="input" id="addr-label" name="label" type="text" maxlength="30" placeholder="Nhà riêng / Công ty">
+            <p class="field-error" id="addr-label-error" role="alert"></p>
+          </div>
+          <div class="field">
+            <label for="addr-name">Người nhận</label>
+            <input class="input" id="addr-name" name="fullName" type="text" maxlength="60">
+            <p class="field-error" id="addr-name-error" role="alert"></p>
+          </div>
+        </div>
+        <div class="field">
+          <label for="addr-phone">Số điện thoại</label>
+          <input class="input" id="addr-phone" name="phone" type="tel" maxlength="15">
+          <p class="field-error" id="addr-phone-error" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="addr-line">Số nhà, tên đường</label>
+          <input class="input" id="addr-line" name="line" type="text" maxlength="120" placeholder="12 Lê Lợi">
+          <p class="field-error" id="addr-line-error" role="alert"></p>
+        </div>
+        <div class="form-row cols-3">
+          <div class="field">
+            <label for="addr-ward">Phường / Xã</label>
+            <input class="input" id="addr-ward" name="ward" type="text" maxlength="60">
+            <p class="field-error" id="addr-ward-error" role="alert"></p>
+          </div>
+          <div class="field">
+            <label for="addr-district">Quận / Huyện</label>
+            <input class="input" id="addr-district" name="district" type="text" maxlength="60">
+            <p class="field-error" id="addr-district-error" role="alert"></p>
+          </div>
+          <div class="field">
+            <label for="addr-city">Tỉnh / Thành phố</label>
+            <input class="input" id="addr-city" name="city" type="text" maxlength="60" value="TP. Hồ Chí Minh">
+            <p class="field-error" id="addr-city-error" role="alert"></p>
+          </div>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-secondary" id="addr-cancel">Huỷ</button>
+          <button type="submit" class="btn">Lưu địa chỉ</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <footer class="site-footer" id="site-footer"></footer>
+  <script type="module" src="/assets/js/pages/customer/account.js"></script>
+</body>
+</html>

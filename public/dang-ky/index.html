@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Đăng ký tài khoản | Tiệm Bánh Mây</title>
+  <meta name="description" content="Tạo tài khoản tại Tiệm Bánh Mây để đặt bánh nhanh hơn và nhận ưu đãi thành viên.">
+  <meta name="theme-color" content="#fff8ec">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0..1,0&display=block">
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+  <link rel="stylesheet" href="/assets/css/customer.css">
+</head>
+<body class="page-layout">
+  <a class="skip-link" href="#main">Bỏ qua, đến nội dung chính</a>
+  <header class="site-header" id="site-header"></header>
+  <main id="main" tabindex="-1">
+    <section class="container section">
+      <div class="auth-box card stack">
+        <div>
+          <p class="eyebrow">Thành viên mới</p>
+          <h1 style="font-size:2rem">Đăng ký tài khoản</h1>
+        </div>
+
+        <div id="register-alert" class="alert alert-error" role="alert" hidden></div>
+
+        <form id="register-form" novalidate>
+          <div class="field">
+            <label for="reg-name">Họ và tên</label>
+            <input class="input" id="reg-name" name="fullName" type="text" autocomplete="name" placeholder="Nguyễn Thu Hà" maxlength="60">
+            <p class="field-error" id="reg-name-error" role="alert"></p>
+          </div>
+          <div class="field">
+            <label for="reg-email">Email</label>
+            <input class="input" id="reg-email" name="email" type="email" autocomplete="email" placeholder="ten@gmail.com" maxlength="100">
+            <p class="field-error" id="reg-email-error" role="alert"></p>
+          </div>
+          <div class="field">
+            <label for="reg-phone">Số điện thoại</label>
+            <input class="input" id="reg-phone" name="phone" type="tel" autocomplete="tel" placeholder="0912345678" maxlength="15">
+            <p class="field-error" id="reg-phone-error" role="alert"></p>
+          </div>
+          <div class="field">
+            <label for="reg-password">Mật khẩu (ít nhất 8 ký tự, có chữ và số)</label>
+            <input class="input" id="reg-password" name="password" type="password" autocomplete="new-password" maxlength="64">
+            <p class="field-error" id="reg-password-error" role="alert"></p>
+          </div>
+          <div class="field">
+            <label for="reg-confirm">Nhập lại mật khẩu</label>
+            <input class="input" id="reg-confirm" name="confirmPassword" type="password" autocomplete="new-password" maxlength="64">
+            <p class="field-error" id="reg-confirm-error" role="alert"></p>
+          </div>
+          <button type="submit" class="btn btn-lg btn-block" id="reg-submit">Tạo tài khoản</button>
+        </form>
+
+        <p class="muted text-center" style="margin:0;font-size:.875rem">Đã có tài khoản? <a href="/dang-nhap">Đăng nhập ngay</a></p>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer" id="site-footer"></footer>
+  <script type="module" src="/assets/js/pages/customer/register.js"></script>
+</body>
+</html>

@@ -1,40 +1,89 @@
-// auth.js – đăng nhập, phiên làm việc. Mock: phiên lưu localStorage (khoá tbm_session).
+// auth.js – đăng ký, đăng nhập, đăng xuất, quên mật khẩu, hồ sơ và sổ địa chỉ
 import { USE_MOCK } from '../config.js';
 import { http, ApiError, tokenStore } from './http.js';
-import { db, wait } from '../mocks/db.js';
+import { db, wait, newId } from '../mocks/db.js';
 
 const SESSION_KEY = 'tbm_session';
 
-// Bỏ mật khẩu trước khi trả về giao diện
 function toPublicUser(user) {
   const copy = Object.assign({}, user);
   delete copy.password;
   return copy;
 }
 
-export async function login(email, password) {
-  if (!USE_MOCK) {
-    const result = await http.post('/auth/login', { email, password });
-    tokenStore.set(result.token);
-    localStorage.setItem(SESSION_KEY, JSON.stringify(result.user));
-    return result.user;
-  }
-  await wait(400);
-  const user = db.getTable('users').find((u) => u.email.toLowerCase() === String(email).trim().toLowerCase());
-  if (!user || user.password !== password) throw new ApiError(401, 'Email hoặc mật khẩu không đúng.', 'INVALID_CREDENTIALS');
-  if (user.isLocked) throw new ApiError(403, 'Tài khoản đã bị khoá. Vui lòng liên hệ cửa hàng.', 'ACCOUNT_LOCKED');
-  const publicUser = toPublicUser(user);
-  localStorage.setItem(SESSION_KEY, JSON.stringify(publicUser));
-  return publicUser;
+function saveSession(user) {
+  const pub = toPublicUser(user);
+  localStorage.setItem(SESSION_KEY, JSON.stringify(pub));
+  return pub;
 }
 
-// Người dùng hiện tại (đọc đồng bộ từ localStorage, dùng cho header và guard)
 export function getCurrentUser() {
   try {
     return JSON.parse(localStorage.getItem(SESSION_KEY));
   } catch (error) {
     return null;
   }
+}
+
+export function isAdmin() {
+  const user = getCurrentUser();
+  return !!user && user.role === 'admin';
+}
+
+// Kiểm tra đăng nhập khi vào trang cần tài khoản
+export function requireAuth() {
+  const user = getCurrentUser();
+  if (!user) {
+    const next = encodeURIComponent(window.location.pathname + window.location.search);
+    window.location.replace('/dang-nhap?next=' + next);
+    return null;
+  }
+  return user;
+}
+
+export async function login(email, password) {
+  if (!USE_MOCK) {
+    const result = await http.post('/auth/login', { email, password });
+    tokenStore.set(result.token);
+    return saveSession(result.user);
+  }
+  await wait(350);
+  const user = db.getTable('users').find((u) => u.email.toLowerCase() === String(email).trim().toLowerCase());
+  if (!user || user.password !== password) {
+    throw new ApiError(401, 'Email hoặc mật khẩu không đúng.', 'INVALID_CREDENTIALS');
+  }
+  if (user.isLocked) {
+    throw new ApiError(403, 'Tài khoản đã bị khoá. Vui lòng liên hệ cửa hàng.', 'ACCOUNT_LOCKED');
+  }
+  return saveSession(user);
+}
+
+export async function register({ fullName, email, phone, password }) {
+  if (!USE_MOCK) {
+    const result = await http.post('/auth/register', { fullName, email, phone, password });
+    tokenStore.set(result.token);
+    return saveSession(result.user);
+  }
+  await wait(350);
+  const users = db.getTable('users');
+  const cleanEmail = String(email).trim().toLowerCase();
+  if (users.some((u) => u.email.toLowerCase() === cleanEmail)) {
+    throw new ApiError(409, 'Email này đã được đăng ký trước đó.', 'EMAIL_EXISTS');
+  }
+  const newUser = {
+    id: newId('u_'),
+    role: 'customer',
+    fullName: String(fullName).trim(),
+    email: cleanEmail,
+    phone: String(phone).trim(),
+    password,
+    isLocked: false,
+    createdAt: new Date().toISOString().slice(0, 10),
+    addresses: [],
+  };
+  users.push(newUser);
+  db.saveTable('users', users);
+  return saveSession(newUser);
 }
 
 export async function logout() {
@@ -45,7 +94,73 @@ export async function logout() {
   localStorage.removeItem(SESSION_KEY);
 }
 
-export function isAdmin() {
-  const user = getCurrentUser();
-  return !!user && user.role === 'admin';
+export async function requestPasswordReset(email) {
+  if (!USE_MOCK) return http.post('/auth/forgot-password', { email });
+  await wait(300);
+  const user = db.getTable('users').find((u) => u.email.toLowerCase() === String(email).trim().toLowerCase());
+  if (!user) throw new ApiError(404, 'Không tìm thấy tài khoản với email này.', 'USER_NOT_FOUND');
+  return { demoCode: '246810' };
+}
+
+export async function resetPassword({ email, code, newPassword }) {
+  if (!USE_MOCK) return http.post('/auth/reset-password', { email, code, newPassword });
+  await wait(300);
+  if (String(code).trim() !== '246810') {
+    throw new ApiError(400, 'Mã xác nhận không đúng (mã mô phỏng là 246810).', 'INVALID_OTP');
+  }
+  const users = db.getTable('users');
+  const idx = users.findIndex((u) => u.email.toLowerCase() === String(email).trim().toLowerCase());
+  if (idx === -1) throw new ApiError(404, 'Không tìm thấy tài khoản.', 'USER_NOT_FOUND');
+  users[idx].password = newPassword;
+  db.saveTable('users', users);
+  return { ok: true };
+}
+
+export async function updateProfile({ fullName, phone }) {
+  if (!USE_MOCK) {
+    const updated = await http.patch('/auth/me', { fullName, phone });
+    return saveSession(updated);
+  }
+  await wait(250);
+  const current = getCurrentUser();
+  if (!current) throw new ApiError(401, 'Bạn cần đăng nhập lại.', 'UNAUTHORIZED');
+  const users = db.getTable('users');
+  const idx = users.findIndex((u) => u.id === current.id);
+  if (idx === -1) throw new ApiError(404, 'Không tìm thấy tài khoản.', 'USER_NOT_FOUND');
+  users[idx].fullName = String(fullName).trim();
+  users[idx].phone = String(phone).trim();
+  db.saveTable('users', users);
+  return saveSession(users[idx]);
+}
+
+export async function changePassword({ currentPassword, newPassword }) {
+  if (!USE_MOCK) return http.post('/auth/change-password', { currentPassword, newPassword });
+  await wait(250);
+  const current = getCurrentUser();
+  if (!current) throw new ApiError(401, 'Bạn cần đăng nhập lại.', 'UNAUTHORIZED');
+  const users = db.getTable('users');
+  const idx = users.findIndex((u) => u.id === current.id);
+  if (idx === -1) throw new ApiError(404, 'Không tìm thấy tài khoản.', 'USER_NOT_FOUND');
+  if (users[idx].password !== currentPassword) {
+    throw new ApiError(400, 'Mật khẩu hiện tại chưa chính xác.', 'WRONG_PASSWORD');
+  }
+  users[idx].password = newPassword;
+  db.saveTable('users', users);
+  return { ok: true };
+}
+
+export async function saveAddresses(addresses) {
+  const current = getCurrentUser();
+  if (!current) throw new ApiError(401, 'Bạn cần đăng nhập lại.', 'UNAUTHORIZED');
+  if (!USE_MOCK) {
+    const updated = await http.put('/auth/addresses', { addresses });
+    return saveSession(updated);
+  }
+  await wait(200);
+  const users = db.getTable('users');
+  const idx = users.findIndex((u) => u.id === current.id);
+  if (idx === -1) throw new ApiError(404, 'Không tìm thấy tài khoản.', 'USER_NOT_FOUND');
+  users[idx].addresses = addresses;
+  db.saveTable('users', users);
+  return saveSession(users[idx]);
 }
