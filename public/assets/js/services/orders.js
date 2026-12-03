@@ -83,6 +83,19 @@ export async function listMyOrders(phoneFilter = '') {
   return [];
 }
 
+// Tra cứu đơn theo số điện thoại hoặc mã đơn (dành cho khách chưa đăng nhập)
+export async function lookupOrders(keyword) {
+  const q = String(keyword || '').trim();
+  if (!q) return [];
+  if (!USE_MOCK) return http.get('/orders/lookup', { q });
+  await wait(150);
+  const cleanPhone = q.replace(/[\s.-]/g, '');
+  const upperCode = q.toUpperCase();
+  return db.getTable('orders').filter((o) =>
+    o.id.toUpperCase() === upperCode || (o.customer?.phone || '').replace(/[\s.-]/g, '') === cleanPhone,
+  );
+}
+
 // Khách tự huỷ đơn (chỉ cho phép khi đang ở trạng thái 'pending')
 export async function cancelOrder(id, reason = 'Khách hàng yêu cầu huỷ') {
   if (!USE_MOCK) return http.post('/orders/' + encodeURIComponent(id) + '/cancel', { reason });
