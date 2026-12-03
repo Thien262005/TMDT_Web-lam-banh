@@ -53,3 +53,10 @@ export async function getProduct(slug) {
   if (!product) throw new ApiError(404, 'Không tìm thấy sản phẩm.', 'PRODUCT_NOT_FOUND');
   return product;
 }
+
+// Các lựa chọn bộ lọc (dịp, vị)
+export async function getFilterOptions() {
+  if (!USE_MOCK) return http.get('/filters');
+  const { occasions, flavors } = await import('../mocks/catalog.js');
+  return { occasions, flavors };
+}

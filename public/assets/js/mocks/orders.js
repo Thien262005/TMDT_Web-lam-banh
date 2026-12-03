@@ -1,4 +1,4 @@
-﻿import { products } from './catalog.js'
+import { products } from './catalog.js'
 import { users } from './users.js'
 
 const FEE = 30000

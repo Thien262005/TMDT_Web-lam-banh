@@ -22,7 +22,7 @@ export async function listTestimonials() {
   return db.getTable('testimonials');
 }
 
-// �ang k� nh?n b?n tin. Mock: luu danh s�ch email v�o localStorage.
+// Đăng ký nhận bản tin. Mock: lưu danh sách email vào localStorage.
 export async function subscribeNewsletter(email) {
   if (!USE_MOCK) return http.post('/newsletter', { email });
   await wait(300);

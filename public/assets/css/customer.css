@@ -1,4 +1,4 @@
-﻿/* customer.css – bố cục và trang của khách hàng */
+/* customer.css – bố cục và trang của khách hàng */
 
 /* ===== Header ===== */
 .topbar { background: var(--cocoa-900); color: var(--cream-50); font-size: 0.8125rem; text-align: center; padding: var(--space-1) var(--space-4); }
@@ -137,3 +137,23 @@
 .newsletter-ok { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; }
 @media (min-width: 56rem) { .newsletter { grid-template-columns: 1fr 1.2fr; align-items: center; padding: var(--space-7); } }
 
+
+/* ===== Danh mục sản phẩm ===== */
+.catalog-layout { display: grid; gap: var(--space-5); align-items: start; }
+@media (min-width: 56rem) { .catalog-layout { grid-template-columns: 16rem 1fr; gap: var(--space-6); } }
+.filters { background: var(--surface); border: 2px solid var(--border); border-radius: var(--radius-card); padding: 0 var(--space-4); }
+.filters-toggle { display: flex; align-items: center; gap: var(--space-2); min-height: 3rem; font-weight: 700; list-style: none; }
+.filters-toggle::-webkit-details-marker { display: none; }
+.filters[open] .filters-toggle { border-bottom: 1px solid var(--border); margin-bottom: var(--space-4); }
+.filters-form { padding-bottom: var(--space-4); }
+.filters-form .choice-group { flex-direction: column; gap: var(--space-1); }
+.filters-form .choice span.choice-label { border-radius: var(--radius-field); width: 100%; min-height: 2.75rem; }
+@media (min-width: 56rem) { .filters { position: sticky; top: calc(var(--header-h) + 3.5rem); } .filters-toggle { cursor: default; } }
+.catalog-bar { display: grid; gap: 0 var(--space-4); grid-template-columns: 1fr; }
+@media (min-width: 40rem) { .catalog-bar { grid-template-columns: 1fr 14rem; } }
+.search-inline { display: flex; gap: var(--space-2); }
+.search-inline .btn { padding: 0 var(--space-3); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); }
+.chips:empty { display: none; }
+.chips button { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 2.75rem; padding: 0 var(--space-3); border: 1px solid var(--caramel-600); border-radius: var(--radius-pill); background: var(--cream-100); color: var(--cocoa-900); font-size: var(--fs-sm); }
+.chips button:hover { background: var(--cream-200); }

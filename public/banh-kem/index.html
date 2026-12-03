@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bánh kem – Sinh nhật, cưới, bánh lạnh, cupcake | Tiệm Bánh Mây</title>
+  <meta name="description" content="Chọn bánh kem sinh nhật, bánh cưới, bánh lạnh, cupcake và bánh theo mùa. Lọc theo giá, dịp, hương vị. Giao nhanh trong ngày.">
+  <link rel="canonical" href="http://localhost:3000/banh-kem">
+  <meta name="theme-color" content="#fff8ec">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Tiệm Bánh Mây">
+  <meta property="og:title" content="Bánh kem | Tiệm Bánh Mây">
+  <meta property="og:description" content="Chọn bánh kem theo dịp, giá và hương vị.">
+  <meta property="og:image" content="http://localhost:3000/assets/images/banh-kem-dau-tay.jpg">
+  <meta property="og:url" content="http://localhost:3000/banh-kem">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0..1,0&display=block">
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+  <link rel="stylesheet" href="/assets/css/customer.css">
+</head>
+<body class="page-layout">
+  <a class="skip-link" href="#main">Bỏ qua, đến nội dung chính</a>
+  <header class="site-header" id="site-header"></header>
+  <main id="main" tabindex="-1">
+    <div class="page-title-bar">
+      <div class="container">
+        <nav class="breadcrumb" aria-label="Đường dẫn">
+          <ol id="catalog-breadcrumb"><li><a href="/">Trang chủ</a></li><li><span aria-current="page">Bánh kem</span></li></ol>
+        </nav>
+        <h1 id="catalog-title">Tất cả bánh kem</h1>
+        <p id="catalog-desc">Bánh làm mới mỗi ngày. Lọc theo giá, dịp hoặc hương vị để tìm chiếc bánh vừa ý.</p>
+      </div>
+    </div>
+
+    <div class="container section catalog-layout">
+      <aside aria-label="Bộ lọc">
+        <details class="filters" id="filters-panel">
+          <summary class="filters-toggle"><span class="material-symbols-outlined" aria-hidden="true">tune</span>Bộ lọc<span class="badge" id="filter-count" hidden></span></summary>
+          <form id="filter-form" class="filters-form">
+            <fieldset class="choice-group" id="filter-category"><legend>Danh mục</legend></fieldset>
+            <fieldset class="choice-group" id="filter-price"><legend>Mức giá</legend></fieldset>
+            <fieldset class="choice-group" id="filter-occasion"><legend>Dịp</legend></fieldset>
+            <fieldset class="choice-group" id="filter-flavor"><legend>Hương vị</legend></fieldset>
+            <button type="button" class="btn btn-secondary btn-block" id="filter-reset">Xóa bộ lọc</button>
+          </form>
+        </details>
+      </aside>
+
+      <section aria-labelledby="results-title">
+        <h2 id="results-title" class="sr-only">Kết quả</h2>
+        <form class="catalog-bar" id="catalog-bar" role="search">
+          <div class="field">
+            <label for="catalog-q">Tìm bánh</label>
+            <div class="search-inline">
+              <input class="input" id="catalog-q" name="q" type="search" maxlength="60" placeholder="Ví dụ: dâu tây, socola...">
+              <button class="btn" type="submit" aria-label="Tìm kiếm"><span class="material-symbols-outlined" aria-hidden="true">search</span></button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="catalog-sort">Sắp xếp</label>
+            <select class="select" id="catalog-sort" name="sort">
+              <option value="popular">Bán chạy nhất</option>
+              <option value="newest">Mới nhất</option>
+              <option value="price-asc">Giá tăng dần</option>
+              <option value="price-desc">Giá giảm dần</option>
+              <option value="rating">Đánh giá cao</option>
+            </select>
+          </div>
+        </form>
+        <p class="muted" id="catalog-count" role="status" aria-live="polite"></p>
+        <ul class="chips" id="active-chips" aria-label="Bộ lọc đang áp dụng"></ul>
+        <div class="product-grid" id="catalog-grid" aria-busy="true"></div>
+        <div id="catalog-pagination"></div>
+      </section>
+    </div>
+  </main>
+  <footer class="site-footer" id="site-footer"></footer>
+  <script type="module" src="/assets/js/pages/customer/catalog.js"></script>
+</body>
+</html>
+

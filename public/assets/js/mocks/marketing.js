@@ -1,4 +1,4 @@
-﻿export const coupons = [
+export const coupons = [
   { id: 'cp1', code: 'CHAOBAN10', description: 'Giảm 10% cho đơn đầu tiên (tối đa 60.000đ)', type: 'percent', value: 10, maxDiscount: 60000, minOrder: 200000, startsAt: '2026-01-01', expiresAt: '2027-12-31', usageLimit: 500, used: 112, isActive: true },
   { id: 'cp2', code: 'MAY20K', description: 'Giảm 20.000đ cho đơn từ 300.000đ', type: 'fixed', value: 20000, maxDiscount: null, minOrder: 300000, startsAt: '2026-06-01', expiresAt: '2027-06-30', usageLimit: 1000, used: 340, isActive: true },
   { id: 'cp3', code: 'FREESHIP', description: 'Miễn phí giao hàng cho đơn từ 500.000đ', type: 'shipping', value: 30000, maxDiscount: null, minOrder: 500000, startsAt: '2026-01-01', expiresAt: '2027-12-31', usageLimit: null, used: 87, isActive: true },

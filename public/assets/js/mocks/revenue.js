@@ -1,4 +1,4 @@
-﻿// Doanh thu 12 tháng gần nhất (đến 12/2026). Đơn vị: VND
+// Doanh thu 12 tháng gần nhất (đến 12/2026). Đơn vị: VND
 export const monthlyRevenue = [
   { month: '2026-01', label: 'T1', revenue: 38500000, orders: 96 },
   { month: '2026-02', label: 'T2', revenue: 52800000, orders: 131 },

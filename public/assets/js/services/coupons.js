@@ -1,4 +1,4 @@
-﻿// coupons.js – mã giảm giá
+// coupons.js – mã giảm giá
 import { USE_MOCK } from '../config.js';
 import { http } from './http.js';
 import { db, wait } from '../mocks/db.js';

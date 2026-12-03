@@ -1,4 +1,4 @@
-﻿export const categories = [
+export const categories = [
   { id: 'c1', slug: 'banh-sinh-nhat', name: 'Bánh sinh nhật', description: 'Bánh kem tươi cho mọi lứa tuổi, trang trí theo sở thích.', image: '/assets/images/banh-kem-dau-tay.jpg', isActive: true },
   { id: 'c2', slug: 'banh-cuoi', name: 'Bánh cưới', description: 'Bánh nhiều tầng, thiết kế riêng cho ngày trọng đại.', image: '/assets/images/banh-cuoi-ba-tang.jpg', isActive: true },
   { id: 'c3', slug: 'banh-lanh', name: 'Bánh lạnh', description: 'Tiramisu, cheesecake, mousse mát lạnh, ít ngọt.', image: '/assets/images/tiramisu.jpg', isActive: true },

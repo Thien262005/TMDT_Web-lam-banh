@@ -1,4 +1,4 @@
-﻿// Mật khẩu mock: admin -> Admin@123 ; khách -> Khach@123 (ghi trong README)
+// Mật khẩu mock: admin -> Admin@123 ; khách -> Khach@123 (ghi trong README)
 export const users = [
   { id: 'u1', role: 'admin', fullName: 'Quản trị Tiệm Bánh Mây', email: 'admin@bakery.vn', phone: '0901234567', password: 'Admin@123', isLocked: false, createdAt: '2025-08-01', addresses: [] },
   {
