@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trợ lý AI quản trị | Tiệm Bánh Mây</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0..1,0&display=block">
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+  <link rel="stylesheet" href="/assets/css/admin.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Bỏ qua, đến nội dung chính</a>
+  <div id="admin-shell">
+    <div id="admin-page-content" class="stack">
+      <div class="row" style="justify-content:space-between">
+        <div>
+          <h1 style="font-size:2rem;margin:0">Trợ lý AI phân tích bán hàng</h1>
+          <p class="muted" style="margin:.25rem 0 0">Hỏi nhanh doanh thu, sản phẩm bán chạy, đơn chờ xử lý hoặc khách hàng thân thiết.</p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="admin-chat-reset"><span class="material-symbols-outlined icon-sm" aria-hidden="true">refresh</span>Cuộc trò chuyện mới</button>
+      </div>
+
+      <section class="card admin-chat-card" aria-label="Khung hỏi đáp phân tích dữ liệu">
+        <div class="admin-chat-log" id="admin-chat-log" aria-live="polite"></div>
+        <div class="admin-chat-bar">
+          <div class="admin-chat-chips" id="admin-chat-chips"></div>
+          <form class="row" id="admin-chat-form" style="flex-wrap:nowrap">
+            <label for="admin-chat-input" class="sr-only">Nhập câu hỏi phân tích</label>
+            <input class="input" id="admin-chat-input" type="text" maxlength="200" placeholder="Ví dụ: Doanh thu tuần này thế nào?" autocomplete="off">
+            <button type="submit" class="btn btn-berry"><span class="material-symbols-outlined icon-sm" aria-hidden="true">send</span>Hỏi AI</button>
+          </form>
+        </div>
+      </section>
+    </div>
+  </div>
+  <script type="module" src="/assets/js/pages/admin/ai-chat.js"></script>
+</body>
+</html>

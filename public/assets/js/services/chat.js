@@ -2,7 +2,7 @@
 import { USE_MOCK } from '../config.js';
 import { http } from './http.js';
 import { db, wait } from '../mocks/db.js';
-import { removeAccents, formatVND } from '../utils/format.js';
+import { removeAccents, formatVND, formatDate } from '../utils/format.js';
 
 // Trích xuất ngân sách từ câu hỏi tiếng Việt (vd: "500k", "450 nghìn", "1 triệu", "400000")
 function extractBudget(text) {
@@ -87,5 +87,131 @@ export async function askCustomerAssistant(message, history = []) {
       { label: 'Xem tất cả bánh', href: '/banh-kem' },
       { label: 'Thiết kế bánh riêng', href: '/thiet-ke-banh' },
     ],
+  };
+}
+
+// Trợ lý AI phân tích kinh doanh cho Admin
+export async function askAdminAssistant(question, history = []) {
+  if (!USE_MOCK) return http.post('/chat/admin', { question, history });
+
+  await wait(650);
+  const norm = removeAccents(question);
+  const orders = db.getTable('orders');
+  const products = db.getTable('products');
+  const users = db.getTable('users').filter((u) => u.role === 'customer');
+  const monthly = db.getTable('monthlyRevenue');
+  const coupons = db.getTable('coupons');
+
+  // 1. Hỏi về doanh thu tuần này / gần đây / tháng
+  if (norm.includes('doanh thu') && (norm.includes('tuan') || norm.includes('ngay') || norm.includes('gan day'))) {
+    const valid = orders.filter((o) => o.status !== 'cancelled');
+    const now = new Date();
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now.getTime() - i * 86400 * 1000);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const label = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+      const dayOrders = valid.filter((o) => o.createdAt.slice(0, 10) === key);
+      days.push({ label, count: dayOrders.length, revenue: dayOrders.reduce((s, o) => s + o.total, 0) });
+    }
+    const total7d = days.reduce((s, d) => s + d.revenue, 0);
+    const count7d = days.reduce((s, d) => s + d.count, 0);
+    return {
+      reply: `Trong 7 ngày gần nhất, tiệm ghi nhận ${count7d} đơn hợp lệ với tổng doanh thu ${formatVND(total7d)}. Giá trị trung bình mỗi đơn là ${formatVND(count7d ? Math.round(total7d / count7d) : 0)}.`,
+      chart: { title: 'Doanh thu 7 ngày gần nhất', labels: days.map((d) => d.label), values: days.map((d) => d.revenue) },
+      table: {
+        headers: ['Ngày', 'Số đơn', 'Doanh thu'],
+        rows: days.map((d) => [d.label, String(d.count), formatVND(d.revenue)]),
+      },
+    };
+  }
+
+  if (norm.includes('doanh thu')) {
+    const last6 = monthly.slice(-6);
+    const totalYear = monthly.reduce((s, m) => s + m.revenue, 0);
+    const best = monthly.reduce((a, b) => (b.revenue > a.revenue ? b : a), monthly[0]);
+    return {
+      reply: `Tổng doanh thu 12 tháng đạt ${formatVND(totalYear)}. Tháng cao điểm nhất là ${best.label} với ${formatVND(best.revenue)} (${best.orders} đơn).`,
+      chart: { title: 'Doanh thu 6 tháng gần nhất', labels: last6.map((m) => m.label), values: last6.map((m) => m.revenue) },
+      table: {
+        headers: ['Tháng', 'Số đơn', 'Doanh thu'],
+        rows: last6.map((m) => [m.label, String(m.orders), formatVND(m.revenue)]),
+      },
+    };
+  }
+
+  // 2. Bánh bán chạy
+  if (norm.includes('ban chay') || norm.includes('san pham') || norm.includes('banh nao') || norm.includes('top')) {
+    const top = products.slice().sort((a, b) => b.sold - a.sold).slice(0, 5);
+    return {
+      reply: `Sản phẩm bán chạy nhất hiện tại là "${top[0].name}" với ${top[0].sold} chiếc đã bán (ước tính ${formatVND(top[0].sold * top[0].price)}).`,
+      chart: { title: 'Ước tính doanh thu Top 5 bánh', labels: top.map((p) => p.name.split(' ').slice(0, 2).join(' ')), values: top.map((p) => p.sold * p.price) },
+      table: {
+        headers: ['Tên bánh', 'Đã bán', 'Đánh giá', 'Giá bán'],
+        rows: top.map((p) => [p.name, String(p.sold), `${p.rating}/5`, formatVND(p.price)]),
+      },
+    };
+  }
+
+  // 3. Đơn chờ / tình trạng đơn
+  if (norm.includes('don') || norm.includes('cho') || norm.includes('giao') || norm.includes('huy')) {
+    const pending = orders.filter((o) => o.status === 'pending');
+    const making = orders.filter((o) => o.status === 'making');
+    const shipping = orders.filter((o) => o.status === 'shipping');
+    return {
+      reply: `Hiện có ${pending.length} đơn chờ xác nhận, ${making.length} đơn đang làm bánh và ${shipping.length} đơn đang giao. Bạn nên ưu tiên duyệt các đơn chờ giao sớm nhất.`,
+      table: {
+        headers: ['Mã đơn', 'Khách hàng', 'Ngày giao', 'Tổng tiền'],
+        rows: (pending.length ? pending : orders.slice(0, 5)).map((o) => [
+          `#${o.id}`,
+          o.customer.fullName,
+          `${o.deliverySlot}, ${formatDate(o.deliveryDate)}`,
+          formatVND(o.total),
+        ]),
+      },
+    };
+  }
+
+  // 4. Khách hàng
+  if (norm.includes('khach') || norm.includes('chi tieu')) {
+    const ranked = users.map((u) => {
+      const uOrders = orders.filter((o) => o.userId === u.id && o.status !== 'cancelled');
+      return { name: u.fullName, count: uOrders.length, spent: uOrders.reduce((s, o) => s + o.total, 0) };
+    }).sort((a, b) => b.spent - a.spent);
+    return {
+      reply: `Tiệm có ${users.length} khách hàng. Khách hàng chi tiêu cao nhất là ${ranked[0]?.name || '—'} với tổng ${formatVND(ranked[0]?.spent || 0)}.`,
+      table: {
+        headers: ['Khách hàng', 'Số đơn', 'Tổng chi tiêu'],
+        rows: ranked.map((r) => [r.name, String(r.count), formatVND(r.spent)]),
+      },
+    };
+  }
+
+  // 5. Mã giảm giá
+  if (norm.includes('ma') || norm.includes('giam gia') || norm.includes('khuyen mai')) {
+    const active = coupons.filter((c) => c.isActive);
+    return {
+      reply: `Hiện có ${active.length}/${coupons.length} mã giảm giá đang hoạt động. Mã được dùng nhiều nhất là ${coupons.slice().sort((a, b) => b.used - a.used)[0]?.code || '—'}.`,
+      table: {
+        headers: ['Mã', 'Đã dùng', 'Đơn tối thiểu', 'Trạng thái'],
+        rows: coupons.map((c) => [c.code, String(c.used), formatVND(c.minOrder), c.isActive ? 'Đang chạy' : 'Tắt']),
+      },
+    };
+  }
+
+  // Mặc định: tóm tắt tổng quan
+  const pendingCount = orders.filter((o) => o.status === 'pending').length;
+  const totalRev = monthly.reduce((s, m) => s + m.revenue, 0);
+  return {
+    reply: `Tổng quan nhanh: doanh thu 12 tháng đạt ${formatVND(totalRev)}, có ${pendingCount} đơn chờ xác nhận và ${products.filter((p) => p.isActive).length} mẫu bánh đang bán. Bạn có thể chọn các gợi ý bên dưới để xem bảng và biểu đồ chi tiết.`,
+    table: {
+      headers: ['Chỉ số', 'Giá trị'],
+      rows: [
+        ['Doanh thu 12 tháng', formatVND(totalRev)],
+        ['Đơn chờ xác nhận', String(pendingCount)],
+        ['Số mẫu bánh đang bán', String(products.filter((p) => p.isActive).length)],
+        ['Tổng khách hàng', String(users.length)],
+      ],
+    },
   };
 }
