@@ -3,6 +3,7 @@ import { USE_MOCK } from '../config.js';
 import { http, ApiError } from './http.js';
 import { db, wait } from '../mocks/db.js';
 import { getCurrentUser } from './auth.js';
+import { removeAccents } from '../utils/format.js';
 
 function nextOrderId(orders) {
   const maxNum = orders.reduce((max, o) => {
@@ -116,4 +117,42 @@ export async function cancelOrder(id, reason = 'Khách hàng yêu cầu huỷ') 
 // Sinh mã đơn tạm cho nội dung VietQR trước khi lưu
 export function previewNextOrderCode() {
   return nextOrderId(db.getTable('orders'));
+}
+
+/* ---------- Quản trị đơn hàng (Admin) ---------- */
+export async function adminListOrders({ q = '', status = 'all', dateFrom = '', dateTo = '', page = 1, pageSize = 10 } = {}) {
+  if (!USE_MOCK) return http.get('/admin/orders', { q, status, dateFrom, dateTo, page, pageSize });
+  await wait(120);
+  let items = db.getTable('orders').sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  if (status && status !== 'all') items = items.filter((o) => o.status === status);
+  if (dateFrom) items = items.filter((o) => o.createdAt.slice(0, 10) >= dateFrom);
+  if (dateTo) items = items.filter((o) => o.createdAt.slice(0, 10) <= dateTo);
+  if (q) {
+    const kw = removeAccents(q);
+    items = items.filter((o) =>
+      removeAccents(`${o.id} ${o.customer?.fullName || ''} ${o.customer?.phone || ''}`).includes(kw),
+    );
+  }
+  const total = items.length;
+  const start = (page - 1) * pageSize;
+  return { items: items.slice(start, start + pageSize), total, page, pageSize, totalPages: Math.max(1, Math.ceil(total / pageSize)) };
+}
+
+export async function adminUpdateOrder(id, { status, paymentStatus, note = '' }) {
+  if (!USE_MOCK) return http.patch('/admin/orders/' + encodeURIComponent(id), { status, paymentStatus, note });
+  await wait(200);
+  const orders = db.getTable('orders');
+  const idx = orders.findIndex((o) => o.id === id);
+  if (idx === -1) throw new ApiError(404, 'Không tìm thấy đơn hàng.', 'ORDER_NOT_FOUND');
+
+  const order = orders[idx];
+  const now = new Date().toISOString();
+  if (status && status !== order.status) {
+    order.status = status;
+    order.timeline = order.timeline || [];
+    order.timeline.push({ status, at: now, note: note || undefined });
+  }
+  if (paymentStatus) order.paymentStatus = paymentStatus;
+  db.saveTable('orders', orders);
+  return order;
 }

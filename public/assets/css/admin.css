@@ -60,3 +60,11 @@
 .toolbar { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: end; justify-content: space-between; margin-bottom: var(--space-4); }
 .toolbar-filters { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: end; flex: 1; }
 .toolbar-filters .field { margin: 0; min-width: 11rem; }
+
+/* In phiếu đơn hàng */
+@media print {
+  .admin-sidebar, .admin-topbar, .no-print, .admin-mobile-drawer { display: none !important; }
+  .admin-main, .admin-content { padding: 0 !important; max-width: none !important; }
+  .card { box-shadow: none !important; border: 1px solid #999 !important; }
+  body { background: #fff !important; color: #000 !important; }
+}
