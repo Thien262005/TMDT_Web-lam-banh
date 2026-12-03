@@ -2,7 +2,7 @@
 import { USE_MOCK } from '../config.js';
 import { http, ApiError } from './http.js';
 import { db, wait, newId } from '../mocks/db.js';
-import { removeAccents } from '../utils/format.js';
+import { removeAccents, slugify } from '../utils/format.js';
 
 const SORTERS = {
   popular: (a, b) => b.sold - a.sold,
@@ -104,4 +104,155 @@ export async function createProductReview(productId, payload) {
     db.saveTable('products', products);
   }
   return review;
+}
+
+/* ---------- Quản trị (Admin CRUD) ---------- */
+export async function adminListProducts({ q = '', category = '', status = 'all', page = 1, pageSize = 8 } = {}) {
+  if (!USE_MOCK) return http.get('/admin/products', { q, category, status, page, pageSize });
+  await wait(120);
+  let items = db.getTable('products');
+  if (category) items = items.filter((p) => p.categorySlug === category);
+  if (status === 'active') items = items.filter((p) => p.isActive);
+  if (status === 'hidden') items = items.filter((p) => !p.isActive);
+  if (q) {
+    const kw = removeAccents(q);
+    items = items.filter((p) => removeAccents(p.name + ' ' + p.slug).includes(kw));
+  }
+  const total = items.length;
+  const start = (page - 1) * pageSize;
+  return { items: items.slice(start, start + pageSize), total, page, pageSize, totalPages: Math.max(1, Math.ceil(total / pageSize)) };
+}
+
+export async function adminSaveProduct(data) {
+  if (!USE_MOCK) {
+    return data.id ? http.put('/admin/products/' + data.id, data) : http.post('/admin/products', data);
+  }
+  await wait(200);
+  const list = db.getTable('products');
+  const cleanSlug = slugify(data.slug || data.name);
+  if (list.some((p) => p.slug === cleanSlug && p.id !== data.id)) {
+    throw new ApiError(409, 'Đường dẫn (slug) này đã tồn tại.', 'DUPLICATE_SLUG');
+  }
+  const basePrice = Number(data.price);
+  if (data.id) {
+    const idx = list.findIndex((p) => p.id === data.id);
+    if (idx === -1) throw new ApiError(404, 'Không tìm thấy sản phẩm.', 'PRODUCT_NOT_FOUND');
+    list[idx] = Object.assign({}, list[idx], data, { slug: cleanSlug, price: basePrice });
+    db.saveTable('products', list);
+    return list[idx];
+  }
+  const created = {
+    id: newId('p_'),
+    slug: cleanSlug,
+    name: data.name,
+    categorySlug: data.categorySlug,
+    occasions: data.occasions || ['sinh-nhat'],
+    flavor: data.flavor || 'vani',
+    price: basePrice,
+    originalPrice: data.originalPrice ? Number(data.originalPrice) : null,
+    image: data.image || '/assets/images/banh-kem-dau-tay.jpg',
+    gallery: [data.image || '/assets/images/banh-kem-dau-tay.jpg'],
+    shortDescription: data.shortDescription,
+    description: data.description || data.shortDescription,
+    sizes: [
+      { id: 's16', label: '16 cm (4–6 người)', priceDelta: 0 },
+      { id: 's20', label: '20 cm (8–10 người)', priceDelta: Math.round((basePrice * 0.5) / 1000) * 1000 },
+    ],
+    flavorOptions: [{ id: data.flavor || 'vani', label: data.flavorLabel || 'Vani' }],
+    rating: 5,
+    reviewCount: 0,
+    sold: 0,
+    isNew: !!data.isNew,
+    isBestseller: !!data.isBestseller,
+    isActive: data.isActive !== false,
+    createdAt: new Date().toISOString().slice(0, 10),
+  };
+  list.unshift(created);
+  db.saveTable('products', list);
+  return created;
+}
+
+export async function adminToggleProduct(id) {
+  if (!USE_MOCK) return http.patch('/admin/products/' + id + '/toggle');
+  await wait(120);
+  const list = db.getTable('products');
+  const idx = list.findIndex((p) => p.id === id);
+  if (idx === -1) throw new ApiError(404, 'Không tìm thấy sản phẩm.', 'PRODUCT_NOT_FOUND');
+  list[idx].isActive = !list[idx].isActive;
+  db.saveTable('products', list);
+  return list[idx];
+}
+
+export async function adminDeleteProduct(id) {
+  if (!USE_MOCK) return http.delete('/admin/products/' + id);
+  await wait(150);
+  const list = db.getTable('products').filter((p) => p.id !== id);
+  db.saveTable('products', list);
+  return { ok: true };
+}
+
+export async function adminListCategories() {
+  if (!USE_MOCK) return http.get('/admin/categories');
+  await wait(100);
+  const cats = db.getTable('categories');
+  const prods = db.getTable('products');
+  return cats.map((c) => Object.assign({}, c, { productCount: prods.filter((p) => p.categorySlug === c.slug).length }));
+}
+
+export async function adminSaveCategory(data) {
+  if (!USE_MOCK) {
+    return data.id ? http.put('/admin/categories/' + data.id, data) : http.post('/admin/categories', data);
+  }
+  await wait(180);
+  const list = db.getTable('categories');
+  const cleanSlug = slugify(data.slug || data.name);
+  if (list.some((c) => c.slug === cleanSlug && c.id !== data.id)) {
+    throw new ApiError(409, 'Slug danh mục đã tồn tại.', 'DUPLICATE_SLUG');
+  }
+  if (data.id) {
+    const idx = list.findIndex((c) => c.id === data.id);
+    if (idx === -1) throw new ApiError(404, 'Không tìm thấy danh mục.', 'CATEGORY_NOT_FOUND');
+    const oldSlug = list[idx].slug;
+    list[idx] = Object.assign({}, list[idx], data, { slug: cleanSlug });
+    db.saveTable('categories', list);
+    if (oldSlug !== cleanSlug) {
+      const prods = db.getTable('products').map((p) => (p.categorySlug === oldSlug ? Object.assign({}, p, { categorySlug: cleanSlug }) : p));
+      db.saveTable('products', prods);
+    }
+    return list[idx];
+  }
+  const created = {
+    id: newId('c_'),
+    slug: cleanSlug,
+    name: data.name,
+    description: data.description,
+    image: data.image || '/assets/images/banh-kem-dau-tay.jpg',
+    isActive: data.isActive !== false,
+  };
+  list.push(created);
+  db.saveTable('categories', list);
+  return created;
+}
+
+export async function adminToggleCategory(id) {
+  if (!USE_MOCK) return http.patch('/admin/categories/' + id + '/toggle');
+  await wait(100);
+  const list = db.getTable('categories');
+  const idx = list.findIndex((c) => c.id === id);
+  if (idx === -1) throw new ApiError(404, 'Không tìm thấy danh mục.', 'CATEGORY_NOT_FOUND');
+  list[idx].isActive = !list[idx].isActive;
+  db.saveTable('categories', list);
+  return list[idx];
+}
+
+export async function adminDeleteCategory(id) {
+  if (!USE_MOCK) return http.delete('/admin/categories/' + id);
+  await wait(150);
+  const cats = db.getTable('categories');
+  const target = cats.find((c) => c.id === id);
+  if (!target) throw new ApiError(404, 'Không tìm thấy danh mục.', 'CATEGORY_NOT_FOUND');
+  const used = db.getTable('products').some((p) => p.categorySlug === target.slug);
+  if (used) throw new ApiError(400, 'Không thể xoá danh mục đang có sản phẩm.', 'CATEGORY_IN_USE');
+  db.saveTable('categories', cats.filter((c) => c.id !== id));
+  return { ok: true };
 }
