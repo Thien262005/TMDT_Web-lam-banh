@@ -1,7 +1,7 @@
 // settings.js – cài đặt công khai, banner, đánh giá khách hàng
 import { USE_MOCK } from '../config.js';
-import { http } from './http.js';
-import { db, wait } from '../mocks/db.js';
+import { http, ApiError } from './http.js';
+import { db, wait, newId } from '../mocks/db.js';
 
 export async function getPublicSettings() {
   if (!USE_MOCK) return http.get('/settings/public');
@@ -30,4 +30,68 @@ export async function subscribeNewsletter(email) {
   if (!list.includes(email)) list.push(email);
   localStorage.setItem('tbm_newsletter', JSON.stringify(list));
   return { ok: true };
+}
+
+/* ---------- Quản trị Banner & Cài đặt (Admin) ---------- */
+export async function adminListBanners() {
+  if (!USE_MOCK) return http.get('/admin/banners');
+  await wait(100);
+  return db.getTable('banners').sort((a, b) => a.order - b.order);
+}
+
+export async function adminSaveBanner(data) {
+  if (!USE_MOCK) {
+    return data.id ? http.put('/admin/banners/' + data.id, data) : http.post('/admin/banners', data);
+  }
+  await wait(180);
+  const list = db.getTable('banners');
+  const item = {
+    id: data.id || newId('bn_'),
+    title: String(data.title || '').trim(),
+    subtitle: String(data.subtitle || '').trim(),
+    image: data.image || '/assets/images/banner-uu-dai.jpg',
+    link: String(data.link || '/banh-kem').trim(),
+    order: Number(data.order) || 1,
+    isActive: data.isActive !== false,
+  };
+  if (data.id) {
+    const idx = list.findIndex((b) => b.id === data.id);
+    if (idx === -1) throw new ApiError(404, 'Không tìm thấy banner.', 'BANNER_NOT_FOUND');
+    list[idx] = item;
+  } else {
+    list.push(item);
+  }
+  db.saveTable('banners', list);
+  return item;
+}
+
+export async function adminToggleBanner(id) {
+  if (!USE_MOCK) return http.patch('/admin/banners/' + id + '/toggle');
+  await wait(100);
+  const list = db.getTable('banners');
+  const idx = list.findIndex((b) => b.id === id);
+  if (idx === -1) throw new ApiError(404, 'Không tìm thấy banner.', 'BANNER_NOT_FOUND');
+  list[idx].isActive = !list[idx].isActive;
+  db.saveTable('banners', list);
+  return list[idx];
+}
+
+export async function adminDeleteBanner(id) {
+  if (!USE_MOCK) return http.delete('/admin/banners/' + id);
+  await wait(120);
+  db.saveTable('banners', db.getTable('banners').filter((b) => b.id !== id));
+  return { ok: true };
+}
+
+export async function adminGetSettings() {
+  if (!USE_MOCK) return http.get('/admin/settings');
+  await wait(100);
+  return db.getObject('settings');
+}
+
+export async function adminSaveSettings(data) {
+  if (!USE_MOCK) return http.put('/admin/settings', data);
+  await wait(200);
+  db.saveTable('settings', data);
+  return data;
 }

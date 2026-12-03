@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cài đặt cửa hàng | Tiệm Bánh Mây</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0..1,0&display=block">
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+  <link rel="stylesheet" href="/assets/css/admin.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Bỏ qua, đến nội dung chính</a>
+  <div id="admin-shell">
+    <div id="admin-page-content" class="stack">
+      <div class="row" style="justify-content:space-between">
+        <div>
+          <h1 style="font-size:2rem;margin:0">Cài đặt cửa hàng</h1>
+          <p class="muted" style="margin:.25rem 0 0">Thông tin cửa hàng, tài khoản ngân hàng VietQR, phí giao hàng và SEO mặc định.</p>
+        </div>
+        <button type="button" class="btn btn-secondary" id="reset-mock-btn"><span class="material-symbols-outlined icon-sm" aria-hidden="true">restart_alt</span>Khôi phục dữ liệu mẫu</button>
+      </div>
+
+      <form id="settings-form" class="stack" novalidate>
+        <section class="card">
+          <h2 style="font-size:1.25rem">Thông tin cửa hàng &amp; giờ làm việc</h2>
+          <div class="form-row cols-2">
+            <div class="field">
+              <label for="st-name">Tên cửa hàng</label>
+              <input class="input" id="st-name" name="shopName" type="text" maxlength="80">
+              <p class="field-error" id="st-name-error" role="alert"></p>
+            </div>
+            <div class="field">
+              <label for="st-phone">Số điện thoại / Hotline</label>
+              <input class="input" id="st-phone" name="phone" type="text" maxlength="20">
+              <p class="field-error" id="st-phone-error" role="alert"></p>
+            </div>
+          </div>
+          <div class="form-row cols-2">
+            <div class="field">
+              <label for="st-email">Email liên hệ</label>
+              <input class="input" id="st-email" name="email" type="email" maxlength="100">
+              <p class="field-error" id="st-email-error" role="alert"></p>
+            </div>
+            <div class="field">
+              <label for="st-address">Địa chỉ tiệm</label>
+              <input class="input" id="st-address" name="address" type="text" maxlength="160">
+              <p class="field-error" id="st-address-error" role="alert"></p>
+            </div>
+          </div>
+          <div class="form-row cols-2">
+            <div class="field">
+              <label for="st-hours-wk">Giờ mở cửa (Thứ Hai – Thứ Sáu)</label>
+              <input class="input" id="st-hours-wk" name="hoursWeekday" type="text" maxlength="40">
+            </div>
+            <div class="field">
+              <label for="st-hours-we">Giờ mở cửa (Thứ Bảy – Chủ Nhật)</label>
+              <input class="input" id="st-hours-we" name="hoursWeekend" type="text" maxlength="40">
+            </div>
+          </div>
+        </section>
+
+        <div class="admin-grid-2">
+          <section class="card">
+            <h2 style="font-size:1.25rem">Tài khoản ngân hàng (VietQR)</h2>
+            <div class="field">
+              <label for="st-bank-id">Ngân hàng</label>
+              <select class="select" id="st-bank-id" name="bankId">
+                <option value="VCB">Vietcombank (VCB)</option>
+                <option value="TCB">Techcombank (TCB)</option>
+                <option value="MB">MB Bank (MB)</option>
+                <option value="ACB">ACB</option>
+                <option value="BIDV">BIDV</option>
+                <option value="VPB">VPBank (VPB)</option>
+                <option value="TPB">TPBank (TPB)</option>
+                <option value="ICB">VietinBank (ICB)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="st-acc-no">Số tài khoản</label>
+              <input class="input" id="st-acc-no" name="accountNo" type="text" maxlength="30">
+              <p class="field-error" id="st-acc-no-error" role="alert"></p>
+            </div>
+            <div class="field">
+              <label for="st-acc-name">Tên chủ tài khoản (không dấu)</label>
+              <input class="input" id="st-acc-name" name="accountName" type="text" maxlength="80">
+              <p class="field-error" id="st-acc-name-error" role="alert"></p>
+            </div>
+          </section>
+
+          <section class="card">
+            <h2 style="font-size:1.25rem">Giao hàng &amp; đặt trước</h2>
+            <div class="field">
+              <label for="st-ship-fee">Phí giao hàng mặc định (VND)</label>
+              <input class="input" id="st-ship-fee" name="baseFee" type="number" min="0" step="1000">
+              <p class="field-error" id="st-ship-fee-error" role="alert"></p>
+            </div>
+            <div class="field">
+              <label for="st-ship-free">Miễn phí giao hàng cho đơn từ (VND)</label>
+              <input class="input" id="st-ship-free" name="freeFrom" type="number" min="0" step="10000">
+              <p class="field-error" id="st-ship-free-error" role="alert"></p>
+            </div>
+            <div class="field">
+              <label for="st-lead">Thời gian đặt trước tối thiểu (giờ)</label>
+              <input class="input" id="st-lead" name="minLeadHours" type="number" min="1" max="72">
+              <p class="field-error" id="st-lead-error" role="alert"></p>
+            </div>
+          </section>
+        </div>
+
+        <section class="card">
+          <h2 style="font-size:1.25rem">SEO mặc định</h2>
+          <div class="field">
+            <label for="st-seo-title">Tiêu đề SEO mặc định</label>
+            <input class="input" id="st-seo-title" name="seoTitle" type="text" maxlength="100">
+          </div>
+          <div class="field" style="margin-bottom:0">
+            <label for="st-seo-desc">Mô tả SEO mặc định</label>
+            <textarea class="textarea" id="st-seo-desc" name="seoDescription" maxlength="200"></textarea>
+          </div>
+        </section>
+
+        <div>
+          <button type="submit" class="btn btn-berry btn-lg"><span class="material-symbols-outlined icon-sm" aria-hidden="true">save</span>Lưu cài đặt</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <script type="module" src="/assets/js/pages/admin/settings.js"></script>
+</body>
+</html>
