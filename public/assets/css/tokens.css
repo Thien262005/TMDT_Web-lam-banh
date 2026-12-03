@@ -1,0 +1,79 @@
+/* tokens.css – Design tokens của Tiệm Bánh Mây (xem docs/design-system.md) */
+:root {
+  /* Màu */
+  --cream-50: #fff8ec;
+  --cream-100: #fbebd0;
+  --cream-200: #f3dcb6;
+  --cocoa-900: #3b2314;
+  --cocoa-700: #55392a;
+  --cocoa-600: #6b4a36;
+  --caramel-600: #b45309;
+  --caramel-700: #92400e;
+  --berry-600: #be3a55;
+  --berry-700: #9f2d45;
+  --pistachio-700: #4f6b4a;
+  --line: #e6d3b3;
+  --white: #ffffff;
+  --danger: #b3261e;
+  --success: #3f6b3a;
+
+  /* Ngữ nghĩa (đổi theo chế độ sáng/tối ở admin) */
+  --bg: var(--cream-50);
+  --surface: var(--white);
+  --surface-soft: var(--cream-100);
+  --text: var(--cocoa-900);
+  --text-muted: var(--cocoa-600);
+  --border: var(--line);
+  --primary: var(--caramel-600);
+  --primary-hover: var(--caramel-700);
+  --accent: var(--berry-600);
+
+  /* Chữ */
+  --font-body: 'Be Vietnam Pro', system-ui, sans-serif;
+  --font-display: 'Fraunces', Georgia, serif;
+  --fs-sm: 0.875rem;
+  --fs-base: 1rem;
+  --fs-lg: 1.125rem;
+  --fs-xl: 1.5rem;
+  --fs-2xl: 2rem;
+  --fs-hero: clamp(2.25rem, 6vw, 3.75rem);
+
+  /* Khoảng cách (lưới 4px) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 6rem;
+  --section-y: 3rem;
+
+  /* Bo góc, bóng, chuyển động */
+  --radius-field: 0.75rem;
+  --radius-card: 1.25rem;
+  --radius-pill: 999px;
+  --shadow-box: 0 2px 0 0 var(--border), 0 10px 24px -12px rgb(59 35 20 / 0.28);
+  --shadow-lift: 0 2px 0 0 var(--border), 0 18px 32px -14px rgb(59 35 20 / 0.35);
+  --ease: 200ms ease-out;
+
+  --container: 75rem;
+  --header-h: 4.5rem;
+}
+
+@media (min-width: 64rem) {
+  :root { --section-y: 6rem; }
+}
+
+/* Chế độ tối (dùng cho admin: thêm data-theme="dark" vào <html>) */
+[data-theme='dark'] {
+  --bg: #1f130b;
+  --surface: #2b1a10;
+  --surface-soft: #3a2518;
+  --text: #fbebd0;
+  --text-muted: #d9bf9a;
+  --border: #5a3d2a;
+  --primary: #e08a3c;
+  --primary-hover: #f0a05a;
+  --accent: #e8667f;
+}
