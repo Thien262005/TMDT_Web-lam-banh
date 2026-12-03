@@ -1,0 +1,106 @@
+// orders.js – tạo đơn hàng, tra cứu lịch sử đơn, huỷ đơn
+import { USE_MOCK } from '../config.js';
+import { http, ApiError } from './http.js';
+import { db, wait } from '../mocks/db.js';
+import { getCurrentUser } from './auth.js';
+
+function nextOrderId(orders) {
+  const maxNum = orders.reduce((max, o) => {
+    const m = /^DH(\d+)$/.exec(o.id);
+    return m ? Math.max(max, Number(m[1])) : max;
+  }, 260000);
+  return 'DH' + (maxNum + 1);
+}
+
+// Tạo đơn hàng mới từ giỏ hàng
+export async function createOrder(payload) {
+  if (!USE_MOCK) return http.post('/orders', payload);
+  await wait(350);
+
+  const orders = db.getTable('orders');
+  const user = getCurrentUser();
+  const id = payload.orderCode || nextOrderId(orders);
+  const now = new Date().toISOString();
+
+  // Tăng lượt dùng nếu có áp mã giảm giá
+  if (payload.couponCode) {
+    const coupons = db.getTable('coupons');
+    const cIdx = coupons.findIndex((c) => c.code.toUpperCase() === payload.couponCode.toUpperCase());
+    if (cIdx !== -1) {
+      coupons[cIdx].used = (coupons[cIdx].used || 0) + 1;
+      db.saveTable('coupons', coupons);
+    }
+  }
+
+  const order = {
+    id,
+    userId: user ? user.id : 'guest',
+    status: 'pending',
+    createdAt: now,
+    items: payload.items,
+    subtotal: payload.subtotal,
+    discount: payload.discount || 0,
+    couponCode: payload.couponCode || null,
+    shippingFee: payload.shippingFee,
+    total: payload.total,
+    paymentMethod: payload.paymentMethod,
+    paymentStatus: payload.paymentStatus || 'unpaid',
+    customer: payload.customer,
+    shippingAddress: payload.shippingAddress,
+    note: payload.note || '',
+    deliveryDate: payload.deliveryDate,
+    deliverySlot: payload.deliverySlot,
+    timeline: [{ status: 'pending', at: now }],
+  };
+
+  orders.unshift(order);
+  db.saveTable('orders', orders);
+  return order;
+}
+
+// Lấy chi tiết 1 đơn hàng (dùng cho trang thành công & chi tiết đơn)
+export async function getOrderById(id) {
+  if (!USE_MOCK) return http.get('/orders/' + encodeURIComponent(id));
+  await wait(120);
+  const order = db.getTable('orders').find((o) => o.id === id);
+  if (!order) throw new ApiError(404, 'Không tìm thấy đơn hàng.', 'ORDER_NOT_FOUND');
+  return order;
+}
+
+// Danh sách đơn của khách đang đăng nhập (hoặc lọc theo SĐT tra cứu)
+export async function listMyOrders(phoneFilter = '') {
+  if (!USE_MOCK) return http.get('/orders/my', phoneFilter ? { phone: phoneFilter } : undefined);
+  await wait(150);
+  const user = getCurrentUser();
+  const orders = db.getTable('orders');
+  if (user && !phoneFilter) {
+    return orders.filter((o) => o.userId === user.id || (user.email && o.customer?.email === user.email));
+  }
+  if (phoneFilter) {
+    const clean = phoneFilter.replace(/[\s.-]/g, '');
+    return orders.filter((o) => (o.customer?.phone || '').replace(/[\s.-]/g, '') === clean);
+  }
+  return [];
+}
+
+// Khách tự huỷ đơn (chỉ cho phép khi đang ở trạng thái 'pending')
+export async function cancelOrder(id, reason = 'Khách hàng yêu cầu huỷ') {
+  if (!USE_MOCK) return http.post('/orders/' + encodeURIComponent(id) + '/cancel', { reason });
+  await wait(250);
+  const orders = db.getTable('orders');
+  const idx = orders.findIndex((o) => o.id === id);
+  if (idx === -1) throw new ApiError(404, 'Không tìm thấy đơn hàng.', 'ORDER_NOT_FOUND');
+  if (orders[idx].status !== 'pending') {
+    throw new ApiError(400, 'Đơn hàng đang được làm hoặc giao, không thể tự huỷ.', 'CANNOT_CANCEL');
+  }
+  const now = new Date().toISOString();
+  orders[idx].status = 'cancelled';
+  orders[idx].timeline.push({ status: 'cancelled', at: now, note: reason });
+  db.saveTable('orders', orders);
+  return orders[idx];
+}
+
+// Sinh mã đơn tạm cho nội dung VietQR trước khi lưu
+export function previewNextOrderCode() {
+  return nextOrderId(db.getTable('orders'));
+}

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thanh toán | Tiệm Bánh Mây</title>
+  <meta name="description" content="Nhập địa chỉ giao bánh và chọn phương thức thanh toán tại Tiệm Bánh Mây.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#fff8ec">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0..1,0&display=block">
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+  <link rel="stylesheet" href="/assets/css/customer.css">
+</head>
+<body class="page-layout">
+  <a class="skip-link" href="#main">Bỏ qua, đến nội dung chính</a>
+  <header class="site-header" id="site-header"></header>
+  <main id="main" tabindex="-1">
+    <div class="page-title-bar">
+      <div class="container">
+        <nav class="breadcrumb" aria-label="Đường dẫn">
+          <ol><li><a href="/">Trang chủ</a></li><li><a href="/gio-hang">Giỏ hàng</a></li><li><span aria-current="page">Thanh toán</span></li></ol>
+        </nav>
+        <h1>Thanh toán đơn hàng</h1>
+      </div>
+    </div>
+
+    <div class="container section" id="checkout-root"></div>
+  </main>
+
+  <dialog id="vietqr-dialog" aria-labelledby="vietqr-title">
+    <div class="dialog-body stack">
+      <div class="row" style="justify-content:space-between">
+        <h2 id="vietqr-title" style="font-size:1.375rem;margin:0">Quét mã VietQR</h2>
+        <button type="button" class="icon-btn" id="vietqr-close" aria-label="Đóng cửa sổ thanh toán"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+      </div>
+      <div class="alert"><span class="material-symbols-outlined" aria-hidden="true">info</span><span style="font-size:.875rem">Thanh toán mô phỏng cho đồ án, không trừ tiền thật.</span></div>
+      <div class="vietqr-box stack" style="gap:.75rem">
+        <img id="vietqr-img" src="" alt="Mã VietQR chuyển khoản" width="256" height="320">
+        <p id="vietqr-img-fallback" class="muted" hidden style="margin:0;font-size:.875rem">Không tải được ảnh QR (kiểm tra mạng). Dùng thông tin chuyển khoản bên dưới:</p>
+        <div>
+          <span class="muted" style="font-size:.875rem">Số tiền cần thanh toán</span>
+          <div class="price" style="font-size:1.5rem" id="vietqr-amount"></div>
+        </div>
+        <div class="bank-box" style="text-align:left" id="vietqr-info"></div>
+        <div>
+          <span class="muted" style="font-size:.875rem">Mã có hiệu lực trong</span>
+          <div class="countdown" id="vietqr-timer" aria-live="off">15:00</div>
+        </div>
+      </div>
+      <div class="dialog-actions" style="margin-top:.5rem">
+        <button type="button" class="btn btn-secondary" id="vietqr-cancel">Chọn cách khác</button>
+        <button type="button" class="btn btn-berry" id="vietqr-confirm"><span class="material-symbols-outlined icon-sm" aria-hidden="true">check_circle</span>Tôi đã chuyển khoản</button>
+      </div>
+    </div>
+  </dialog>
+
+  <footer class="site-footer" id="site-footer"></footer>
+  <script type="module" src="/assets/js/pages/customer/checkout.js"></script>
+</body>
+</html>
