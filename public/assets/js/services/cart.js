@@ -17,3 +17,17 @@ export function saveCartItems(items) {
 export function getCartCount() {
   return getCartItems().reduce((sum, item) => sum + item.quantity, 0);
 }
+
+// Thêm sản phẩm (hoặc bánh thiết kế riêng) vào giỏ hàng
+export function addToCart(newItem) {
+  const items = getCartItems();
+  const qty = Math.max(1, Math.min(99, Number(newItem.quantity) || 1));
+  const index = items.findIndex((item) => item.key === newItem.key);
+  if (index !== -1) {
+    items[index].quantity = Math.min(99, items[index].quantity + qty);
+  } else {
+    items.push(Object.assign({}, newItem, { quantity: qty }));
+  }
+  saveCartItems(items);
+  return items;
+}

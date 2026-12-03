@@ -4,12 +4,13 @@ import { users } from './users.js';
 import { orders } from './orders.js';
 import { coupons, banners, testimonials, settings } from './marketing.js';
 import { monthlyRevenue } from './revenue.js';
+import { reviews } from './reviews.js';
 
 const DB_KEY = 'tbm_mock_db';
 
 // Dữ liệu mẫu ban đầu. Bảng mới thêm sau này sẽ tự được bổ sung vào db cũ.
 function createSeed() {
-  return { categories, products, users, orders, coupons, banners, testimonials, settings, monthlyRevenue };
+  return { categories, products, users, orders, coupons, banners, testimonials, settings, monthlyRevenue, reviews };
 }
 
 let cache = null;

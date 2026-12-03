@@ -1,7 +1,7 @@
 // products.js – danh mục & sản phẩm. Mỗi hàm có nhánh mock và nhánh gọi API thật.
 import { USE_MOCK } from '../config.js';
 import { http, ApiError } from './http.js';
-import { db, wait } from '../mocks/db.js';
+import { db, wait, newId } from '../mocks/db.js';
 import { removeAccents } from '../utils/format.js';
 
 const SORTERS = {
@@ -59,4 +59,49 @@ export async function getFilterOptions() {
   if (!USE_MOCK) return http.get('/filters');
   const { occasions, flavors } = await import('../mocks/catalog.js');
   return { occasions, flavors };
+}
+
+// Bánh liên quan cùng danh mục (hoặc bổ sung bánh bán chạy nếu danh mục ít)
+export async function listRelatedProducts(product, limit = 4) {
+  if (!USE_MOCK) return http.get('/products/' + encodeURIComponent(product.slug) + '/related', { limit });
+  await wait(100);
+  const all = db.getTable('products').filter((p) => p.isActive && p.id !== product.id);
+  const sameCat = all.filter((p) => p.categorySlug === product.categorySlug);
+  const others = all.filter((p) => p.categorySlug !== product.categorySlug).sort((a, b) => b.sold - a.sold);
+  return sameCat.concat(others).slice(0, limit);
+}
+
+export async function listProductReviews(productId) {
+  if (!USE_MOCK) return http.get('/products/' + encodeURIComponent(productId) + '/reviews');
+  await wait(80);
+  return db.getTable('reviews').filter((r) => r.productId === productId).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function createProductReview(productId, payload) {
+  if (!USE_MOCK) return http.post('/products/' + encodeURIComponent(productId) + '/reviews', payload);
+  await wait(250);
+  const list = db.getTable('reviews');
+  const review = {
+    id: newId('rev_'),
+    productId,
+    author: String(payload.author || '').trim(),
+    rating: Number(payload.rating) || 5,
+    comment: String(payload.comment || '').trim(),
+    createdAt: new Date().toISOString().slice(0, 10),
+  };
+  list.unshift(review);
+  db.saveTable('reviews', list);
+
+  // Cập nhật điểm trung bình của sản phẩm trong mock db
+  const products = db.getTable('products');
+  const idx = products.findIndex((p) => p.id === productId);
+  if (idx !== -1) {
+    const prod = products[idx];
+    const nextCount = (prod.reviewCount || 0) + 1;
+    const nextAvg = ((prod.rating || 5) * (prod.reviewCount || 0) + review.rating) / nextCount;
+    prod.reviewCount = nextCount;
+    prod.rating = Math.round(nextAvg * 10) / 10;
+    db.saveTable('products', products);
+  }
+  return review;
 }
