@@ -177,3 +177,37 @@
 @media (min-width: 56rem) { .reviews-layout { grid-template-columns: 1.3fr 1fr; align-items: start; } }
 .review-item { padding: var(--space-4); background: var(--surface); border: 2px solid var(--border); border-radius: var(--radius-card); }
 .review-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
+
+/* ===== Thiết kế bánh theo yêu cầu ===== */
+.studio-layout { display: grid; gap: var(--space-6); align-items: start; }
+@media (min-width: 60rem) {
+  .studio-layout { grid-template-columns: 1.25fr 1fr; }
+  .studio-sidebar { position: sticky; top: calc(var(--header-h) + 3.25rem); }
+}
+.cake-stage {
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  min-height: 15.5rem; padding: var(--space-5) var(--space-4) var(--space-4);
+  background: radial-gradient(circle at 50% 35%, var(--white), var(--cream-100));
+  border: 2px solid var(--border); border-radius: var(--radius-card);
+}
+.cake-tiers { display: flex; flex-direction: column; align-items: center; width: 100%; }
+.cake-tier {
+  position: relative; height: 3.1rem; border: 2px solid var(--cocoa-900); border-radius: 0.75rem 0.75rem 0.25rem 0.25rem;
+  box-shadow: inset 0 -6px 0 rgb(59 35 20 / 0.12); transition: width var(--ease), background-color var(--ease);
+}
+.cake-tier + .cake-tier { margin-top: -2px; }
+.cake-tier-drip {
+  position: absolute; inset: 0 0 auto 0; height: 0.75rem; border-radius: 0.6rem 0.6rem 0 0;
+  background: rgb(255 255 255 / 0.35);
+}
+.cake-tier-filling {
+  position: absolute; left: 6%; right: 6%; top: 50%; height: 4px; border-radius: 2px; opacity: 0.75;
+}
+.cake-plate { width: 88%; height: 0.75rem; background: var(--cocoa-900); border-radius: var(--radius-pill); margin-top: -1px; }
+.cake-stage-text {
+  margin: var(--space-3) 0 0; font-family: var(--font-display); font-style: italic; font-weight: 500;
+  font-size: var(--fs-lg); color: var(--cocoa-900); text-align: center; min-height: 1.75rem;
+}
+.cake-meta-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+.breakdown-list { display: grid; gap: var(--space-2); font-size: var(--fs-sm); margin-top: var(--space-3); }
+.breakdown-list li { display: flex; justify-content: space-between; gap: var(--space-3); }

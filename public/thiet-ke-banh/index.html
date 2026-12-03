@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thiết kế bánh theo yêu cầu | Tiệm Bánh Mây</title>
+  <meta name="description" content="Tự thiết kế chiếc bánh kem của riêng bạn: chọn số tầng, vị cốt bánh, loại kem, màu sắc, nhân, topping, chữ ghi trên bánh và ngày giao.">
+  <link rel="canonical" href="http://localhost:3000/thiet-ke-banh">
+  <meta name="theme-color" content="#fff8ec">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Tiệm Bánh Mây">
+  <meta property="og:title" content="Thiết kế bánh theo yêu cầu | Tiệm Bánh Mây">
+  <meta property="og:description" content="Chọn từng chi tiết cho chiếc bánh kem riêng của bạn, xem giá tự động và đặt giao đúng giờ.">
+  <meta property="og:image" content="http://localhost:3000/assets/images/custom-cake.jpg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0..1,0&display=block">
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+  <link rel="stylesheet" href="/assets/css/customer.css">
+</head>
+<body class="page-layout">
+  <a class="skip-link" href="#main">Bỏ qua, đến nội dung chính</a>
+  <header class="site-header" id="site-header"></header>
+  <main id="main" tabindex="-1">
+    <div class="page-title-bar">
+      <div class="container">
+        <nav class="breadcrumb" aria-label="Đường dẫn">
+          <ol><li><a href="/">Trang chủ</a></li><li><span aria-current="page">Thiết kế bánh theo yêu cầu</span></li></ol>
+        </nav>
+        <h1>Xưởng thiết kế bánh theo yêu cầu</h1>
+        <p>Chọn kích thước, hương vị, màu kem, topping và lời chúc. Giá tự động cập nhật theo từng lựa chọn của bạn.</p>
+      </div>
+    </div>
+
+    <div class="container section studio-layout">
+      <form id="custom-cake-form" class="stack" novalidate>
+        <section class="card" aria-labelledby="step-size">
+          <h2 id="step-size" style="font-size:1.375rem">1. Kích thước &amp; số tầng</h2>
+          <fieldset class="choice-group" id="opt-sizes"><legend class="sr-only">Chọn kích thước</legend></fieldset>
+          <p class="hint muted" id="lead-time-note" style="margin:0;font-size:.875rem"></p>
+        </section>
+
+        <section class="card" aria-labelledby="step-flavor">
+          <h2 id="step-flavor" style="font-size:1.375rem">2. Vị cốt bánh &amp; nhân</h2>
+          <fieldset class="choice-group" id="opt-sponges"><legend>Vị cốt bánh</legend></fieldset>
+          <fieldset class="choice-group" id="opt-fillings" style="margin-bottom:0"><legend>Nhân bên trong</legend></fieldset>
+        </section>
+
+        <section class="card" aria-labelledby="step-cream">
+          <h2 id="step-cream" style="font-size:1.375rem">3. Loại kem &amp; màu chủ đạo</h2>
+          <fieldset class="choice-group" id="opt-creams"><legend>Loại kem phủ</legend></fieldset>
+          <fieldset class="choice-group" id="opt-colors" style="margin-bottom:0"><legend>Màu kem chủ đạo</legend></fieldset>
+        </section>
+
+        <section class="card" aria-labelledby="step-topping">
+          <h2 id="step-topping" style="font-size:1.375rem">4. Topping trang trí (chọn nhiều)</h2>
+          <fieldset class="choice-group" id="opt-toppings" style="margin-bottom:0"><legend class="sr-only">Chọn topping</legend></fieldset>
+        </section>
+
+        <section class="card" aria-labelledby="step-message">
+          <h2 id="step-message" style="font-size:1.375rem">5. Lời chúc &amp; ảnh tham khảo</h2>
+          <div class="field">
+            <label for="cake-text">Chữ ghi trên bánh (tối đa 45 ký tự)</label>
+            <input class="input" id="cake-text" name="inscription" type="text" maxlength="45" placeholder="Ví dụ: Chúc mừng sinh nhật An 20 tuổi">
+            <span class="hint"><span id="cake-text-count">0</span>/45 ký tự</span>
+            <p class="field-error" id="cake-text-error" role="alert"></p>
+          </div>
+          <div class="field">
+            <label for="cake-ref-file">Ảnh tham khảo (PNG/JPG/WebP, tối đa 2 MB)</label>
+            <input class="input" id="cake-ref-file" name="referenceFile" type="file" accept="image/png,image/jpeg,image/webp" style="padding-block:.5rem">
+            <p class="field-error" id="cake-ref-file-error" role="alert"></p>
+            <div id="ref-preview-wrap" hidden class="row" style="margin-top:.75rem">
+              <img id="ref-preview-img" alt="Ảnh tham khảo bạn đã tải lên" width="120" height="120" style="width:6rem;height:6rem;object-fit:cover;border-radius:var(--radius-field);border:2px solid var(--border)">
+              <button type="button" class="btn btn-secondary btn-sm" id="remove-ref-btn"><span class="material-symbols-outlined icon-sm" aria-hidden="true">delete</span>Xoá ảnh</button>
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:0">
+            <label for="cake-notes">Ghi chú thêm cho thợ làm bánh (tuỳ chọn)</label>
+            <textarea class="textarea" id="cake-notes" name="notes" maxlength="250" placeholder="Ví dụ: Ít đường, trang trí nhẹ nhàng, giao kèm nến số 20..."></textarea>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="step-schedule">
+          <h2 id="step-schedule" style="font-size:1.375rem">6. Thời gian nhận / giao bánh</h2>
+          <div class="form-row cols-2">
+            <div class="field">
+              <label for="delivery-date">Ngày nhận bánh</label>
+              <input class="input" id="delivery-date" name="deliveryDate" type="date">
+              <p class="field-error" id="delivery-date-error" role="alert"></p>
+            </div>
+            <div class="field">
+              <label for="delivery-slot">Khung giờ</label>
+              <select class="select" id="delivery-slot" name="deliverySlot"></select>
+              <p class="field-error" id="delivery-slot-error" role="alert"></p>
+            </div>
+          </div>
+          <p class="hint muted" style="margin:0;font-size:.875rem" id="schedule-hint"></p>
+        </section>
+      </form>
+
+      <aside class="studio-sidebar" aria-labelledby="preview-title">
+        <div class="card">
+          <h2 id="preview-title" style="font-size:1.375rem">Bản xem trước</h2>
+          <div class="cake-stage" id="cake-stage" aria-live="polite">
+            <div class="cake-tiers" id="cake-tiers"></div>
+            <div class="cake-plate"></div>
+            <p class="cake-stage-text" id="cake-stage-text">Chúc mừng sinh nhật</p>
+          </div>
+          <ul class="cake-meta-chips" id="cake-meta-chips"></ul>
+
+          <hr style="border:0;border-top:1px solid var(--border);margin-block:1rem">
+          <h3 style="font-size:1.125rem">Chi tiết giá</h3>
+          <ul class="breakdown-list" id="price-breakdown"></ul>
+          <div class="row" style="justify-content:space-between;margin-top:1rem;padding-top:.75rem;border-top:2px solid var(--border)">
+            <strong>Tổng tạm tính</strong>
+            <strong class="price" style="font-size:1.5rem" id="custom-total">0 ₫</strong>
+          </div>
+
+          <button type="button" class="btn btn-berry btn-lg btn-block" id="review-custom-btn" style="margin-top:1rem">
+            <span class="material-symbols-outlined" aria-hidden="true">fact_check</span>Xem tóm tắt &amp; thêm vào giỏ
+          </button>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <dialog id="summary-dialog" aria-labelledby="summary-title">
+    <div class="dialog-body">
+      <h2 id="summary-title" style="font-size:1.375rem">Tóm tắt bánh thiết kế riêng</h2>
+      <div id="summary-content" class="stack" style="margin-top:1rem"></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-secondary" id="summary-edit">Chỉnh sửa tiếp</button>
+        <button type="button" class="btn btn-berry" id="summary-confirm"><span class="material-symbols-outlined icon-sm" aria-hidden="true">add_shopping_cart</span>Thêm vào giỏ hàng</button>
+      </div>
+    </div>
+  </dialog>
+
+  <footer class="site-footer" id="site-footer"></footer>
+  <script type="module" src="/assets/js/pages/customer/custom-cake.js"></script>
+</body>
+</html>
