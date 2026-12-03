@@ -1,1 +1,62 @@
-/* admin.css – giao diện quản trị (bổ sung ở bước 12) */
+/* admin.css – bố cục trang quản trị, sidebar thu gọn, topbar, chế độ sáng/tối */
+
+.admin-shell { min-height: 100dvh; display: flex; background: var(--bg); color: var(--text); }
+
+/* Sidebar desktop */
+.admin-sidebar {
+  display: none; flex-direction: column; width: 16rem; flex-shrink: 0;
+  background: var(--surface); border-right: 2px solid var(--border);
+  position: sticky; top: 0; height: 100dvh; transition: width var(--ease);
+}
+.admin-shell.is-collapsed .admin-sidebar { width: 4.75rem; }
+.admin-shell.is-collapsed .admin-brand-text,
+.admin-shell.is-collapsed .admin-nav-text { display: none; }
+.admin-shell.is-collapsed .admin-nav a,
+.admin-shell.is-collapsed .admin-nav button { justify-content: center; padding-inline: 0; }
+@media (min-width: 64rem) { .admin-sidebar { display: flex; } }
+
+.admin-sidebar-head {
+  display: flex; align-items: center; gap: var(--space-2);
+  min-height: var(--header-h); padding: var(--space-3) var(--space-4); border-bottom: 2px solid var(--border);
+}
+.admin-brand-mark { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--primary); color: var(--white); flex-shrink: 0; }
+.admin-brand-text { font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; line-height: 1.1; white-space: nowrap; overflow: hidden; }
+
+.admin-nav { flex: 1; overflow-y: auto; padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-1); }
+.admin-nav a, .admin-nav button {
+  display: flex; align-items: center; gap: var(--space-3); min-height: 2.75rem; padding: 0 var(--space-3);
+  border: 0; border-radius: var(--radius-field); background: transparent; color: var(--text);
+  text-decoration: none; font-weight: 500; font-size: 0.9375rem; text-align: left; width: 100%;
+  transition: background-color var(--ease);
+}
+.admin-nav a:hover, .admin-nav button:hover { background: var(--surface-soft); color: var(--text); }
+.admin-nav a[aria-current='page'] { background: var(--primary); color: var(--white); font-weight: 600; }
+.admin-sidebar-foot { padding: var(--space-3); border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: var(--space-1); }
+
+/* Phần chính */
+.admin-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.admin-topbar {
+  position: sticky; top: 0; z-index: 30; min-height: var(--header-h);
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  padding: var(--space-2) var(--space-4); background: var(--surface); border-bottom: 2px solid var(--border);
+}
+@media (min-width: 48rem) { .admin-topbar { padding-inline: var(--space-6); } }
+.admin-content { flex: 1; padding: var(--space-5) var(--space-4); max-width: 82rem; width: 100%; margin-inline: auto; }
+@media (min-width: 48rem) { .admin-content { padding: var(--space-6); } }
+
+.admin-mobile-toggle { display: inline-grid; }
+.admin-desktop-toggle { display: none; }
+@media (min-width: 64rem) { .admin-mobile-toggle { display: none; } .admin-desktop-toggle { display: inline-grid; } }
+
+/* Drawer mobile admin bằng <dialog> */
+.admin-mobile-drawer { margin: 0; height: 100dvh; max-height: none; width: min(20rem, 86vw); max-width: none; border-radius: 0; border-width: 0 2px 0 0; }
+
+/* Lưới và thẻ thống kê admin (dùng cho bước 13+) */
+.kpi-grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.5rem), 1fr)); }
+.kpi-card { padding: var(--space-4); background: var(--surface); border: 2px solid var(--border); border-radius: var(--radius-card); box-shadow: var(--shadow-box); display: grid; gap: var(--space-2); }
+.kpi-value { font-family: var(--font-display); font-size: clamp(1.5rem, 3vw, 1.875rem); font-weight: 700; line-height: 1.1; }
+.admin-grid-2 { display: grid; gap: var(--space-5); }
+@media (min-width: 60rem) { .admin-grid-2 { grid-template-columns: 1.5fr 1fr; } }
+.toolbar { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: end; justify-content: space-between; margin-bottom: var(--space-4); }
+.toolbar-filters { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: end; flex: 1; }
+.toolbar-filters .field { margin: 0; min-width: 11rem; }

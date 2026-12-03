@@ -4,6 +4,7 @@ import { icon, escapeHtml, qs } from '../utils/dom.js';
 import { getCurrentUser, logout } from '../services/auth.js';
 import { getCartCount } from '../services/cart.js';
 import { initCustomerChat } from './chat-widget.js';
+import { showToast } from './toast.js';
 
 const NAV_LINKS = [
   { href: '/banh-kem/banh-sinh-nhat', label: 'Bánh sinh nhật' },
@@ -148,4 +149,10 @@ export function initLayout() {
   window.addEventListener('cart:changed', updateCartCount);
   window.addEventListener('storage', updateCartCount); // đồng bộ giữa các tab
   initCustomerChat();
+
+  const flashError = sessionStorage.getItem('tbm_flash_error');
+  if (flashError) {
+    sessionStorage.removeItem('tbm_flash_error');
+    showToast(flashError, 'error');
+  }
 }
