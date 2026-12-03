@@ -3,7 +3,9 @@ Allow: /
 Disallow: /admin/
 Disallow: /gio-hang
 Disallow: /thanh-toan
+Disallow: /dat-hang-thanh-cong
 Disallow: /tai-khoan
 Disallow: /don-hang
+Disallow: /quen-mat-khau
 
 Sitemap: http://localhost:3000/sitemap.xml

@@ -27,27 +27,40 @@ function updateJsonLd(p) {
     document.head.appendChild(script);
   }
   const url = window.location.origin + '/san-pham/' + p.slug;
-  script.textContent = JSON.stringify({
-    '@context': 'https://schema.org',
-    '@type': 'Product',
-    name: p.name,
-    image: [window.location.origin + p.image],
-    description: p.shortDescription,
-    sku: p.id,
-    brand: { '@type': 'Brand', name: 'Tiệm Bánh Mây' },
-    offers: {
-      '@type': 'Offer',
-      url,
-      priceCurrency: 'VND',
-      price: p.price,
-      availability: 'https://schema.org/InStock',
+  const catName = getCategoryName(p.categorySlug) || 'Bánh kem';
+  script.textContent = JSON.stringify([
+    {
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: p.name,
+      image: [window.location.origin + p.image],
+      description: p.shortDescription,
+      sku: p.id,
+      brand: { '@type': 'Brand', name: 'Tiệm Bánh Mây' },
+      offers: {
+        '@type': 'Offer',
+        url,
+        priceCurrency: 'VND',
+        price: p.price,
+        availability: 'https://schema.org/InStock',
+      },
+      aggregateRating: {
+        '@type': 'AggregateRating',
+        ratingValue: p.rating,
+        reviewCount: p.reviewCount,
+      },
     },
-    aggregateRating: {
-      '@type': 'AggregateRating',
-      ratingValue: p.rating,
-      reviewCount: p.reviewCount,
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Trang chủ', item: window.location.origin + '/' },
+        { '@type': 'ListItem', position: 2, name: 'Bánh kem', item: window.location.origin + '/banh-kem' },
+        { '@type': 'ListItem', position: 3, name: catName, item: window.location.origin + '/banh-kem/' + p.categorySlug },
+        { '@type': 'ListItem', position: 4, name: p.name, item: url },
+      ],
     },
-  });
+  ]);
 }
 
 function updatePriceDisplay() {
