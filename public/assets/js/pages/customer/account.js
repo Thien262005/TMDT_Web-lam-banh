@@ -12,7 +12,12 @@ initLayout();
 let user = requireAuth();
 if (user) {
   qs('#account-welcome').textContent = `Xin chào, ${user.fullName} (${user.email})`;
-  if (user.role === 'admin') qs('#admin-link').hidden = false;
+  if (user.role === 'admin') {
+    const logoutBtn = qs('#account-logout');
+    if (logoutBtn) {
+      logoutBtn.insertAdjacentHTML('beforebegin', `<a href="/admin">${icon('dashboard', 'icon-sm')}Trang quản trị</a>`);
+    }
+  }
 
   // Điền hồ sơ
   qs('#prof-name').value = user.fullName || '';

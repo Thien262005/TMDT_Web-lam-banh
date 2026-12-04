@@ -5,6 +5,11 @@
   box-sizing: border-box;
 }
 
+/* Đảm bảo thuộc tính hidden luôn ẩn phần tử dù có display: flex/grid */
+[hidden] {
+  display: none !important;
+}
+
 html {
   scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
