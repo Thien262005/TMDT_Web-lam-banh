@@ -13,8 +13,9 @@ import {
 } from '../../services/products.js';
 import { escapeHtml, icon, qs } from '../../utils/dom.js';
 import { formatVND, slugify } from '../../utils/format.js';
-import { readResizedImage } from '../../utils/image.js';
-import { validateRequired, validateNumberRange, validateForm, attachLiveValidation } from '../../utils/validate.js';
+import { readResizedImage, renderPreviewImage } from '../../utils/image.js';
+import { bindTableActions, openDialogWithFocus } from '../../utils/table-actions.js';
+import { validateRequired, validateNumberRange, validateForm, attachLiveValidation, clearFormErrors } from '../../utils/validate.js';
 
 const admin = initAdminLayout('Sản phẩm');
 if (admin) {
@@ -43,6 +44,10 @@ if (admin) {
       qs('#prod-retry').addEventListener('click', loadTable);
       return;
     }
+    if (state.page > res.totalPages) {
+      state.page = res.totalPages;
+      return loadTable();
+    }
     currentItems = res.items;
     const catMap = Object.fromEntries(categories.map((c) => [c.slug, c.name]));
 
@@ -53,35 +58,37 @@ if (admin) {
     }
 
     qs('#products-table').innerHTML = `
-      <table>
+      <table class="responsive-table">
         <thead><tr><th>Sản phẩm</th><th>Danh mục</th><th>Giá bán</th><th>Đã bán</th><th>Hiển thị</th><th>Thao tác</th></tr></thead>
         <tbody>
           ${res.items.map((p) => `
             <tr>
-              <td>
+              <td class="col-name" data-primary>
                 <div class="row" style="flex-wrap:nowrap">
                   <img src="${escapeHtml(p.image)}" alt="" width="44" height="55" style="width:2.75rem;aspect-ratio:4/5;object-fit:cover;border-radius:0.5rem;flex-shrink:0">
-                  <div>
+                  <div style="min-width:0">
                     <strong>${escapeHtml(p.name)}</strong>
                     <div class="muted" style="font-size:.75rem">/${escapeHtml(p.slug)}</div>
                   </div>
                 </div>
               </td>
-              <td>${escapeHtml(catMap[p.categorySlug] || p.categorySlug)}</td>
-              <td>
-                <strong>${formatVND(p.price)}</strong>
-                ${p.originalPrice ? `<div class="muted" style="font-size:.75rem;text-decoration:line-through">${formatVND(p.originalPrice)}</div>` : ''}
+              <td data-label="Danh mục">${escapeHtml(catMap[p.categorySlug] || p.categorySlug)}</td>
+              <td data-label="Giá bán">
+                <div>
+                  <strong>${formatVND(p.price)}</strong>
+                  ${p.originalPrice ? `<div class="muted" style="font-size:.75rem;text-decoration:line-through">${formatVND(p.originalPrice)}</div>` : ''}
+                </div>
               </td>
-              <td>${p.sold}</td>
-              <td>
-                <button type="button" class="badge ${p.isActive ? 'badge-green' : 'badge-gray'}" data-toggle="${escapeHtml(p.id)}" aria-label="Đổi trạng thái hiển thị ${escapeHtml(p.name)}">
+              <td data-label="Đã bán">${p.sold}</td>
+              <td data-label="Hiển thị">
+                <button type="button" class="badge ${p.isActive ? 'badge-green' : 'badge-gray'}" data-action="toggle" data-id="${escapeHtml(p.id)}" aria-label="Đổi trạng thái hiển thị ${escapeHtml(p.name)}">
                   ${p.isActive ? 'Đang hiện' : 'Đang ẩn'}
                 </button>
               </td>
-              <td>
+              <td class="col-actions" data-label="Thao tác">
                 <div class="row" style="gap:.25rem;flex-wrap:nowrap">
-                  <button type="button" class="icon-btn" data-edit="${escapeHtml(p.id)}" aria-label="Sửa ${escapeHtml(p.name)}">${icon('edit', 'icon-sm')}</button>
-                  <button type="button" class="icon-btn" data-delete="${escapeHtml(p.id)}" aria-label="Xoá ${escapeHtml(p.name)}">${icon('delete', 'icon-sm')}</button>
+                  <button type="button" class="icon-btn" data-action="edit" data-id="${escapeHtml(p.id)}" aria-label="Sửa ${escapeHtml(p.name)}">${icon('edit', 'icon-sm')}</button>
+                  <button type="button" class="icon-btn" data-action="delete" data-id="${escapeHtml(p.id)}" aria-label="Xoá ${escapeHtml(p.name)}">${icon('delete', 'icon-sm')}</button>
                 </div>
               </td>
             </tr>`).join('')}
@@ -95,10 +102,11 @@ if (admin) {
     });
   }
 
-  // Modal thêm / sửa
+  // Hộp thoại thêm / sửa
   const dialog = qs('#product-dialog');
   const form = qs('#product-form');
   const formAlert = qs('#product-form-alert');
+  const previewBox = qs('#pf-preview-box');
   const rules = {
     name: (v) => validateRequired(v, 'tên bánh', 100),
     price: (v) => validateNumberRange(v, 'giá bán', 1000, 100000000),
@@ -106,8 +114,9 @@ if (admin) {
   };
   attachLiveValidation(form, rules);
 
-  function openModal(product = null) {
+  function openModal(product = null, triggerEl = null) {
     form.reset();
+    clearFormErrors(form);
     formAlert.hidden = true;
     qs('#product-dialog-title').textContent = product ? `Sửa: ${product.name}` : 'Thêm bánh mới';
     form.elements.id.value = product ? product.id : '';
@@ -124,13 +133,12 @@ if (admin) {
     form.elements.isActive.checked = product ? product.isActive : true;
     const imgSrc = (product && product.image) || '/assets/images/banh-kem-dau-tay.jpg';
     qs('#pf-image-val').value = imgSrc;
-    qs('#pf-preview').src = imgSrc;
-    dialog.showModal();
+    renderPreviewImage(previewBox, imgSrc, product ? product.name : 'Ảnh bánh');
+    openDialogWithFocus(dialog, triggerEl, form.elements.name);
   }
 
-  qs('#add-product-btn').addEventListener('click', () => openModal(null));
+  qs('#add-product-btn').addEventListener('click', (e) => openModal(null, e.currentTarget));
   qs('#pf-cancel').addEventListener('click', () => dialog.close());
-  dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
 
   qs('#pf-name').addEventListener('input', () => {
     if (!form.elements.id.value) form.elements.slug.value = slugify(form.elements.name.value);
@@ -140,10 +148,11 @@ if (admin) {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     try {
-      const dataUrl = await readResizedImage(file, 700);
+      const dataUrl = await readResizedImage(file, 700, 1024 * 1024);
       qs('#pf-image-val').value = dataUrl;
-      qs('#pf-preview').src = dataUrl;
+      renderPreviewImage(previewBox, dataUrl, 'Ảnh bánh vừa tải');
     } catch (error) {
+      e.target.value = '';
       showToast(error.message, 'error');
     }
   });
@@ -172,7 +181,7 @@ if (admin) {
     try {
       await adminSaveProduct(payload);
       dialog.close();
-      showToast(payload.id ? 'Đã cập nhật sản phẩm.' : 'Đã thêm bánh mới.');
+      showToast('Đã lưu sản phẩm.');
       loadTable();
     } catch (error) {
       formAlert.textContent = error.message;
@@ -180,37 +189,31 @@ if (admin) {
     }
   });
 
-  // Thao tác trên bảng
-  qs('#products-table').addEventListener('click', async (e) => {
-    const toggleBtn = e.target.closest('[data-toggle]');
-    if (toggleBtn) {
-      await adminToggleProduct(toggleBtn.dataset.toggle);
+  // Event delegation dùng chung cho mọi nút hành động trong bảng
+  bindTableActions(qs('#products-table'), {
+    async toggle(id) {
+      await adminToggleProduct(id);
       showToast('Đã cập nhật hiển thị sản phẩm.');
       loadTable();
-      return;
-    }
-    const editBtn = e.target.closest('[data-edit]');
-    if (editBtn) {
-      const item = currentItems.find((p) => p.id === editBtn.dataset.edit);
-      if (item) openModal(item);
-      return;
-    }
-    const delBtn = e.target.closest('[data-delete]');
-    if (delBtn) {
-      const item = currentItems.find((p) => p.id === delBtn.dataset.delete);
+    },
+    edit(id, btn) {
+      const item = currentItems.find((p) => String(p.id) === String(id));
+      if (item) openModal(item, btn);
+    },
+    async delete(id) {
+      const item = currentItems.find((p) => String(p.id) === String(id));
       if (!item) return;
       const ok = await confirmDialog({
         title: `Xoá "${item.name}"?`,
-        message: 'Sản phẩm sẽ bị xoá vĩnh viễn khỏi danh sách.',
-        confirmText: 'Xoá sản phẩm',
+        message: 'Nếu bánh đã có trong đơn hàng, hệ thống sẽ chuyển sang trạng thái ẩn (ngừng bán) để giữ lịch sử đơn.',
+        confirmText: 'Xác nhận xoá',
         danger: true,
       });
-      if (ok) {
-        await adminDeleteProduct(item.id);
-        showToast('Đã xoá sản phẩm.');
-        loadTable();
-      }
-    }
+      if (!ok) return;
+      const res = await adminDeleteProduct(item.id);
+      showToast(res.message || 'Đã xoá sản phẩm.');
+      loadTable();
+    },
   });
 
   qs('#prod-q').addEventListener('input', (e) => { state.q = e.target.value; state.page = 1; loadTable(); });

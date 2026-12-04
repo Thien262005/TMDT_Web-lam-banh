@@ -124,36 +124,52 @@ export async function adminListProducts({ q = '', category = '', status = 'all',
 }
 
 export async function adminSaveProduct(data) {
+  const cleanName = String(data.name || '').trim();
+  const basePrice = Number(data.price);
+  if (!cleanName) throw new ApiError(400, 'Vui lòng nhập tên bánh.', 'INVALID_NAME');
+  if (!Number.isFinite(basePrice) || basePrice <= 0) throw new ApiError(400, 'Giá bán phải là số dương.', 'INVALID_PRICE');
+
   if (!USE_MOCK) {
     return data.id ? http.put('/admin/products/' + data.id, data) : http.post('/admin/products', data);
   }
-  await wait(200);
+  await wait(150);
+  const categories = db.getTable('categories');
+  if (!categories.some((c) => c.slug === data.categorySlug)) {
+    throw new ApiError(400, 'Danh mục đã chọn không tồn tại.', 'INVALID_CATEGORY');
+  }
   const list = db.getTable('products');
-  const cleanSlug = slugify(data.slug || data.name);
+  const cleanSlug = slugify(data.slug || cleanName);
+  if (!cleanSlug) throw new ApiError(400, 'Slug không hợp lệ.', 'INVALID_SLUG');
   if (list.some((p) => p.slug === cleanSlug && p.id !== data.id)) {
     throw new ApiError(409, 'Đường dẫn (slug) này đã tồn tại.', 'DUPLICATE_SLUG');
   }
-  const basePrice = Number(data.price);
+  const originalPrice = data.originalPrice ? Number(data.originalPrice) : null;
   if (data.id) {
     const idx = list.findIndex((p) => p.id === data.id);
     if (idx === -1) throw new ApiError(404, 'Không tìm thấy sản phẩm.', 'PRODUCT_NOT_FOUND');
-    list[idx] = Object.assign({}, list[idx], data, { slug: cleanSlug, price: basePrice });
+    list[idx] = Object.assign({}, list[idx], data, {
+      name: cleanName,
+      slug: cleanSlug,
+      price: basePrice,
+      originalPrice,
+      gallery: data.image ? [data.image, ...(list[idx].gallery || []).slice(1)] : list[idx].gallery,
+    });
     db.saveTable('products', list);
     return list[idx];
   }
   const created = {
     id: newId('p_'),
     slug: cleanSlug,
-    name: data.name,
+    name: cleanName,
     categorySlug: data.categorySlug,
     occasions: data.occasions || ['sinh-nhat'],
     flavor: data.flavor || 'vani',
     price: basePrice,
-    originalPrice: data.originalPrice ? Number(data.originalPrice) : null,
+    originalPrice,
     image: data.image || '/assets/images/banh-kem-dau-tay.jpg',
     gallery: [data.image || '/assets/images/banh-kem-dau-tay.jpg'],
-    shortDescription: data.shortDescription,
-    description: data.description || data.shortDescription,
+    shortDescription: String(data.shortDescription || '').trim(),
+    description: String(data.description || data.shortDescription || '').trim(),
     sizes: [
       { id: 's16', label: '16 cm (4–6 người)', priceDelta: 0 },
       { id: 's20', label: '20 cm (8–10 người)', priceDelta: Math.round((basePrice * 0.5) / 1000) * 1000 },
@@ -185,10 +201,20 @@ export async function adminToggleProduct(id) {
 
 export async function adminDeleteProduct(id) {
   if (!USE_MOCK) return http.delete('/admin/products/' + id);
-  await wait(150);
-  const list = db.getTable('products').filter((p) => p.id !== id);
-  db.saveTable('products', list);
-  return { ok: true };
+  await wait(120);
+  const list = db.getTable('products');
+  const idx = list.findIndex((p) => p.id === id);
+  if (idx === -1) throw new ApiError(404, 'Không tìm thấy sản phẩm.', 'PRODUCT_NOT_FOUND');
+
+  // Nếu bánh đã từng xuất hiện trong đơn hàng thì chỉ ẩn/ngừng bán để không hỏng lịch sử đơn
+  const inOrders = db.getTable('orders').some((o) => (o.items || []).some((it) => it.productId === id));
+  if (inOrders) {
+    list[idx].isActive = false;
+    db.saveTable('products', list);
+    return { ok: true, hiddenInstead: true, message: 'Bánh đã có trong đơn hàng nên đã chuyển sang trạng thái ẩn (ngừng bán).' };
+  }
+  db.saveTable('products', list.filter((p) => p.id !== id));
+  return { ok: true, hiddenInstead: false, message: 'Đã xoá sản phẩm.' };
 }
 
 export async function adminListCategories() {
@@ -200,12 +226,15 @@ export async function adminListCategories() {
 }
 
 export async function adminSaveCategory(data) {
+  const cleanName = String(data.name || '').trim();
+  if (!cleanName) throw new ApiError(400, 'Vui lòng nhập tên danh mục.', 'INVALID_NAME');
   if (!USE_MOCK) {
     return data.id ? http.put('/admin/categories/' + data.id, data) : http.post('/admin/categories', data);
   }
-  await wait(180);
+  await wait(150);
   const list = db.getTable('categories');
-  const cleanSlug = slugify(data.slug || data.name);
+  const cleanSlug = slugify(data.slug || cleanName);
+  if (!cleanSlug) throw new ApiError(400, 'Slug danh mục không hợp lệ.', 'INVALID_SLUG');
   if (list.some((c) => c.slug === cleanSlug && c.id !== data.id)) {
     throw new ApiError(409, 'Slug danh mục đã tồn tại.', 'DUPLICATE_SLUG');
   }
@@ -213,7 +242,7 @@ export async function adminSaveCategory(data) {
     const idx = list.findIndex((c) => c.id === data.id);
     if (idx === -1) throw new ApiError(404, 'Không tìm thấy danh mục.', 'CATEGORY_NOT_FOUND');
     const oldSlug = list[idx].slug;
-    list[idx] = Object.assign({}, list[idx], data, { slug: cleanSlug });
+    list[idx] = Object.assign({}, list[idx], data, { name: cleanName, slug: cleanSlug });
     db.saveTable('categories', list);
     if (oldSlug !== cleanSlug) {
       const prods = db.getTable('products').map((p) => (p.categorySlug === oldSlug ? Object.assign({}, p, { categorySlug: cleanSlug }) : p));
@@ -224,8 +253,8 @@ export async function adminSaveCategory(data) {
   const created = {
     id: newId('c_'),
     slug: cleanSlug,
-    name: data.name,
-    description: data.description,
+    name: cleanName,
+    description: String(data.description || '').trim(),
     image: data.image || '/assets/images/banh-kem-dau-tay.jpg',
     isActive: data.isActive !== false,
   };

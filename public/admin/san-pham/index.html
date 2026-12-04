@@ -101,9 +101,9 @@
           <textarea class="textarea" id="pf-desc" name="description" maxlength="800"></textarea>
         </div>
         <div class="field">
-          <label for="pf-image-file">Tải ảnh sản phẩm (hoặc dùng ảnh có sẵn)</label>
+          <label for="pf-image-file">Tải ảnh sản phẩm (PNG/JPG/WebP, tối đa 1 MB)</label>
           <div class="row">
-            <img id="pf-preview" src="/assets/images/banh-kem-dau-tay.jpg" alt="Xem trước ảnh bánh" width="64" height="80" style="width:4rem;aspect-ratio:4/5;object-fit:cover;border-radius:var(--radius-field);border:1px solid var(--border)">
+            <div class="preview-box" id="pf-preview-box"></div>
             <input class="input" id="pf-image-file" type="file" accept="image/png,image/jpeg,image/webp" style="flex:1;padding-block:.5rem">
           </div>
           <input type="hidden" name="image" id="pf-image-val" value="/assets/images/banh-kem-dau-tay.jpg">

@@ -4,6 +4,7 @@ import { confirmDialog } from '../../components/dialog.js';
 import { showToast } from '../../components/toast.js';
 import { adminListCustomers, adminGetCustomer, adminToggleCustomerLock } from '../../services/customers.js';
 import { escapeHtml, icon, qs, getPathSegment } from '../../utils/dom.js';
+import { bindTableActions } from '../../utils/table-actions.js';
 import { formatVND, formatDate } from '../../utils/format.js';
 
 const customerId = getPathSegment(2);
@@ -56,20 +57,20 @@ if (admin) {
       return;
     }
     qs('#customers-table').innerHTML = `
-      <table>
+      <table class="responsive-table">
         <thead><tr><th>Khách hàng</th><th>Điện thoại</th><th>Số đơn</th><th>Tổng chi tiêu</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
         <tbody>
           ${customers.map((c) => `
             <tr>
-              <td><a href="/admin/khach-hang/${escapeHtml(c.id)}"><strong>${escapeHtml(c.fullName)}</strong></a><div class="muted" style="font-size:.75rem">${escapeHtml(c.email)}</div></td>
-              <td>${escapeHtml(c.phone)}</td>
-              <td>${c.orderCount}</td>
-              <td><strong>${formatVND(c.totalSpent)}</strong></td>
-              <td><span class="badge ${c.isLocked ? 'badge-red' : 'badge-green'}">${c.isLocked ? 'Đã khoá' : 'Hoạt động'}</span></td>
-              <td>
+              <td class="col-name" data-primary><a href="/admin/khach-hang/${escapeHtml(c.id)}"><strong>${escapeHtml(c.fullName)}</strong></a><div class="muted" style="font-size:.75rem">${escapeHtml(c.email)}</div></td>
+              <td data-label="Điện thoại">${escapeHtml(c.phone)}</td>
+              <td data-label="Số đơn">${c.orderCount}</td>
+              <td data-label="Tổng chi tiêu"><strong>${formatVND(c.totalSpent)}</strong></td>
+              <td data-label="Trạng thái"><span class="badge ${c.isLocked ? 'badge-red' : 'badge-green'}">${c.isLocked ? 'Đã khoá' : 'Hoạt động'}</span></td>
+              <td class="col-actions" data-label="Thao tác">
                 <div class="row" style="gap:.5rem;flex-wrap:nowrap">
                   <a href="/admin/khach-hang/${escapeHtml(c.id)}" class="btn btn-secondary btn-sm">Chi tiết</a>
-                  <button type="button" class="btn btn-sm ${c.isLocked ? '' : 'btn-danger'}" data-lock="${escapeHtml(c.id)}" data-name="${escapeHtml(c.fullName)}" data-locked="${c.isLocked}">
+                  <button type="button" class="btn btn-sm ${c.isLocked ? '' : 'btn-danger'}" data-action="lock" data-id="${escapeHtml(c.id)}" data-name="${escapeHtml(c.fullName)}" data-locked="${c.isLocked}">
                     ${c.isLocked ? 'Mở khoá' : 'Khoá'}
                   </button>
                 </div>
@@ -78,21 +79,21 @@ if (admin) {
         </tbody>
       </table>`;
 
-    qs('#customers-table').onclick = async (e) => {
-      const btn = e.target.closest('[data-lock]');
-      if (!btn) return;
-      const isLocked = btn.dataset.locked === 'true';
-      const ok = await confirmDialog({
-        title: `${isLocked ? 'Mở khoá' : 'Khoá'} tài khoản ${btn.dataset.name}?`,
-        message: isLocked ? 'Khách hàng sẽ có thể đăng nhập lại.' : 'Khách hàng này sẽ không thể đăng nhập.',
-        confirmText: isLocked ? 'Mở khoá' : 'Khoá tài khoản',
-        danger: !isLocked,
-      });
-      if (!ok) return;
-      await adminToggleCustomerLock(btn.dataset.lock);
-      showToast(isLocked ? 'Đã mở khoá tài khoản.' : 'Đã khoá tài khoản.');
-      loadRows();
-    };
+    bindTableActions(qs('#customers-table'), {
+      async lock(id, btn) {
+        const isLocked = btn.dataset.locked === 'true';
+        const ok = await confirmDialog({
+          title: `${isLocked ? 'Mở khoá' : 'Khoá'} tài khoản ${btn.dataset.name}?`,
+          message: isLocked ? 'Khách hàng sẽ có thể đăng nhập lại.' : 'Khách hàng này sẽ không thể đăng nhập.',
+          confirmText: isLocked ? 'Mở khoá' : 'Khoá tài khoản',
+          danger: !isLocked,
+        });
+        if (!ok) return;
+        await adminToggleCustomerLock(id);
+        showToast(isLocked ? 'Đã mở khoá tài khoản.' : 'Đã khoá tài khoản.');
+        loadRows();
+      },
+    });
   }
 
   async function renderDetail(id) {

@@ -1,11 +1,40 @@
 // cart.js – giỏ hàng và mã giảm giá đang áp dụng (lưu localStorage)
 import { readStorage, writeStorage, removeStorage } from '../utils/storage.js';
+import { USE_MOCK } from '../config.js';
+import { db } from '../mocks/db.js';
 
 const CART_KEY = 'tbm_cart';
 const COUPON_KEY = 'tbm_cart_coupon';
 
 export function getCartItems() {
-  return readStorage(CART_KEY, []);
+  const items = readStorage(CART_KEY, []);
+  if (!USE_MOCK || items.length === 0) return items;
+  // Đồng bộ tên, giá, ảnh mới nhất từ mock db (nếu admin vừa sửa hoặc ẩn sản phẩm)
+  const products = db.getTable('products');
+  const map = Object.fromEntries(products.map((p) => [p.id, p]));
+  let changed = false;
+  const synced = [];
+  items.forEach((item) => {
+    if (item.type === 'custom' || item.productId === 'custom') {
+      synced.push(item);
+      return;
+    }
+    const prod = map[item.productId];
+    if (!prod || !prod.isActive) {
+      changed = true; // sản phẩm đã bị ẩn/xoá -> gỡ khỏi giỏ
+      return;
+    }
+    const sizeObj = (prod.sizes || []).find((s) => s.label === item.sizeLabel);
+    const nextPrice = prod.price + (sizeObj ? sizeObj.priceDelta : 0);
+    if (item.name !== prod.name || item.image !== prod.image || item.unitPrice !== nextPrice || item.slug !== prod.slug) {
+      changed = true;
+      synced.push(Object.assign({}, item, { name: prod.name, slug: prod.slug, image: prod.image, unitPrice: nextPrice }));
+    } else {
+      synced.push(item);
+    }
+  });
+  if (changed) writeStorage(CART_KEY, synced);
+  return synced;
 }
 
 export function saveCartItems(items) {

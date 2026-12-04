@@ -79,6 +79,17 @@ export function validateForm(form, rules) {
   return !firstInvalid;
 }
 
+// Xoá toàn bộ trạng thái lỗi cũ trên form (gọi khi mở hộp thoại mới)
+export function clearFormErrors(form) {
+  if (!form) return;
+  form.querySelectorAll('.field.has-error').forEach((field) => field.classList.remove('has-error'));
+  form.querySelectorAll('.field-error').forEach((el) => { el.textContent = ''; });
+  form.querySelectorAll('[aria-invalid]').forEach((el) => {
+    el.removeAttribute('aria-invalid');
+    el.removeAttribute('aria-describedby');
+  });
+}
+
 // Kiểm tra lại từng ô khi rời khỏi ô đó (blur) để người dùng thấy lỗi sớm
 export function attachLiveValidation(form, rules) {
   Object.keys(rules).forEach((name) => {

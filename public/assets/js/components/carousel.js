@@ -189,3 +189,4 @@ export function initCarousels(root = document) {
 window.addEventListener('pagehide', () => {
   activeInstances.forEach((inst) => inst.destroy());
 });
+

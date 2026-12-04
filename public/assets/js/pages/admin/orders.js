@@ -90,23 +90,23 @@ if (admin) {
     }
 
     qs('#orders-table').innerHTML = `
-      <table>
+      <table class="responsive-table">
         <thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Lịch giao</th><th>Thanh toán</th><th>Tổng tiền</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
         <tbody>
           ${res.items.map((o) => {
             const st = STATUS_INFO[o.status] || { label: o.status, badge: 'badge-gray' };
             return `
               <tr>
-                <td><a href="/admin/don-hang/${escapeHtml(o.id)}"><strong>#${escapeHtml(o.id)}</strong></a><div class="muted" style="font-size:.75rem">${formatDateTime(o.createdAt)}</div></td>
-                <td><strong>${escapeHtml(o.customer.fullName)}</strong><div class="muted" style="font-size:.75rem">${escapeHtml(o.customer.phone)}</div></td>
-                <td>${formatDate(o.deliveryDate)}<div class="muted" style="font-size:.75rem">${escapeHtml(o.deliverySlot)}</div></td>
-                <td>
-                  ${escapeHtml(PAYMENT_LABELS[o.paymentMethod] || o.paymentMethod)}
-                  <div class="muted" style="font-size:.75rem">${o.paymentStatus === 'paid' ? 'Đã TT' : 'Chưa TT'}</div>
+                <td data-primary><a href="/admin/don-hang/${escapeHtml(o.id)}"><strong>#${escapeHtml(o.id)}</strong></a><div class="muted" style="font-size:.75rem">${formatDateTime(o.createdAt)}</div></td>
+                <td class="col-name" data-label="Khách hàng"><div><strong>${escapeHtml(o.customer.fullName)}</strong><div class="muted" style="font-size:.75rem">${escapeHtml(o.customer.phone)}</div></div></td>
+                <td data-label="Lịch giao"><div>${formatDate(o.deliveryDate)}<div class="muted" style="font-size:.75rem">${escapeHtml(o.deliverySlot)}</div></div></td>
+                <td data-label="Thanh toán">
+                  <div>${escapeHtml(PAYMENT_LABELS[o.paymentMethod] || o.paymentMethod)}
+                  <div class="muted" style="font-size:.75rem">${o.paymentStatus === 'paid' ? 'Đã TT' : 'Chưa TT'}</div></div>
                 </td>
-                <td><strong>${formatVND(o.total)}</strong></td>
-                <td><span class="badge ${st.badge}">${escapeHtml(st.label)}</span></td>
-                <td><a href="/admin/don-hang/${escapeHtml(o.id)}" class="btn btn-secondary btn-sm">Chi tiết</a></td>
+                <td data-label="Tổng tiền"><strong>${formatVND(o.total)}</strong></td>
+                <td data-label="Trạng thái"><span class="badge ${st.badge}">${escapeHtml(st.label)}</span></td>
+                <td class="col-actions" data-label="Thao tác"><a href="/admin/don-hang/${escapeHtml(o.id)}" class="btn btn-secondary btn-sm">Chi tiết</a></td>
               </tr>`;
           }).join('')}
         </tbody>

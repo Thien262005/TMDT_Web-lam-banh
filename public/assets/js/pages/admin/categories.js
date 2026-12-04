@@ -5,34 +5,45 @@ import { showToast } from '../../components/toast.js';
 import { adminListCategories, adminSaveCategory, adminToggleCategory, adminDeleteCategory } from '../../services/products.js';
 import { escapeHtml, icon, qs } from '../../utils/dom.js';
 import { slugify } from '../../utils/format.js';
-import { readResizedImage } from '../../utils/image.js';
-import { validateRequired, validateForm, attachLiveValidation } from '../../utils/validate.js';
+import { readResizedImage, renderPreviewImage } from '../../utils/image.js';
+import { bindTableActions, openDialogWithFocus } from '../../utils/table-actions.js';
+import { validateRequired, validateForm, attachLiveValidation, clearFormErrors } from '../../utils/validate.js';
 
 const admin = initAdminLayout('Danh mục');
 if (admin) {
   let categories = [];
 
   async function loadTable() {
-    categories = await adminListCategories();
+    qs('#categories-table').innerHTML = '<div class="skeleton" style="height:8rem;margin:1rem"></div>';
+    try {
+      categories = await adminListCategories();
+    } catch (error) {
+      qs('#categories-table').innerHTML = `<div class="state-box" style="border:0">${icon('error')}<p>Không tải được danh mục.</p><button type="button" class="btn btn-secondary" id="cat-retry">Thử lại</button></div>`;
+      qs('#cat-retry').addEventListener('click', loadTable);
+      return;
+    }
+
     qs('#categories-table').innerHTML = `
-      <table>
+      <table class="responsive-table">
         <thead><tr><th>Danh mục</th><th>Mô tả</th><th>Số bánh</th><th>Hiển thị</th><th>Thao tác</th></tr></thead>
         <tbody>
           ${categories.map((c) => `
             <tr>
-              <td>
+              <td class="col-name" data-primary>
                 <div class="row" style="flex-wrap:nowrap">
                   <img src="${escapeHtml(c.image)}" alt="" width="44" height="55" style="width:2.75rem;aspect-ratio:4/5;object-fit:cover;border-radius:0.5rem;flex-shrink:0">
-                  <div><strong>${escapeHtml(c.name)}</strong><div class="muted" style="font-size:.75rem">/${escapeHtml(c.slug)}</div></div>
+                  <div style="min-width:0"><strong>${escapeHtml(c.name)}</strong><div class="muted" style="font-size:.75rem">/${escapeHtml(c.slug)}</div></div>
                 </div>
               </td>
-              <td style="max-width:22rem">${escapeHtml(c.description)}</td>
-              <td><strong>${c.productCount}</strong></td>
-              <td><button type="button" class="badge ${c.isActive ? 'badge-green' : 'badge-gray'}" data-toggle="${escapeHtml(c.id)}">${c.isActive ? 'Đang hiện' : 'Đang ẩn'}</button></td>
-              <td>
+              <td data-label="Mô tả"><span class="line-clamp-2">${escapeHtml(c.description)}</span></td>
+              <td data-label="Số bánh"><strong>${c.productCount}</strong></td>
+              <td data-label="Hiển thị">
+                <button type="button" class="badge ${c.isActive ? 'badge-green' : 'badge-gray'}" data-action="toggle" data-id="${escapeHtml(c.id)}">${c.isActive ? 'Đang hiện' : 'Đang ẩn'}</button>
+              </td>
+              <td class="col-actions" data-label="Thao tác">
                 <div class="row" style="gap:.25rem;flex-wrap:nowrap">
-                  <button type="button" class="icon-btn" data-edit="${escapeHtml(c.id)}" aria-label="Sửa ${escapeHtml(c.name)}">${icon('edit', 'icon-sm')}</button>
-                  <button type="button" class="icon-btn" data-delete="${escapeHtml(c.id)}" aria-label="Xoá ${escapeHtml(c.name)}">${icon('delete', 'icon-sm')}</button>
+                  <button type="button" class="icon-btn" data-action="edit" data-id="${escapeHtml(c.id)}" aria-label="Sửa ${escapeHtml(c.name)}">${icon('edit', 'icon-sm')}</button>
+                  <button type="button" class="icon-btn" data-action="delete" data-id="${escapeHtml(c.id)}" aria-label="Xoá ${escapeHtml(c.name)}">${icon('delete', 'icon-sm')}</button>
                 </div>
               </td>
             </tr>`).join('')}
@@ -43,14 +54,16 @@ if (admin) {
   const dialog = qs('#cat-dialog');
   const form = qs('#cat-form');
   const formAlert = qs('#cat-form-alert');
+  const previewBox = qs('#cf-preview-box');
   const rules = {
     name: (v) => validateRequired(v, 'tên danh mục', 60),
     description: (v) => validateRequired(v, 'mô tả', 200),
   };
   attachLiveValidation(form, rules);
 
-  function openModal(cat = null) {
+  function openModal(cat = null, triggerEl = null) {
     form.reset();
+    clearFormErrors(form);
     formAlert.hidden = true;
     qs('#cat-dialog-title').textContent = cat ? `Sửa: ${cat.name}` : 'Thêm danh mục mới';
     form.elements.id.value = cat ? cat.id : '';
@@ -60,13 +73,12 @@ if (admin) {
     form.elements.isActive.checked = cat ? cat.isActive : true;
     const imgSrc = (cat && cat.image) || '/assets/images/banh-kem-dau-tay.jpg';
     qs('#cf-image-val').value = imgSrc;
-    qs('#cf-preview').src = imgSrc;
-    dialog.showModal();
+    renderPreviewImage(previewBox, imgSrc, cat ? cat.name : 'Ảnh danh mục');
+    openDialogWithFocus(dialog, triggerEl, form.elements.name);
   }
 
-  qs('#add-cat-btn').addEventListener('click', () => openModal(null));
+  qs('#add-cat-btn').addEventListener('click', (e) => openModal(null, e.currentTarget));
   qs('#cf-cancel').addEventListener('click', () => dialog.close());
-  dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
 
   qs('#cf-name').addEventListener('input', () => {
     if (!form.elements.id.value) form.elements.slug.value = slugify(form.elements.name.value);
@@ -76,10 +88,11 @@ if (admin) {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     try {
-      const dataUrl = await readResizedImage(file, 600);
+      const dataUrl = await readResizedImage(file, 600, 1024 * 1024);
       qs('#cf-image-val').value = dataUrl;
-      qs('#cf-preview').src = dataUrl;
+      renderPreviewImage(previewBox, dataUrl, 'Ảnh danh mục vừa tải');
     } catch (error) {
+      e.target.value = '';
       showToast(error.message, 'error');
     }
   });
@@ -106,24 +119,25 @@ if (admin) {
     }
   });
 
-  qs('#categories-table').addEventListener('click', async (e) => {
-    const tBtn = e.target.closest('[data-toggle]');
-    if (tBtn) {
-      await adminToggleCategory(tBtn.dataset.toggle);
+  bindTableActions(qs('#categories-table'), {
+    async toggle(id) {
+      await adminToggleCategory(id);
       showToast('Đã đổi trạng thái danh mục.');
       loadTable();
-      return;
-    }
-    const eBtn = e.target.closest('[data-edit]');
-    if (eBtn) {
-      openModal(categories.find((c) => c.id === eBtn.dataset.edit));
-      return;
-    }
-    const dBtn = e.target.closest('[data-delete]');
-    if (dBtn) {
-      const cat = categories.find((c) => c.id === dBtn.dataset.delete);
+    },
+    edit(id, btn) {
+      const cat = categories.find((c) => String(c.id) === String(id));
+      if (cat) openModal(cat, btn);
+    },
+    async delete(id) {
+      const cat = categories.find((c) => String(c.id) === String(id));
       if (!cat) return;
-      const ok = await confirmDialog({ title: `Xoá danh mục "${cat.name}"?`, message: 'Chỉ xoá được danh mục chưa có bánh nào.', confirmText: 'Xoá', danger: true });
+      const ok = await confirmDialog({
+        title: `Xoá danh mục "${cat.name}"?`,
+        message: 'Chỉ xoá được danh mục chưa có bánh nào.',
+        confirmText: 'Xoá',
+        danger: true,
+      });
       if (!ok) return;
       try {
         await adminDeleteCategory(cat.id);
@@ -132,9 +146,8 @@ if (admin) {
       } catch (error) {
         showToast(error.message, 'error');
       }
-    }
+    },
   });
 
   loadTable();
 }
-
