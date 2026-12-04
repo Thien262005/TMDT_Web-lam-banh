@@ -79,7 +79,7 @@ export function initAdminLayout(pageTitle = 'Quản trị') {
         <span class="admin-brand-text">${escapeHtml(SHOP_NAME)}</span>
       </div>
       <nav class="admin-nav" aria-label="Điều hướng quản trị">${navLinksHtml()}</nav>
-      <div class="admin-sidebar-foot admin-nav" style="flex:0">
+      <div class="admin-sidebar-foot">
         <a href="/" title="Xem cửa hàng">${icon('storefront')}<span class="admin-nav-text">Xem cửa hàng</span></a>
         <button type="button" data-admin-logout title="Đăng xuất">${icon('logout')}<span class="admin-nav-text">Đăng xuất</span></button>
       </div>
@@ -112,7 +112,7 @@ export function initAdminLayout(pageTitle = 'Quản trị') {
           <button type="button" class="icon-btn" id="admin-mobile-close" aria-label="Đóng menu">${icon('close')}</button>
         </div>
         <nav class="admin-nav" style="padding:0">${navLinksHtml()}</nav>
-        <div class="admin-sidebar-foot admin-nav" style="padding:.5rem 0">
+        <div class="admin-sidebar-foot" style="padding:.5rem 0 0">
           <a href="/">${icon('storefront')}<span>Xem cửa hàng</span></a>
           <button type="button" data-admin-logout>${icon('logout')}<span>Đăng xuất</span></button>
         </div>
