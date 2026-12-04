@@ -60,9 +60,13 @@ function headerHtml() {
       <nav class="main-nav" aria-label="Menu chính">${navHtml}</nav>
       ${searchFormHtml('header-search')}
       <div class="header-actions">
+        <button type="button" class="icon-btn search-toggle" data-toggle-search aria-expanded="false" aria-controls="header-search-bar" aria-label="Mở tìm kiếm">${icon('search')}</button>
         <a href="${account.href}" class="icon-btn" aria-label="${escapeHtml(account.label)}">${icon(account.icon, user ? 'filled' : '')}</a>
         <a href="/gio-hang" class="icon-btn" data-cart-link aria-label="Giỏ hàng">${icon('shopping_cart')}<span class="cart-count" data-cart-count hidden></span></a>
       </div>
+    </div>
+    <div class="header-search-bar" id="header-search-bar" hidden>
+      <div class="container">${searchFormHtml('header-search-expand')}</div>
     </div>
     <dialog class="mobile-menu" aria-label="Menu" data-mobile-menu>
       <div class="mobile-menu-inner">
@@ -126,6 +130,25 @@ export function initLayout() {
   const footerEl = qs('#site-footer');
   if (headerEl) headerEl.innerHTML = headerHtml();
   if (footerEl) footerEl.innerHTML = footerHtml();
+
+  // Bật/tắt thanh tìm kiếm gọn khi chiều rộng < 1280px
+  const searchBtn = qs('[data-toggle-search]');
+  const searchBar = qs('#header-search-bar');
+  if (searchBtn && searchBar) {
+    searchBtn.addEventListener('click', () => {
+      const opening = searchBar.hidden;
+      searchBar.hidden = !opening;
+      searchBtn.setAttribute('aria-expanded', String(opening));
+      if (opening) qs('input', searchBar)?.focus();
+    });
+    searchBar.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        searchBar.hidden = true;
+        searchBtn.setAttribute('aria-expanded', 'false');
+        searchBtn.focus();
+      }
+    });
+  }
 
   // Menu mobile (dialog native)
   const dialog = qs('[data-mobile-menu]');
