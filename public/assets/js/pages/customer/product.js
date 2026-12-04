@@ -1,5 +1,6 @@
 // product.js – trang chi tiết sản phẩm: gallery, chọn size/vị, thêm vào giỏ, đánh giá, bánh liên quan, JSON-LD
 import { initLayout } from '../../components/layout.js';
+import { initCarousels } from '../../components/carousel.js';
 import { productCardHtml, getCategoryName } from '../../components/product-card.js';
 import { showToast } from '../../components/toast.js';
 import { getProduct, listRelatedProducts, listProductReviews, createProductReview } from '../../services/products.js';
@@ -220,7 +221,7 @@ function renderProduct(p) {
         <h2 id="related-title">Bánh liên quan</h2>
         <a href="/banh-kem/${escapeHtml(p.categorySlug)}" class="btn btn-ghost">Xem thêm${icon('arrow_forward')}</a>
       </div>
-      <div class="product-grid" id="related-grid"></div>
+      <div class="product-rail" id="related-grid" data-carousel></div>
     </section>`;
 
   bindDetailEvents(p);
@@ -356,8 +357,9 @@ async function loadReviews(p) {
 async function loadRelated(p) {
   const grid = qs('#related-grid');
   try {
-    const items = await listRelatedProducts(p, 4);
+    const items = await listRelatedProducts(p, 6);
     grid.innerHTML = items.map((item) => productCardHtml(item)).join('');
+    initCarousels(grid.parentElement);
   } catch (error) {
     grid.innerHTML = '';
   }

@@ -4,6 +4,7 @@ import { icon, escapeHtml, qs } from '../utils/dom.js';
 import { getCurrentUser, logout } from '../services/auth.js';
 import { getCartCount } from '../services/cart.js';
 import { initCustomerChat } from './chat-widget.js';
+import { initCarousels } from './carousel.js';
 import { showToast } from './toast.js';
 import { installImageFallback } from '../utils/image-fallback.js';
 
@@ -174,6 +175,7 @@ export function initLayout() {
   updateCartCount();
   window.addEventListener('cart:changed', updateCartCount);
   window.addEventListener('storage', updateCartCount); // đồng bộ giữa các tab
+  initCarousels();
   initCustomerChat();
 
   const flashError = sessionStorage.getItem('tbm_flash_error');

@@ -133,12 +133,13 @@
   .bestseller-bento > :nth-child(4) { grid-column: span 2; }
 }
 
-/* Dải cuộn ngang cho bánh mới & theo mùa */
+/* Dải cuộn ngang cho bánh mới & bánh liên quan (ẩn thanh kéo, dùng mũi tên & vuốt tay) */
 .product-rail {
   display: grid; grid-auto-flow: column; grid-auto-columns: minmax(15.5rem, 17.5rem);
   gap: var(--space-4); overflow-x: auto; scroll-snap-type: x mandatory;
-  padding-bottom: var(--space-2); scrollbar-width: thin;
+  scroll-behavior: smooth; padding-block: 4px 8px; scrollbar-width: none;
 }
+.product-rail::-webkit-scrollbar { display: none; }
 .product-rail > * { scroll-snap-align: start; min-width: 0; }
 
 /* Khối thiết kế bánh theo yêu cầu */
