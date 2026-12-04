@@ -29,8 +29,8 @@
   --accent: var(--berry-600);
 
   /* Chữ */
-  --font-body: 'Nunito', system-ui, -apple-system, sans-serif;
-  --font-display: 'Baloo 2', 'Nunito', system-ui, sans-serif;
+  --font-body: 'Nunito Sans', system-ui, -apple-system, sans-serif;
+  --font-display: 'Lora', Georgia, 'Times New Roman', serif;
   --fs-sm: 0.875rem;
   --fs-base: 1rem;
   --fs-lg: 1.125rem;

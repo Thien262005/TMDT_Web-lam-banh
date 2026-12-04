@@ -8,7 +8,7 @@
 .brand { display: inline-flex; align-items: center; gap: var(--space-2); flex-shrink: 0; white-space: nowrap; text-decoration: none; color: var(--cocoa-900); }
 .brand:hover { color: var(--cocoa-900); }
 .brand-mark { display: grid; place-items: center; width: 2.35rem; height: 2.35rem; flex-shrink: 0; border-radius: 50%; background: var(--caramel-600); color: var(--white); }
-.brand-name { font-family: var(--font-display); font-size: 1.25rem; font-weight: 800; line-height: 1; white-space: nowrap; }
+.brand-name { font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; line-height: 1.25; white-space: nowrap; }
 .main-nav { display: none; align-items: center; flex-wrap: nowrap; margin-inline: auto; gap: 0.25rem; }
 .main-nav a { padding: 0 0.65rem; border-radius: var(--radius-pill); color: var(--cocoa-900); text-decoration: none; font-weight: 700; font-size: 0.875rem; min-height: 2.5rem; display: inline-flex; align-items: center; white-space: nowrap; flex-shrink: 0; transition: background-color var(--ease); }
 .main-nav a:hover { background: var(--cream-100); }
