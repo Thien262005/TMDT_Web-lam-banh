@@ -27,3 +27,4 @@ export function readResizedImage(file, maxWidth = 700) {
     reader.readAsDataURL(file);
   });
 }
+

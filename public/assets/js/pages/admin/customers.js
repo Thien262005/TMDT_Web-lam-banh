@@ -148,3 +148,4 @@ if (admin) {
   if (customerId) renderDetail(customerId);
   else renderList();
 }
+

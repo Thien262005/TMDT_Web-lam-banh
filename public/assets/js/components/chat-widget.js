@@ -156,3 +156,4 @@ export function initCustomerChat() {
     if (e.key === 'Escape') togglePanel(false);
   });
 }
+

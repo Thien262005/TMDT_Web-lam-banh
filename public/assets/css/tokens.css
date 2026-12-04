@@ -29,14 +29,14 @@
   --accent: var(--berry-600);
 
   /* Chữ */
-  --font-body: 'Be Vietnam Pro', system-ui, sans-serif;
-  --font-display: 'Fraunces', Georgia, serif;
+  --font-body: 'Nunito', system-ui, -apple-system, sans-serif;
+  --font-display: 'Baloo 2', 'Nunito', system-ui, sans-serif;
   --fs-sm: 0.875rem;
   --fs-base: 1rem;
   --fs-lg: 1.125rem;
   --fs-xl: 1.5rem;
   --fs-2xl: 2rem;
-  --fs-hero: clamp(2.25rem, 6vw, 3.75rem);
+  --fs-hero: clamp(1.9rem, 4vw, 3rem);
 
   /* Khoảng cách (lưới 4px) */
   --space-1: 0.25rem;

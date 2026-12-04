@@ -7,3 +7,4 @@ export const reviews = [
   { id: 'r5', productId: 'p6', author: 'Hoàng Lan Chi', rating: 5, comment: 'Mascarpone béo mịn, thơm mùi cà phê rang xay.', createdAt: '2026-11-28' },
   { id: 'r6', productId: 'p9', author: 'Đặng Tuấn Kiệt', rating: 5, comment: 'Vỏ bánh ngàn lớp giòn rụm, sáng nào cũng đặt hộp 4 cái.', createdAt: '2026-11-30' },
 ];
+

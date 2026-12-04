@@ -246,3 +246,4 @@ function bindEvents() {
   }
   render();
 })();
+

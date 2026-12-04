@@ -85,3 +85,4 @@ export function calculateCustomCakePrice(selection, options = CUSTOM_CAKE_OPTION
     ],
   };
 }
+

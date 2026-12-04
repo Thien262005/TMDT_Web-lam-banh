@@ -50,3 +50,4 @@ const root = qs('#success-root');
     root.innerHTML = `<div class="state-box">${icon('error')}<h1>Không tìm thấy đơn hàng</h1><a class="btn" href="/">Về trang chủ</a></div>`;
   }
 })();
+

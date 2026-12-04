@@ -49,3 +49,4 @@ export async function adminToggleCustomerLock(id) {
   db.saveTable('users', users);
   return sanitize(users[idx]);
 }
+

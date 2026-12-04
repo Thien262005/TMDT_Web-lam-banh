@@ -86,3 +86,4 @@ export async function getDashboardStats({ range = '12m', groupBy = 'month' } = {
     recentOrders,
   };
 }
+

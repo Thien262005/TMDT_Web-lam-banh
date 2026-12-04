@@ -35,7 +35,7 @@ export function drawBarChart(canvas, labels, values) {
   const plotH = h - pad.top - pad.bottom;
   const maxVal = Math.max(1000000, ...values) * 1.15;
 
-  ctx.font = '12px "Be Vietnam Pro", sans-serif';
+  ctx.font = '12px "Nunito", sans-serif';
   ctx.textBaseline = 'middle';
 
   // Đường lưới ngang
@@ -98,7 +98,7 @@ export function drawDonutChart(canvas, segments) {
 
   if (total === 0) {
     ctx.fillStyle = mutedColor;
-    ctx.font = '14px "Be Vietnam Pro", sans-serif';
+    ctx.font = '14px "Nunito", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('Chưa có đơn hàng', cx, cy);
     return;
@@ -125,9 +125,10 @@ export function drawDonutChart(canvas, segments) {
 
   ctx.fillStyle = textColor;
   ctx.textAlign = 'center';
-  ctx.font = '700 22px "Fraunces", serif';
+  ctx.font = '800 22px "Baloo 2", sans-serif';
   ctx.fillText(String(total), cx, cy - 4);
   ctx.fillStyle = mutedColor;
-  ctx.font = '12px "Be Vietnam Pro", sans-serif';
+  ctx.font = '12px "Nunito", sans-serif';
   ctx.fillText('đơn hàng', cx, cy + 16);
 }
+

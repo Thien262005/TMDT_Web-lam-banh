@@ -110,3 +110,4 @@ if (admin) {
   qs('#admin-theme-btn').addEventListener('click', () => setTimeout(() => render(false), 20));
   render(false);
 }
+
