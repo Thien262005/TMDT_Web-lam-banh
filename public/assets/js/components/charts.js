@@ -23,7 +23,11 @@ function shortMoney(val) {
 
 // Biểu đồ cột doanh thu theo ngày hoặc tháng
 export function drawBarChart(canvas, labels, values) {
-  const { ctx, w, h } = setupCanvas(canvas, 250);
+  const parent = canvas.parentElement;
+  const targetH = parent && parent.classList.contains('chart-box')
+    ? Math.max(280, Math.min(420, parent.clientHeight || 310))
+    : 250;
+  const { ctx, w, h } = setupCanvas(canvas, targetH);
   const textColor = cssVar('--text', '#3B2314');
   const mutedColor = cssVar('--text-muted', '#6B4A36');
   const borderColor = cssVar('--border', '#E6D3B3');

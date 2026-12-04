@@ -41,8 +41,8 @@
   padding: var(--space-2) var(--space-4); background: var(--surface); border-bottom: 2px solid var(--border);
 }
 @media (min-width: 48rem) { .admin-topbar { padding-inline: var(--space-6); } }
-.admin-content { flex: 1; padding: var(--space-5) var(--space-4); max-width: 82rem; width: 100%; margin-inline: auto; }
-@media (min-width: 48rem) { .admin-content { padding: var(--space-6); } }
+.admin-content { flex: 1; min-width: 0; padding: var(--space-5) var(--space-4); max-width: 90rem; width: 100%; margin-inline: auto; }
+@media (min-width: 48rem) { .admin-content { padding: var(--space-5) var(--space-6); } }
 
 .admin-mobile-toggle { display: inline-grid; }
 .admin-desktop-toggle { display: none; }
@@ -54,11 +54,24 @@
 .admin-mobile-drawer { margin: 0; height: 100dvh; max-height: none; width: min(20rem, 86vw); max-width: none; border-radius: 0; border-width: 0 2px 0 0; }
 
 /* Lưới và thẻ thống kê admin (dùng cho bước 13+) */
-.kpi-grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.5rem), 1fr)); }
-.kpi-card { padding: var(--space-4); background: var(--surface); border: 2px solid var(--border); border-radius: var(--radius-card); box-shadow: var(--shadow-box); display: grid; gap: var(--space-2); }
-.kpi-value { font-family: var(--font-display); font-size: clamp(1.5rem, 3vw, 1.875rem); font-weight: 700; line-height: 1.1; }
-.admin-grid-2 { display: grid; gap: var(--space-5); }
-@media (min-width: 60rem) { .admin-grid-2 { grid-template-columns: 1.5fr 1fr; } }
+.kpi-grid { display: grid; gap: var(--space-4); grid-template-columns: 1fr; width: 100%; }
+@media (min-width: 40rem) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 68.75rem) { .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.kpi-card {
+  container-type: inline-size; min-width: 0; overflow: hidden;
+  padding: var(--space-4); background: var(--surface); border: 2px solid var(--border);
+  border-radius: var(--radius-card); box-shadow: var(--shadow-box); display: grid; gap: var(--space-2);
+}
+.kpi-value {
+  font-family: var(--font-display); font-size: clamp(1.125rem, 11cqi, 1.75rem); font-weight: 800;
+  line-height: 1.15; min-width: 0; overflow-wrap: anywhere;
+}
+.admin-grid-2 { display: grid; gap: var(--space-5); align-items: stretch; }
+.admin-grid-2 > * { min-width: 0; }
+@media (min-width: 60rem) { .admin-grid-2 { grid-template-columns: 1.55fr 1fr; } }
+.chart-card { display: flex; flex-direction: column; min-width: 0; }
+.chart-box { flex: 1; min-height: 18rem; display: flex; align-items: stretch; width: 100%; }
+.chart-box canvas { width: 100%; height: 100%; display: block; }
 .toolbar { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: end; justify-content: space-between; margin-bottom: var(--space-4); }
 .toolbar-filters { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: end; flex: 1; }
 .toolbar-filters .field { margin: 0; min-width: 11rem; }

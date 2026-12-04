@@ -13,6 +13,14 @@ const STATUS_META = [
   { key: 'cancelled', label: 'Đã huỷ', color: '#B3261E', badge: 'badge-red' },
 ];
 
+// Rút gọn số tiền lớn (vd 560.400.000 -> "560,4 triệu ₫") để không tràn thẻ KPI nhỏ
+function formatCompactVND(value) {
+  const n = Number(value) || 0;
+  if (n >= 1_000_000_000) return (n / 1_000_000_000).toFixed(2).replace('.', ',').replace(/,?0+$/, '') + ' tỷ ₫';
+  if (n >= 1_000_000) return (n / 1_000_000).toFixed(1).replace('.', ',').replace(/,0$/, '') + ' triệu ₫';
+  return formatVND(n);
+}
+
 const admin = initAdminLayout('Tổng quan');
 if (admin) {
   const root = qs('#dashboard-root');
@@ -46,12 +54,12 @@ if (admin) {
     <div class="kpi-grid" id="kpi-grid"></div>
 
     <div class="admin-grid-2" style="margin-top:1.5rem">
-      <section class="card" aria-labelledby="rev-chart-title">
+      <section class="card chart-card" aria-labelledby="rev-chart-title">
         <h2 id="rev-chart-title" style="font-size:1.25rem">Doanh thu</h2>
-        <canvas id="revenue-canvas"></canvas>
+        <div class="chart-box"><canvas id="revenue-canvas"></canvas></div>
       </section>
 
-      <section class="card" aria-labelledby="status-chart-title">
+      <section class="card chart-card" aria-labelledby="status-chart-title">
         <h2 id="status-chart-title" style="font-size:1.25rem">Tỷ lệ trạng thái đơn</h2>
         <canvas id="status-canvas"></canvas>
         <ul class="breakdown-list" id="status-legend" style="margin-top:.75rem"></ul>
@@ -101,7 +109,7 @@ if (admin) {
     qs('#kpi-grid').innerHTML = `
       <article class="kpi-card">
         <div class="row muted" style="justify-content:space-between;font-size:.875rem"><span>Doanh thu</span>${icon('payments', 'icon-sm')}</div>
-        <div class="kpi-value price">${formatVND(kpis.revenue)}</div>
+        <div class="kpi-value price" title="${escapeHtml(formatVND(kpis.revenue))}" aria-label="Doanh thu ${escapeHtml(formatVND(kpis.revenue))}">${escapeHtml(formatCompactVND(kpis.revenue))}</div>
       </article>
       <article class="kpi-card">
         <div class="row muted" style="justify-content:space-between;font-size:.875rem"><span>Tổng số đơn</span>${icon('receipt_long', 'icon-sm')}</div>
