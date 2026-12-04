@@ -49,22 +49,17 @@
   <a class="skip-link" href="#main">Bỏ qua, đến nội dung chính</a>
   <header class="site-header" id="site-header"></header>
   <main id="main" tabindex="-1">
-    <!-- Hero: nội dung đặt sẵn trong HTML để công cụ tìm kiếm đọc được -->
+    <!-- Hero: ảnh tràn mép phải, chữ ngắn gọn, 1 tem xoay duy nhất -->
     <section class="hero" aria-labelledby="hero-title">
-      <div class="container hero-grid">
+      <div class="hero-grid">
         <div class="hero-copy">
-          <p class="eyebrow">Lò bánh nhỏ giữa Sài Gòn</p>
+          <p class="eyebrow">Tiệm bánh tươi mỗi sáng</p>
           <h1 id="hero-title">Bánh kem tươi, <em>nhẹ như mây</em>, làm đúng ý bạn</h1>
-          <p class="lead">Mỗi sáng chúng tôi đánh kem, nướng cốt và chọn trái cây tươi. Bạn chọn dịp, chúng tôi làm chiếc bánh chỉ của riêng bạn.</p>
+          <p class="lead">Cốt mềm, kem ít ngọt và trái cây tươi chọn mỗi ngày. Giao nội thành trong 2 giờ, ghi chữ miễn phí.</p>
           <div class="hero-actions">
             <a class="btn btn-lg" href="/banh-kem"><span class="material-symbols-outlined" aria-hidden="true">cake</span>Xem tất cả bánh</a>
             <a class="btn btn-lg btn-secondary" href="/thiet-ke-banh"><span class="material-symbols-outlined" aria-hidden="true">brush</span>Thiết kế bánh</a>
           </div>
-          <ul class="hero-points">
-            <li><span class="material-symbols-outlined icon-sm" aria-hidden="true">eco</span>Không chất bảo quản</li>
-            <li><span class="material-symbols-outlined icon-sm" aria-hidden="true">schedule</span>Giao trong 2 giờ</li>
-            <li><span class="material-symbols-outlined icon-sm" aria-hidden="true">edit</span>Ghi chữ miễn phí</li>
-          </ul>
         </div>
         <div class="hero-media">
           <img src="/assets/images/hero.jpg" alt="Bàn bánh của Tiệm Bánh Mây với chiếc bánh kem nhiều lớp ở giữa" width="1600" height="900" fetchpriority="high">
@@ -73,7 +68,7 @@
       </div>
     </section>
 
-    <section class="container section" aria-labelledby="cat-title">
+    <section class="container section section-tight" aria-labelledby="cat-title">
       <div class="section-head">
         <div><p class="eyebrow">Chọn theo dịp</p><h2 id="cat-title">Danh mục nổi bật</h2></div>
         <a href="/banh-kem" class="btn btn-ghost">Xem tất cả<span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
@@ -89,11 +84,11 @@
           <div><p class="eyebrow">Được yêu thích nhất</p><h2 id="best-title">Bánh bán chạy</h2></div>
           <a href="/banh-kem?sort=popular" class="btn btn-ghost">Xem thêm<span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
         </div>
-        <div class="product-grid" id="home-bestsellers" aria-live="polite"></div>
+        <div class="bestseller-bento" id="home-bestsellers" aria-live="polite"></div>
       </div>
     </section>
 
-    <section class="container section" aria-labelledby="custom-title">
+    <section class="container section section-loose" aria-labelledby="custom-title">
       <div class="custom-block">
         <img src="/assets/images/custom-cake.jpg" alt="Dụng cụ trang trí bánh, túi bắt kem và màu thực phẩm bày quanh một chiếc bánh trắng" width="1600" height="900" loading="lazy">
         <div>
@@ -110,13 +105,13 @@
       </div>
     </section>
 
-    <section class="section section-soft" aria-labelledby="new-title">
+    <section class="section section-soft section-tight" aria-labelledby="new-title">
       <div class="container">
         <div class="section-head">
-          <div><p class="eyebrow">Vừa ra lò</p><h2 id="new-title">Bánh mới</h2></div>
+          <div><p class="eyebrow">Vừa ra lò &amp; theo mùa</p><h2 id="new-title">Bánh mới</h2></div>
           <a href="/banh-kem?sort=newest" class="btn btn-ghost">Xem thêm<span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
         </div>
-        <div class="product-grid" id="home-new" aria-live="polite"></div>
+        <div class="product-rail" id="home-new" aria-live="polite"></div>
       </div>
     </section>
 
@@ -135,14 +130,14 @@
       </div>
     </section>
 
-    <section class="section section-soft" aria-labelledby="review-title">
+    <section class="section section-soft section-tight" aria-labelledby="review-title">
       <div class="container">
         <div class="section-head"><div><p class="eyebrow">Khách hàng nói gì</p><h2 id="review-title">Những lời nhắn ngọt ngào</h2></div></div>
         <div class="testimonials" id="home-testimonials"></div>
       </div>
     </section>
 
-    <section class="container section" aria-labelledby="news-title">
+    <section class="container section section-loose" aria-labelledby="news-title">
       <div class="newsletter">
         <div>
           <h2 id="news-title">Nhận ưu đãi và bánh mới mỗi tuần</h2>

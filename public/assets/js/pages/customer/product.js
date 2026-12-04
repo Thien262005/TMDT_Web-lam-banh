@@ -114,8 +114,7 @@ function renderProduct(p) {
         <div class="gallery-main">
           <img id="gallery-active" src="${escapeHtml(images[0])}" alt="${escapeHtml(p.name)}" width="800" height="1000" fetchpriority="high">
           <div class="product-card-tags">
-            ${discount > 0 ? `<span class="stamp">Giảm ${discount}%</span>` : ''}
-            ${p.isNew ? '<span class="badge badge-green">Bánh mới</span>' : ''}
+            ${discount > 0 ? `<span class="badge badge-berry">Giảm ${discount}%</span>` : (p.isNew ? '<span class="badge badge-green">Bánh mới</span>' : '')}
           </div>
         </div>
         ${thumbsHtml}

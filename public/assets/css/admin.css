@@ -5,7 +5,7 @@
 /* Sidebar desktop */
 .admin-sidebar {
   display: none; flex-direction: column; width: 16rem; flex-shrink: 0;
-  background: var(--surface); border-right: 2px solid var(--border);
+  background: var(--surface); border-right: 1px solid var(--border);
   position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: hidden;
   transition: width var(--ease);
 }
@@ -20,7 +20,7 @@
 
 .admin-sidebar-head {
   display: flex; align-items: center; gap: var(--space-2); flex-shrink: 0;
-  min-height: 3.75rem; padding: var(--space-2) var(--space-4); border-bottom: 2px solid var(--border);
+  min-height: 3.75rem; padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--border);
 }
 .admin-brand-mark { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--primary); color: var(--white); flex-shrink: 0; }
 .admin-brand-text { font-family: var(--font-display); font-weight: 800; font-size: 1.1rem; line-height: 1.1; white-space: nowrap; overflow: hidden; }
@@ -54,7 +54,7 @@
 .admin-topbar {
   position: sticky; top: 0; z-index: 30; min-height: var(--header-h);
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
-  padding: var(--space-2) var(--space-4); background: var(--surface); border-bottom: 2px solid var(--border);
+  padding: var(--space-2) var(--space-4); background: var(--surface); border-bottom: 1px solid var(--border);
 }
 @media (min-width: 48rem) { .admin-topbar { padding-inline: var(--space-6); } }
 .admin-content { flex: 1; min-width: 0; padding: var(--space-5) var(--space-4); max-width: 90rem; width: 100%; margin-inline: auto; }
@@ -75,9 +75,10 @@
 @media (min-width: 68.75rem) { .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .kpi-card {
   container-type: inline-size; min-width: 0; overflow: hidden;
-  padding: var(--space-4); background: var(--surface); border: 2px solid var(--border);
-  border-radius: var(--radius-card); box-shadow: var(--shadow-box); display: grid; gap: var(--space-2);
+  padding: var(--space-4); background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-card); display: grid; gap: var(--space-2);
 }
+.admin-content .card { box-shadow: none; }
 .kpi-value {
   font-family: var(--font-display); font-size: clamp(1.125rem, 11cqi, 1.75rem); font-weight: 800;
   line-height: 1.15; min-width: 0; overflow-wrap: anywhere;
@@ -107,11 +108,11 @@
 .admin-chat-msg.is-user { justify-content: flex-end; }
 .admin-chat-bubble {
   max-width: min(46rem, 92%); padding: var(--space-4); border-radius: var(--radius-card);
-  background: var(--surface); border: 2px solid var(--border); box-shadow: var(--shadow-box);
+  background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-box);
 }
 .admin-chat-msg.is-user .admin-chat-bubble { background: var(--primary); color: var(--white); border-color: transparent; }
 .mini-chart-box { margin-top: var(--space-4); padding: var(--space-3); border-radius: var(--radius-field); background: var(--bg); border: 1px solid var(--border); }
-.admin-chat-bar { padding: var(--space-3) var(--space-4); border-top: 2px solid var(--border); background: var(--surface); display: grid; gap: var(--space-3); }
+.admin-chat-bar { padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border); background: var(--surface); display: grid; gap: var(--space-3); }
 .admin-chat-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .admin-chat-chips button { min-height: 2.25rem; padding: 0 var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface-soft); color: var(--text); font-size: 0.8125rem; font-weight: 600; }
 .admin-chat-chips button:hover { border-color: var(--primary); }

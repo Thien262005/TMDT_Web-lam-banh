@@ -52,7 +52,7 @@
 .field .hint { font-size: var(--fs-sm); color: var(--text-muted); }
 .input, .select, .textarea {
   width: 100%; min-height: 2.75rem; padding: var(--space-2) var(--space-3);
-  border: 2px solid var(--border); border-radius: var(--radius-field);
+  border: 1px solid var(--border); border-radius: var(--radius-field);
   background: var(--surface); color: var(--text); font: inherit;
 }
 .textarea { min-height: 6rem; resize: vertical; }
@@ -74,7 +74,7 @@
 .choice span.choice-label {
   display: inline-flex; align-items: center; gap: var(--space-2);
   min-height: 2.75rem; padding: 0 var(--space-4);
-  border: 2px solid var(--border); border-radius: var(--radius-pill); background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface);
   transition: border-color var(--ease), background-color var(--ease);
 }
 .choice input:checked + .choice-label { border-color: var(--primary); background: var(--cream-100); font-weight: 600; color: var(--cocoa-900); }
@@ -101,7 +101,7 @@
 .product-card-wrap { container-type: inline-size; }
 .product-card {
   position: relative; display: flex; flex-direction: column; height: 100%;
-  background: var(--surface); border: 2px solid var(--border); border-radius: var(--radius-card);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card);
   overflow: hidden; box-shadow: var(--shadow-box);
   transition: transform var(--ease), box-shadow var(--ease);
 }
@@ -138,7 +138,7 @@
 .alert { display: flex; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-field); border: 1px solid var(--border); background: var(--surface-soft); }
 .alert-error { background: #fbe0dd; border-color: #eeb0aa; color: #6d140f; }
 .alert-success { background: #e3ecdf; border-color: #b8cdb2; color: #243d21; }
-.state-box { text-align: center; padding: var(--space-7) var(--space-4); border: 2px dashed var(--border); border-radius: var(--radius-card); background: var(--surface); }
+.state-box { text-align: center; padding: var(--space-7) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
 .state-box .material-symbols-outlined { font-size: 3rem; color: var(--text-muted); }
 .skeleton { background: linear-gradient(90deg, var(--surface-soft) 25%, var(--cream-200) 50%, var(--surface-soft) 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite; border-radius: var(--radius-field); min-height: 1rem; }
 [data-theme='dark'] .skeleton { background: linear-gradient(90deg, #2b1a10 25%, #3a2518 50%, #2b1a10 75%); background-size: 200% 100%; }
@@ -147,7 +147,7 @@
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* Dialog native */
-dialog { color: var(--text); background: var(--surface); border: 2px solid var(--border); border-radius: var(--radius-card); padding: 0; max-width: min(32rem, 92vw); box-shadow: var(--shadow-lift); }
+dialog { color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); padding: 0; max-width: min(32rem, 92vw); box-shadow: var(--shadow-lift); }
 dialog::backdrop { background: rgb(59 35 20 / 0.55); }
 .dialog-body { padding: var(--space-5); }
 .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); margin-top: var(--space-5); }
@@ -159,7 +159,7 @@ dialog::backdrop { background: rgb(59 35 20 / 0.55); }
 @keyframes toast-in { from { opacity: 0; transform: translateY(0.75rem); } }
 
 /* Bảng */
-.table-wrap { overflow-x: auto; border: 2px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
 .table-wrap table { min-width: 36rem; }
 th, td { text-align: left; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--border); vertical-align: middle; }
 th { font-size: var(--fs-sm); background: var(--surface-soft); white-space: nowrap; }
@@ -172,4 +172,4 @@ tr:last-child td { border-bottom: 0; }
 .qty output, .qty input { min-width: 2.25rem; width: 2.5rem; text-align: center; font-weight: 600; border: 0; background: transparent; color: var(--text); font: inherit; }
 
 /* Thẻ chung */
-.card { background: var(--surface); border: 2px solid var(--border); border-radius: var(--radius-card); padding: var(--space-5); box-shadow: var(--shadow-box); }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); padding: var(--space-5); box-shadow: var(--shadow-box); }

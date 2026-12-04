@@ -49,15 +49,17 @@
   --space-8: 6rem;
   --section-y: 3rem;
 
-  /* Bo góc, bóng, chuyển động */
-  --radius-field: 0.75rem;
-  --radius-card: 1.25rem;
-  --radius-pill: 999px;
-  --shadow-box: 0 2px 0 0 var(--border), 0 10px 24px -12px rgb(59 35 20 / 0.28);
-  --shadow-lift: 0 2px 0 0 var(--border), 0 18px 32px -14px rgb(59 35 20 / 0.35);
+  /* Bo góc theo hệ thống 2 cấp: 10px (nút, ô nhập, chip) và 16px (thẻ, khung ảnh) */
+  --radius-field: 10px;
+  --radius-card: 16px;
+  --radius-pill: 10px;
+  /* Bóng nhẹ, không viền cứng */
+  --shadow-box: 0 1px 2px rgb(59 35 20 / 0.06), 0 6px 16px -10px rgb(59 35 20 / 0.2);
+  --shadow-lift: 0 2px 4px rgb(59 35 20 / 0.08), 0 12px 24px -12px rgb(59 35 20 / 0.28);
   --ease: 200ms ease-out;
 
   --container: 75rem;
+  --container-pad: 1.5rem;
   --header-h: 4.5rem;
 }
 

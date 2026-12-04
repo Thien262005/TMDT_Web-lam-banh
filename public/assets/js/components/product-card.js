@@ -1,5 +1,5 @@
 // product-card.js – trả về HTML thẻ sản phẩm
-import { escapeHtml, icon, starsHtml } from '../utils/dom.js';
+import { escapeHtml, starsHtml } from '../utils/dom.js';
 import { formatVND } from '../utils/format.js';
 
 const CATEGORY_NAMES = {
@@ -18,17 +18,18 @@ export function getCategoryName(slug) {
 export function productCardHtml(product, { priority = false } = {}) {
   const url = '/san-pham/' + encodeURIComponent(product.slug);
   const discount = product.originalPrice ? Math.round((1 - product.price / product.originalPrice) * 100) : 0;
-  const tags = [];
-  if (discount > 0) tags.push(`<span class="badge badge-berry">-${discount}%</span>`);
-  if (product.isNew) tags.push('<span class="badge badge-green">Mới</span>');
-  if (product.isBestseller) tags.push(`<span class="badge badge-amber">${icon('local_fire_department', 'icon-sm')}Bán chạy</span>`);
+  // Chỉ hiển thị tối đa 1 nhãn ưu tiên cao nhất để thẻ gọn, đỡ rối mắt
+  let tag = '';
+  if (discount > 0) tag = `<span class="badge badge-berry">-${discount}%</span>`;
+  else if (product.isNew) tag = '<span class="badge badge-green">Mới</span>';
+  else if (product.isBestseller) tag = '<span class="badge badge-amber">Bán chạy</span>';
 
   return `
     <div class="product-card-wrap">
       <article class="product-card">
         <div class="product-card-media">
           <img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.name)}" width="400" height="500" loading="${priority ? 'eager' : 'lazy'}" decoding="async">
-          <div class="product-card-tags">${tags.join('')}</div>
+          ${tag ? `<div class="product-card-tags">${tag}</div>` : ''}
         </div>
         <div class="product-card-body">
           <span class="product-card-cat">${escapeHtml(getCategoryName(product.categorySlug))}</span>

@@ -47,7 +47,6 @@ async function loadCoupons() {
     const coupons = await listPublicCoupons();
     box.innerHTML = coupons.slice(0, 3).map((c) => `
       <li class="coupon">
-        ${icon('local_offer', 'icon-lg')}
         <div><span class="coupon-code">${escapeHtml(c.code)}</span><p>${escapeHtml(c.description)}</p></div>
         <button type="button" class="btn btn-secondary btn-sm" data-copy="${escapeHtml(c.code)}" aria-label="Sao chép mã ${escapeHtml(c.code)}">Sao chép</button>
       </li>`).join('');
@@ -121,7 +120,7 @@ async function loadPromoBanner() {
 
 loadCategories();
 loadProductRow('#home-bestsellers', { featured: 'bestseller', pageSize: 4, sort: 'popular' });
-loadProductRow('#home-new', { featured: 'new', pageSize: 4, sort: 'newest' });
+loadProductRow('#home-new', { pageSize: 6, sort: 'newest' });
 loadPromoBanner();
 loadCoupons();
 loadTestimonials();
