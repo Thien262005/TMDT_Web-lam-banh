@@ -28,6 +28,11 @@
   --primary-hover: var(--caramel-700);
   --accent: var(--berry-600);
 
+  /* Thanh cuộn */
+  --scrollbar-track: var(--cream-100);
+  --scrollbar-thumb: var(--caramel-600);
+  --scrollbar-thumb-hover: var(--caramel-700);
+
   /* Chữ */
   --font-body: 'Nunito Sans', system-ui, -apple-system, sans-serif;
   --font-display: 'Lora', Georgia, 'Times New Roman', serif;
@@ -78,4 +83,7 @@
   --primary: #e08a3c;
   --primary-hover: #f0a05a;
   --accent: #e8667f;
+  --scrollbar-track: var(--cocoa-900);
+  --scrollbar-thumb: #d98236;
+  --scrollbar-thumb-hover: #f0a05a;
 }
