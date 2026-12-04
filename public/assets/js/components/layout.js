@@ -5,6 +5,7 @@ import { getCurrentUser, logout } from '../services/auth.js';
 import { getCartCount } from '../services/cart.js';
 import { initCustomerChat } from './chat-widget.js';
 import { showToast } from './toast.js';
+import { installImageFallback } from '../utils/image-fallback.js';
 
 const NAV_LINKS = [
   { href: '/banh-kem/banh-sinh-nhat', label: 'Bánh sinh nhật' },
@@ -127,6 +128,7 @@ function updateCartCount() {
 
 // Gọi 1 lần ở đầu mỗi trang khách
 export function initLayout() {
+  installImageFallback();
   const headerEl = qs('#site-header');
   const footerEl = qs('#site-footer');
   if (headerEl) headerEl.innerHTML = headerHtml();

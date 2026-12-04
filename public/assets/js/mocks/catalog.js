@@ -39,7 +39,7 @@ export const products = [
   {
     id: 'p1', slug: 'banh-kem-dau-tay-tuoi', name: 'Bánh kem dâu tây tươi', categorySlug: 'banh-sinh-nhat',
     occasions: ['sinh-nhat', 'ky-niem'], flavor: 'dau-tay', price: 420000, originalPrice: 480000,
-    image: '/assets/images/banh-kem-dau-tay.jpg', gallery: ['/assets/images/banh-kem-dau-tay.jpg'],
+    image: '/assets/images/banh-kem-dau-tay.jpg', gallery: ['/assets/images/banh-kem-dau-tay.jpg', '/assets/images/banh-kem-dau-tay-2.jpg', '/assets/images/banh-kem-dau-tay-3.jpg'],
     shortDescription: 'Cốt bông lan mềm, kem tươi béo nhẹ và dâu tây Đà Lạt phủ kín mặt bánh.',
     description: 'Bánh được làm từ bông lan trứng gà, kem tươi ít ngọt và dâu tây Đà Lạt chọn lọc mỗi sáng. Phần nhân là mứt dâu tự nấu, chua nhẹ cân bằng vị béo. Bánh dùng ngon nhất trong 24 giờ, bảo quản ngăn mát 2–6°C.',
     sizes: sizes4(420000), flavorOptions: baseFlavors(['Dâu tây', 'Dâu và kem phô mai']),
@@ -48,7 +48,7 @@ export const products = [
   {
     id: 'p2', slug: 'banh-kem-socola-ganache', name: 'Bánh kem socola ganache', categorySlug: 'banh-sinh-nhat',
     occasions: ['sinh-nhat', 'qua-tang'], flavor: 'socola', price: 460000, originalPrice: null,
-    image: '/assets/images/banh-kem-socola.jpg', gallery: ['/assets/images/banh-kem-socola.jpg'],
+    image: '/assets/images/banh-kem-socola.jpg', gallery: ['/assets/images/banh-kem-socola.jpg', '/assets/images/banh-kem-socola-2.jpg', '/assets/images/banh-kem-socola-3.jpg'],
     shortDescription: 'Socola đen Bỉ 55%, ganache bóng mịn và vàng lá ăn được.',
     description: 'Ba lớp cốt socola ẩm xen kem ganache từ socola đen 55%, phủ mặt gương bóng và điểm vàng lá ăn được. Vị đậm, hậu đắng nhẹ, hợp người thích ít ngọt.',
     sizes: sizes4(460000), flavorOptions: baseFlavors(['Socola đen', 'Socola sữa']),
@@ -57,7 +57,7 @@ export const products = [
   {
     id: 'p3', slug: 'banh-sinh-nhat-hoa-qua-nhiet-doi', name: 'Bánh hoa quả nhiệt đới', categorySlug: 'banh-sinh-nhat',
     occasions: ['sinh-nhat', 'tiec-tra'], flavor: 'hoa-qua', price: 390000, originalPrice: null,
-    image: '/assets/images/banh-sinh-nhat-hoa-qua.jpg', gallery: ['/assets/images/banh-sinh-nhat-hoa-qua.jpg'],
+    image: '/assets/images/banh-sinh-nhat-hoa-qua.jpg', gallery: ['/assets/images/banh-sinh-nhat-hoa-qua.jpg', '/assets/images/banh-sinh-nhat-hoa-qua-2.jpg', '/assets/images/banh-sinh-nhat-hoa-qua-3.jpg'],
     shortDescription: 'Kiwi, xoài, việt quất tươi trên nền kem sữa thanh mát.',
     description: 'Bánh nhẹ, thanh, phù hợp mùa nóng. Hoa quả được thay đổi theo mùa để luôn tươi và đúng vị.',
     sizes: sizes4(390000), flavorOptions: baseFlavors(['Hoa quả mix', 'Xoài']),
@@ -66,7 +66,7 @@ export const products = [
   {
     id: 'p4', slug: 'banh-cuoi-ba-tang-hoa-tuoi', name: 'Bánh cưới ba tầng hoa tươi', categorySlug: 'banh-cuoi',
     occasions: ['cuoi-hoi'], flavor: 'vani', price: 3200000, originalPrice: null,
-    image: '/assets/images/banh-cuoi-ba-tang.jpg', gallery: ['/assets/images/banh-cuoi-ba-tang.jpg'],
+    image: '/assets/images/banh-cuoi-ba-tang.jpg', gallery: ['/assets/images/banh-cuoi-ba-tang.jpg', '/assets/images/banh-cuoi-ba-tang-2.jpg', '/assets/images/banh-cuoi-ba-tang-3.jpg'],
     shortDescription: 'Ba tầng trắng tinh khôi, trang trí hoa tươi theo tông váy cô dâu.',
     description: 'Mỗi tầng một hương vị (vani, chanh dây, socola) để khách mời đều có lựa chọn. Hoa tươi được cắm theo tông màu bạn chọn. Cần đặt trước tối thiểu 5 ngày.',
     sizes: [{ id: 's3', label: '3 tầng (50 khách)', priceDelta: 0 }, { id: 's4', label: '4 tầng (80 khách)', priceDelta: 1800000 }],
@@ -76,7 +76,7 @@ export const products = [
   {
     id: 'p5', slug: 'banh-cuoi-vang-trang-hai-tang', name: 'Bánh cưới trắng vàng hai tầng', categorySlug: 'banh-cuoi',
     occasions: ['cuoi-hoi', 'ky-niem'], flavor: 'vani', price: 2100000, originalPrice: 2400000,
-    image: '/assets/images/banh-cuoi-vang-trang.jpg', gallery: ['/assets/images/banh-cuoi-vang-trang.jpg'],
+    image: '/assets/images/banh-cuoi-vang-trang.jpg', gallery: ['/assets/images/banh-cuoi-vang-trang.jpg', '/assets/images/banh-cuoi-vang-trang-2.jpg', '/assets/images/banh-cuoi-vang-trang-3.jpg'],
     shortDescription: 'Hai tầng tối giản, điểm ngọc trai đường và viền vàng.',
     description: 'Thiết kế tối giản sang trọng cho lễ cưới nhỏ hoặc kỷ niệm ngày cưới. Phủ kem bơ mịn, trang trí ngọc trai đường và viền vàng ăn được.',
     sizes: [{ id: 's2', label: '2 tầng (25 khách)', priceDelta: 0 }, { id: 's3', label: '3 tầng (50 khách)', priceDelta: 1100000 }],
@@ -86,7 +86,7 @@ export const products = [
   {
     id: 'p6', slug: 'tiramisu-cafe-y', name: 'Tiramisu cà phê Ý', categorySlug: 'banh-lanh',
     occasions: ['qua-tang', 'tiec-tra'], flavor: 'cafe', price: 95000, originalPrice: null,
-    image: '/assets/images/tiramisu.jpg', gallery: ['/assets/images/tiramisu.jpg'],
+    image: '/assets/images/tiramisu.jpg', gallery: ['/assets/images/tiramisu.jpg', '/assets/images/tiramisu-2.jpg', '/assets/images/tiramisu-3.jpg'],
     shortDescription: 'Mascarpone mịn, ladyfinger thấm espresso, phủ bột cacao.',
     description: 'Công thức Ý truyền thống, không dùng rượu. Mỗi phần 140g, có thể đặt nguyên khay 20 cm.',
     sizes: [{ id: 'slice', label: 'Phần 140g', priceDelta: 0 }, { id: 'tray', label: 'Khay 20 cm (8 phần)', priceDelta: 640000 }],
@@ -96,7 +96,7 @@ export const products = [
   {
     id: 'p7', slug: 'cheesecake-chanh-day', name: 'Cheesecake chanh dây', categorySlug: 'banh-lanh',
     occasions: ['sinh-nhat', 'tiec-tra'], flavor: 'chanh-day', price: 380000, originalPrice: null,
-    image: '/assets/images/cheesecake-chanh-day.jpg', gallery: ['/assets/images/cheesecake-chanh-day.jpg'],
+    image: '/assets/images/cheesecake-chanh-day.jpg', gallery: ['/assets/images/cheesecake-chanh-day.jpg', '/assets/images/cheesecake-chanh-day-2.jpg', '/assets/images/cheesecake-chanh-day-3.jpg'],
     shortDescription: 'Phô mai mịn, đế bánh quy bơ và lớp sốt chanh dây chua thanh.',
     description: 'Cheesecake không nướng, kết cấu mịn tan. Sốt chanh dây nấu từ trái tươi, không chất tạo màu.',
     sizes: [{ id: 's16', label: '16 cm', priceDelta: 0 }, { id: 's20', label: '20 cm', priceDelta: 190000 }],
@@ -106,7 +106,7 @@ export const products = [
   {
     id: 'p8', slug: 'mousse-xoai-guong', name: 'Mousse xoài mặt gương', categorySlug: 'banh-lanh',
     occasions: ['sinh-nhat', 'qua-tang'], flavor: 'xoai', price: 410000, originalPrice: null,
-    image: '/assets/images/mousse-xoai.jpg', gallery: ['/assets/images/mousse-xoai.jpg'],
+    image: '/assets/images/mousse-xoai.jpg', gallery: ['/assets/images/mousse-xoai.jpg', '/assets/images/mousse-xoai-2.jpg', '/assets/images/mousse-xoai-3.jpg'],
     shortDescription: 'Xoài cát Hòa Lộc xay nhuyễn, phủ gương vàng óng.',
     description: 'Mousse xoài nhẹ như mây trên đế cookie giòn. Dùng lạnh để có vị ngon nhất.',
     sizes: sizes4(410000), flavorOptions: baseFlavors(['Xoài']),
@@ -115,7 +115,7 @@ export const products = [
   {
     id: 'p9', slug: 'croissant-bo-phap', name: 'Croissant bơ Pháp', categorySlug: 'banh-mi-ngot',
     occasions: ['qua-tang'], flavor: 'bo-sua', price: 38000, originalPrice: null,
-    image: '/assets/images/croissant-bo.jpg', gallery: ['/assets/images/croissant-bo.jpg'],
+    image: '/assets/images/croissant-bo.jpg', gallery: ['/assets/images/croissant-bo.jpg', '/assets/images/croissant-bo-2.jpg', '/assets/images/croissant-bo-3.jpg'],
     shortDescription: 'Ba mươi hai lớp bơ, vỏ giòn rụm, ruột mềm thơm.',
     description: 'Dùng bơ lạt nhập khẩu, ủ bột 24 giờ. Nướng mới từ 6 giờ sáng mỗi ngày.',
     sizes: [{ id: 'one', label: '1 cái', priceDelta: 0 }, { id: 'box4', label: 'Hộp 4 cái', priceDelta: 108000 }],
@@ -125,7 +125,7 @@ export const products = [
   {
     id: 'p10', slug: 'brioche-sua-tuoi', name: 'Brioche sữa tươi', categorySlug: 'banh-mi-ngot',
     occasions: ['qua-tang', 'tiec-tra'], flavor: 'bo-sua', price: 65000, originalPrice: null,
-    image: '/assets/images/brioche-sua-tuoi.jpg', gallery: ['/assets/images/brioche-sua-tuoi.jpg'],
+    image: '/assets/images/brioche-sua-tuoi.jpg', gallery: ['/assets/images/brioche-sua-tuoi.jpg', '/assets/images/brioche-sua-tuoi-2.jpg', '/assets/images/brioche-sua-tuoi-3.jpg'],
     shortDescription: 'Ổ bánh mì mềm xốp, thơm sữa, hợp ăn sáng với mứt.',
     description: 'Bột nhào với sữa tươi và bơ, nướng ổ nhỏ 250g. Giữ mềm 2 ngày trong túi kín.',
     sizes: [{ id: 'loaf', label: 'Ổ 250g', priceDelta: 0 }],
@@ -135,7 +135,7 @@ export const products = [
   {
     id: 'p11', slug: 'cupcake-vani-hoa-hong', name: 'Cupcake vani hoa hồng', categorySlug: 'cupcake',
     occasions: ['sinh-nhat', 'tiec-tra', 'qua-tang'], flavor: 'vani', price: 45000, originalPrice: null,
-    image: '/assets/images/cupcake-vani-hoa-hong.jpg', gallery: ['/assets/images/cupcake-vani-hoa-hong.jpg'],
+    image: '/assets/images/cupcake-vani-hoa-hong.jpg', gallery: ['/assets/images/cupcake-vani-hoa-hong.jpg', '/assets/images/cupcake-vani-hoa-hong-2.jpg', '/assets/images/cupcake-vani-hoa-hong-3.jpg'],
     shortDescription: 'Bánh nhỏ xinh với hoa kem bơ bắt tay từng cánh.',
     description: 'Cốt vani mềm, kem bơ Thụy Sĩ ít ngọt, bắt hoa hồng thủ công. Đặt hộp 6 hoặc 12 cái làm quà.',
     sizes: [{ id: 'one', label: '1 cái', priceDelta: 0 }, { id: 'box6', label: 'Hộp 6 cái', priceDelta: 215000 }, { id: 'box12', label: 'Hộp 12 cái', priceDelta: 420000 }],
@@ -145,7 +145,7 @@ export const products = [
   {
     id: 'p12', slug: 'cupcake-socola-hat-phi', name: 'Cupcake socola hạt phỉ', categorySlug: 'cupcake',
     occasions: ['tiec-tra', 'qua-tang'], flavor: 'socola', price: 48000, originalPrice: null,
-    image: '/assets/images/cupcake-socola-hat-phi.jpg', gallery: ['/assets/images/cupcake-socola-hat-phi.jpg'],
+    image: '/assets/images/cupcake-socola-hat-phi.jpg', gallery: ['/assets/images/cupcake-socola-hat-phi.jpg', '/assets/images/cupcake-socola-hat-phi-2.jpg', '/assets/images/cupcake-socola-hat-phi-3.jpg'],
     shortDescription: 'Cốt socola ẩm, kem hạt phỉ và hạt rang giòn.',
     description: 'Nhân ganache chảy bên trong, phủ kem socola hạt phỉ, rắc hạt rang.',
     sizes: [{ id: 'one', label: '1 cái', priceDelta: 0 }, { id: 'box6', label: 'Hộp 6 cái', priceDelta: 230000 }],
@@ -155,7 +155,7 @@ export const products = [
   {
     id: 'p13', slug: 'banh-giang-sinh-log-socola', name: 'Bánh khúc cây Giáng sinh', categorySlug: 'banh-theo-mua',
     occasions: ['le-tet', 'qua-tang'], flavor: 'socola', price: 520000, originalPrice: null,
-    image: '/assets/images/banh-giang-sinh-log.jpg', gallery: ['/assets/images/banh-giang-sinh-log.jpg'],
+    image: '/assets/images/banh-giang-sinh-log.jpg', gallery: ['/assets/images/banh-giang-sinh-log.jpg', '/assets/images/banh-giang-sinh-log-2.jpg', '/assets/images/banh-giang-sinh-log-3.jpg'],
     shortDescription: 'Bûche de Noël socola, điểm quả mọng và lá hương thảo.',
     description: 'Phiên bản giới hạn mùa Giáng sinh: bánh cuộn socola, kem hạt dẻ và quả mọng. Nhận đặt đến hết 24/12.',
     sizes: [{ id: 'm', label: 'Cỡ vừa (6 người)', priceDelta: 0 }, { id: 'l', label: 'Cỡ lớn (10 người)', priceDelta: 280000 }],
@@ -165,7 +165,7 @@ export const products = [
   {
     id: 'p14', slug: 'banh-tet-hoa-mai', name: 'Bánh kem Tết hoa mai', categorySlug: 'banh-theo-mua',
     occasions: ['le-tet', 'qua-tang'], flavor: 'bo-sua', price: 450000, originalPrice: null,
-    image: '/assets/images/banh-tet-hoa-mai.jpg', gallery: ['/assets/images/banh-tet-hoa-mai.jpg'],
+    image: '/assets/images/banh-tet-hoa-mai.jpg', gallery: ['/assets/images/banh-tet-hoa-mai.jpg', '/assets/images/banh-tet-hoa-mai-2.jpg', '/assets/images/banh-tet-hoa-mai-3.jpg'],
     shortDescription: 'Bánh kem vị bơ sữa, trang trí hoa mai vàng và phong bao đỏ.',
     description: 'Bánh dành cho dịp Tết Nguyên đán, vị bơ sữa béo nhẹ, hoa mai làm từ kem bơ và đường. Nhận đặt từ giữa tháng Chạp.',
     sizes: sizes4(450000), flavorOptions: baseFlavors(['Bơ sữa', 'Vani']),

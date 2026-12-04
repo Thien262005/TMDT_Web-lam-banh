@@ -7,6 +7,8 @@ import { monthlyRevenue } from './revenue.js';
 import { reviews } from './reviews.js';
 
 const DB_KEY = 'tbm_mock_db';
+// Đổi số này khi cấu trúc dữ liệu mẫu thay đổi: db cũ trong localStorage sẽ tự nạp lại dữ liệu mẫu mới
+const DB_VERSION = 2;
 
 // Dữ liệu mẫu ban đầu. Bảng mới thêm sau này sẽ tự được bổ sung vào db cũ.
 function createSeed() {
@@ -24,10 +26,13 @@ function loadDb() {
     saved = null;
   }
   const seed = createSeed();
+  // Sai phiên bản dữ liệu thì bỏ db cũ, dùng lại dữ liệu mẫu mới
+  if (saved && saved.__version !== DB_VERSION) saved = null;
   cache = saved || {};
   Object.keys(seed).forEach((table) => {
     if (!cache[table]) cache[table] = seed[table]; // thiếu bảng thì lấy dữ liệu mẫu
   });
+  cache.__version = DB_VERSION;
   saveDb();
   return cache;
 }
@@ -54,6 +59,7 @@ export const db = {
   },
   reset() {
     cache = createSeed();
+    cache.__version = DB_VERSION;
     saveDb();
   },
 };

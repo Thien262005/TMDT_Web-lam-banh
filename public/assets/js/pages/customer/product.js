@@ -249,10 +249,18 @@ function addCurrentSelectionToCart() {
 }
 
 function bindDetailEvents(p) {
-  // Đổi ảnh trong gallery
+  // Đổi ảnh trong gallery (ảnh chính có thể đã bị thay bằng khung placeholder nếu file thiếu nên tạo lại thẻ <img>)
   qsa('.gallery-thumb').forEach((btn) => {
     btn.addEventListener('click', () => {
-      qs('#gallery-active').src = btn.dataset.img;
+      const wrap = qs('.gallery-main');
+      const old = qs('#gallery-active', wrap) || qs('.img-placeholder', wrap);
+      const img = document.createElement('img');
+      img.id = 'gallery-active';
+      img.src = btn.dataset.img;
+      img.alt = p.name;
+      img.width = 800;
+      img.height = 1000;
+      if (old) old.replaceWith(img);
       qsa('.gallery-thumb').forEach((b) => b.setAttribute('aria-current', String(b === btn)));
     });
   });

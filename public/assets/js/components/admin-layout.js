@@ -2,6 +2,7 @@
 import { SHOP_NAME } from '../config.js';
 import { getCurrentUser, logout } from '../services/auth.js';
 import { escapeHtml, icon, qs, qsa } from '../utils/dom.js';
+import { installImageFallback } from '../utils/image-fallback.js';
 
 const THEME_KEY = 'tbm_admin_theme';
 const COLLAPSE_KEY = 'tbm_admin_sidebar_collapsed';
@@ -63,6 +64,7 @@ function navLinksHtml() {
 export function initAdminLayout(pageTitle = 'Quản trị') {
   const user = requireAdmin();
   if (!user) return null;
+  installImageFallback();
 
   const savedTheme = localStorage.getItem(THEME_KEY) || 'light';
   const collapsed = localStorage.getItem(COLLAPSE_KEY) === '1';

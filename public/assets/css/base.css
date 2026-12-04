@@ -73,6 +73,21 @@ img {
   background: var(--surface-soft);
 }
 
+/* Khung thay thế khi ảnh chưa có / lỗi: nền kem nhạt + icon bánh mờ ở giữa (không chữ, không vòng tròn đậm) */
+.img-placeholder {
+  display: grid;
+  place-items: center;
+  container-type: inline-size;
+  max-width: 100%;
+  overflow: hidden;
+  background: var(--surface-soft);
+  color: var(--text-muted);
+}
+.img-placeholder > .material-symbols-outlined {
+  font-size: clamp(1rem, 36cqi, 3rem);
+  opacity: 0.35;
+}
+
 a {
   color: var(--primary);
   text-underline-offset: 3px;
