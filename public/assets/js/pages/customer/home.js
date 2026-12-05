@@ -3,6 +3,7 @@ import { initLayout } from '../../components/layout.js';
 import { productCardHtml, productSkeletonHtml } from '../../components/product-card.js';
 import { showToast } from '../../components/toast.js';
 import { listCategories, listProducts } from '../../services/products.js';
+import { addToCart } from '../../services/cart.js';
 import { listPublicCoupons } from '../../services/coupons.js';
 import { listTestimonials, subscribeNewsletter, listBanners } from '../../services/settings.js';
 import { escapeHtml, icon, qs, starsHtml } from '../../utils/dom.js';
@@ -29,6 +30,51 @@ async function loadCategories() {
     showError(box, loadCategories);
   }
 }
+
+let bestsellerItems = [];
+
+async function loadBestsellers() {
+  const box = qs('#home-bestsellers');
+  box.innerHTML = productSkeletonHtml(4);
+  try {
+    const result = await listProducts({ featured: 'bestseller', pageSize: 4, sort: 'popular' });
+    bestsellerItems = result.items;
+    // Thẻ đầu: nổi bật dọc; thẻ thứ 4: nổi bật ngang 55/45; hai thẻ giữa giữ gọn
+    box.innerHTML = bestsellerItems.map((p, idx) => {
+      const featured = idx === 0 ? 'tall' : idx === 3 ? 'wide' : null;
+      return productCardHtml(p, { featured });
+    }).join('');
+  } catch (error) {
+    showError(box, loadBestsellers);
+  }
+}
+
+// Thêm nhanh 1 bánh size/vị mặc định vào giỏ từ thẻ nổi bật (không kích hoạt link bao thẻ)
+qs('#home-bestsellers').addEventListener('click', (event) => {
+  const btn = event.target.closest('[data-quick-add]');
+  if (!btn) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const product = bestsellerItems.find((p) => String(p.id) === String(btn.dataset.quickAdd));
+  if (!product) return;
+  const size = (product.sizes && product.sizes[0]) || { id: 'default', label: 'Tiêu chuẩn', priceDelta: 0 };
+  const flavor = (product.flavorOptions && product.flavorOptions[0]) || { id: 'default', label: 'Truyền thống' };
+  const unitPrice = product.price + (size.priceDelta || 0);
+  addToCart({
+    key: [product.id, size.id, flavor.id, ''].join('__'),
+    type: 'product',
+    productId: product.id,
+    slug: product.slug,
+    name: product.name,
+    image: product.image,
+    sizeLabel: size.label,
+    flavorLabel: flavor.label,
+    note: '',
+    unitPrice,
+    quantity: 1,
+  });
+  showToast(`Đã thêm "${product.name}" vào giỏ hàng`);
+});
 
 async function loadProductRow(selector, params) {
   const box = qs(selector);
@@ -119,7 +165,7 @@ async function loadPromoBanner() {
 }
 
 loadCategories();
-loadProductRow('#home-bestsellers', { featured: 'bestseller', pageSize: 4, sort: 'popular' });
+loadBestsellers();
 loadProductRow('#home-new', { pageSize: 6, sort: 'newest' });
 loadPromoBanner();
 loadCoupons();

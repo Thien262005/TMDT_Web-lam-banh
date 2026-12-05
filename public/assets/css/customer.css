@@ -117,20 +117,59 @@
 .product-grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); }
 .product-grid > * { min-width: 0; }
 
-/* Bento bánh bán chạy: 1 thẻ lớn nổi bật bên trái + 3 thẻ nhỏ hơn bên phải */
-.bestseller-bento { display: grid; gap: var(--space-4); grid-template-columns: 1fr; }
+/* Bento bánh bán chạy: 1 thẻ dọc lớn bên trái + 2 thẻ nhỏ hàng trên + 1 thẻ ngang 55/45 hàng dưới */
+.bestseller-bento { display: grid; gap: var(--space-4); grid-template-columns: 1fr; align-items: stretch; }
 .bestseller-bento > * { min-width: 0; }
+.bestseller-bento .product-card { flex-direction: column; }
+.bestseller-bento .product-card-media { width: 100%; }
+.bestseller-bento .product-card-media img,
+.bestseller-bento .product-card-media .img-placeholder { width: 100%; aspect-ratio: 4 / 5; height: auto; object-fit: cover; }
+
+.product-card-top { display: flex; flex-direction: column; gap: var(--space-1); }
+.product-card-desc {
+  margin: var(--space-2) 0 0; font-size: var(--fs-sm); color: var(--text-muted); line-height: 1.5;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.product-card-foot.has-action {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: var(--space-2) var(--space-3); margin-top: var(--space-3); padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+.product-card-prices { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-1); }
+.product-card-prices .price-old { margin-left: 0; }
+.product-card-add { position: relative; z-index: 2; flex-shrink: 0; }
+.product-card.is-featured .product-card-title { font-size: 1.3rem; }
+
 @media (min-width: 40rem) {
   .bestseller-bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (min-width: 56rem) {
-  .bestseller-bento { grid-template-columns: 1.35fr 1fr 1fr; }
-  .bestseller-bento > :first-child { grid-row: span 2; }
+  .bestseller-bento {
+    grid-template-columns: 1.25fr 1fr 1fr;
+    grid-template-rows: auto minmax(17.5rem, auto);
+    align-items: stretch;
+  }
+
+  /* Thẻ lớn dọc bên trái: ảnh phủ tuyệt đối theo chiều cao còn lại, không đẩy card cao bất thường */
+  .bestseller-bento > :first-child { grid-row: 1 / 3; }
   .bestseller-bento > :first-child .product-card { flex-direction: column; }
-  .bestseller-bento > :first-child .product-card-media { width: 100%; flex: 1; }
+  .bestseller-bento > :first-child .product-card-media { position: relative; flex: 1 1 auto; min-height: 20rem; overflow: hidden; }
   .bestseller-bento > :first-child .product-card-media img,
-  .bestseller-bento > :first-child .product-card-media .img-placeholder { height: 100%; min-height: 20rem; aspect-ratio: auto; }
-  .bestseller-bento > :nth-child(4) { grid-column: span 2; }
+  .bestseller-bento > :first-child .product-card-media .img-placeholder { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; }
+  .bestseller-bento > :first-child .product-card-body { flex: 0 0 auto; gap: 0; padding: var(--space-5); }
+
+  /* Thẻ ngang bên phải hàng dưới: 55% ảnh (phủ tuyệt đối theo chiều cao cột chữ) / 45% chữ canh đều */
+  .bestseller-bento > :nth-child(4) { grid-column: 2 / 4; }
+  .bestseller-bento > :nth-child(4) .product-card { flex-direction: row; }
+  .bestseller-bento > :nth-child(4) .product-card-media { position: relative; width: 55%; flex: 0 0 55%; min-height: 17.5rem; overflow: hidden; }
+  .bestseller-bento > :nth-child(4) .product-card-media img,
+  .bestseller-bento > :nth-child(4) .product-card-media .img-placeholder { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; }
+  .bestseller-bento > :nth-child(4) .product-card-body {
+    width: 45%; flex: 1 1 45%; padding: var(--space-5);
+    display: flex; flex-direction: column; justify-content: space-between; gap: var(--space-3);
+  }
+  .bestseller-bento > :nth-child(4) .product-card-desc { margin: 0; -webkit-line-clamp: 3; }
+  .bestseller-bento > :nth-child(4) .product-card-foot.has-action { margin-top: 0; }
 }
 
 /* Dải cuộn ngang cho bánh mới & bánh liên quan (ẩn thanh kéo, dùng mũi tên & vuốt tay) */
