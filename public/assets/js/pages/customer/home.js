@@ -3,7 +3,8 @@ import { initLayout } from '../../components/layout.js';
 import { productCardHtml, productSkeletonHtml } from '../../components/product-card.js';
 import { showToast } from '../../components/toast.js';
 import { listCategories, listProducts } from '../../services/products.js';
-import { addToCart } from '../../services/cart.js';
+import { addToCart, getCartItems } from '../../services/cart.js';
+import { getSizeStockInfo } from '../../services/inventory.js';
 import { listPublicCoupons } from '../../services/coupons.js';
 import { listTestimonials, subscribeNewsletter, listBanners } from '../../services/settings.js';
 import { escapeHtml, icon, qs, starsHtml } from '../../utils/dom.js';
@@ -57,7 +58,24 @@ qs('#home-bestsellers').addEventListener('click', (event) => {
   event.stopPropagation();
   const product = bestsellerItems.find((p) => String(p.id) === String(btn.dataset.quickAdd));
   if (!product) return;
-  const size = (product.sizes && product.sizes[0]) || { id: 'default', label: 'Tiêu chuẩn', priceDelta: 0 };
+  const availSize = product.trackStock
+    ? (product.sizes || []).find((s) => (Number(s.stock) || 0) > 0) || (product.sizes && product.sizes[0])
+    : (product.sizes && product.sizes[0]);
+  const size = availSize || { id: 'default', label: 'Tiêu chuẩn', priceDelta: 0 };
+  const stockInfo = getSizeStockInfo(product, size);
+  if (stockInfo.trackStock) {
+    if (stockInfo.stock <= 0) {
+      showToast(`"${product.name}" hiện đã hết hàng.`, 'error');
+      return;
+    }
+    const inCartQty = getCartItems()
+      .filter((i) => i.productId === product.id && (i.sizeId === size.id || i.sizeLabel === size.label))
+      .reduce((s, i) => s + i.quantity, 0);
+    if (inCartQty + 1 > stockInfo.stock) {
+      showToast(`"${product.name}" (${size.label}) chỉ còn ${stockInfo.stock} sản phẩm trong kho.`, 'error');
+      return;
+    }
+  }
   const flavor = (product.flavorOptions && product.flavorOptions[0]) || { id: 'default', label: 'Truyền thống' };
   const unitPrice = product.price + (size.priceDelta || 0);
   addToCart({
@@ -67,6 +85,7 @@ qs('#home-bestsellers').addEventListener('click', (event) => {
     slug: product.slug,
     name: product.name,
     image: product.image,
+    sizeId: size.id,
     sizeLabel: size.label,
     flavorLabel: flavor.label,
     note: '',

@@ -3,6 +3,7 @@ import { initLayout } from '../../components/layout.js';
 import { showToast } from '../../components/toast.js';
 import { getCustomCakeOptions, calculateCustomCakePrice } from '../../services/customCake.js';
 import { getPublicSettings } from '../../services/settings.js';
+import { listCustomCakeDailyCounts } from '../../services/inventory.js';
 import { addToCart } from '../../services/cart.js';
 import { escapeHtml, icon, qs } from '../../utils/dom.js';
 import { formatVND, formatDate } from '../../utils/format.js';
@@ -12,6 +13,7 @@ initLayout();
 
 let options = null;
 let minLeadHoursBase = 4;
+let dailyCapacity = { limit: 10, byDate: {} };
 
 const state = {
   sizeId: '20cm-1',
@@ -55,6 +57,38 @@ function getValidSlotsForDate(dateStr) {
   });
 }
 
+function getDateCapacityInfo(dateStr) {
+  const rec = dailyCapacity.byDate[dateStr];
+  const limit = dailyCapacity.limit || 10;
+  const count = rec ? rec.count : 0;
+  return { count, limit, remaining: Math.max(0, limit - count), isFull: count >= limit };
+}
+
+function renderDatePills(minDate) {
+  const box = qs('#delivery-date-pills');
+  const limitEl = qs('#custom-daily-limit');
+  if (limitEl) limitEl.textContent = String(dailyCapacity.limit || 10);
+  if (!box) return;
+  const start = new Date(`${minDate}T00:00:00`);
+  const dayNames = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+  const pills = [];
+  for (let i = 0; i < 10; i++) {
+    const d = new Date(start.getTime() + i * 86400 * 1000);
+    const iso = toLocalDateInput(d);
+    const cap = getDateCapacityInfo(iso);
+    const label = `${dayNames[d.getDay()]}, ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const sub = cap.isFull ? 'Đã kín lịch' : `Còn ${cap.remaining}/${cap.limit}`;
+    const isSel = iso === state.deliveryDate && !cap.isFull;
+    pills.push(`
+      <button type="button" class="date-pill${cap.isFull ? ' is-full' : ''}${isSel ? ' is-selected' : ''}"
+        data-pick-date="${iso}" ${cap.isFull ? 'disabled aria-disabled="true"' : ''}>
+        <strong>${label}</strong>
+        <span class="date-pill-sub">${sub}</span>
+      </button>`);
+  }
+  box.innerHTML = pills.join('');
+}
+
 function syncScheduleControls() {
   const lead = getEffectiveLeadHours();
   const earliest = getEarliestDateTime();
@@ -68,19 +102,29 @@ function syncScheduleControls() {
   dateInput.min = minDate;
 
   if (!state.deliveryDate || state.deliveryDate < minDate) {
-    state.deliveryDate = minDate;
-    dateInput.value = minDate;
+    // Tự chọn ngày sớm nhất chưa kín lịch trong 14 ngày tới
+    let chosen = minDate;
+    const base = new Date(`${minDate}T00:00:00`);
+    for (let i = 0; i < 14; i++) {
+      const cand = toLocalDateInput(new Date(base.getTime() + i * 86400 * 1000));
+      if (!getDateCapacityInfo(cand).isFull) { chosen = cand; break; }
+    }
+    state.deliveryDate = chosen;
+    dateInput.value = chosen;
   }
 
+  renderDatePills(minDate);
+
+  const cap = getDateCapacityInfo(state.deliveryDate);
   const slots = getValidSlotsForDate(state.deliveryDate);
 
   const slotSelect = qs('#delivery-slot');
   slotSelect.innerHTML = slots.map((s) =>
-    `<option value="${escapeHtml(s.label)}" ${s.allowed ? '' : 'disabled'}>${escapeHtml(s.label)}${s.allowed ? '' : ' (đã qua giờ đặt)'}</option>`,
+    `<option value="${escapeHtml(s.label)}" ${s.allowed && !cap.isFull ? '' : 'disabled'}>${escapeHtml(s.label)}${cap.isFull ? ' (ngày đã kín lịch)' : s.allowed ? '' : ' (đã qua giờ đặt)'}</option>`,
   ).join('');
 
-  const currentStillValid = slots.find((s) => s.label === state.deliverySlot && s.allowed);
-  const firstValid = slots.find((s) => s.allowed);
+  const currentStillValid = !cap.isFull && slots.find((s) => s.label === state.deliverySlot && s.allowed);
+  const firstValid = !cap.isFull && slots.find((s) => s.allowed);
   if (currentStillValid) {
     slotSelect.value = state.deliverySlot;
   } else if (firstValid) {
@@ -91,7 +135,9 @@ function syncScheduleControls() {
   }
 
   qs('#lead-time-note').textContent = `Mẫu bạn chọn cần đặt trước tối thiểu ${lead} giờ.`;
-  qs('#schedule-hint').textContent = `Nhận bánh sớm nhất từ ${formatDate(state.deliveryDate)} (cần đặt trước ${lead} giờ để tiệm chuẩn bị cốt và kem tươi).`;
+  qs('#schedule-hint').textContent = cap.isFull
+    ? `Ngày ${formatDate(state.deliveryDate)} đã kín lịch (${cap.count}/${cap.limit} bánh làm theo đơn). Vui lòng chọn ngày khác.`
+    : `Ngày ${formatDate(state.deliveryDate)} còn nhận tối đa ${cap.remaining}/${cap.limit} bánh làm theo đơn (cần đặt trước ${lead} giờ).`;
 }
 
 // ---------- Vẽ các lựa chọn ----------
@@ -212,6 +258,12 @@ function validateSchedule() {
     dateInput.focus();
     return false;
   }
+  const cap = getDateCapacityInfo(state.deliveryDate);
+  if (cap.isFull) {
+    setFieldError(dateInput, `Ngày ${formatDate(state.deliveryDate)} đã kín lịch (${cap.count}/${cap.limit} bánh). Vui lòng chọn ngày khác.`);
+    dateInput.focus();
+    return false;
+  }
   setFieldError(dateInput, '');
 
   const slots = getValidSlotsForDate(state.deliveryDate);
@@ -302,13 +354,30 @@ function addCustomCakeToCart() {
 
 // ---------- Khởi động & gắn sự kiện ----------
 (async function start() {
-  const [opts, pubSettings] = await Promise.all([getCustomCakeOptions(), getPublicSettings()]);
+  const [opts, pubSettings, capData] = await Promise.all([
+    getCustomCakeOptions(),
+    getPublicSettings(),
+    listCustomCakeDailyCounts(),
+  ]);
   options = opts;
   minLeadHoursBase = (pubSettings.shipping && pubSettings.shipping.minLeadHours) || 4;
+  dailyCapacity = capData || { limit: Number(pubSettings.maxCustomCakesPerDay) || 10, byDate: {} };
 
   renderChoices();
   syncScheduleControls();
   renderPreview();
+
+  const pillsBox = qs('#delivery-date-pills');
+  if (pillsBox) {
+    pillsBox.addEventListener('click', (event) => {
+      const btn = event.target.closest('[data-pick-date]');
+      if (!btn || btn.disabled) return;
+      state.deliveryDate = btn.dataset.pickDate;
+      qs('#delivery-date').value = state.deliveryDate;
+      syncScheduleControls();
+      validateSchedule();
+    });
+  }
 
   const form = qs('#custom-cake-form');
   form.addEventListener('change', (event) => {

@@ -9,6 +9,8 @@ import {
   getSavedCouponCode,
   saveCouponCode,
   calculateCartTotals,
+  getCartItemMaxStock,
+  reconcileCartWithStock,
 } from '../../services/cart.js';
 import { listPublicCoupons, validateCoupon } from '../../services/coupons.js';
 import { getPublicSettings } from '../../services/settings.js';
@@ -22,6 +24,7 @@ let shipping = { baseFee: 30000, freeFrom: 500000 };
 let publicCoupons = [];
 let activeCoupon = null;
 let couponError = '';
+let stockNotices = [];
 
 function renderCustomDetails(item) {
   if (!item.customDetails) {
@@ -45,10 +48,12 @@ function renderCustomDetails(item) {
 }
 
 function render() {
-  const items = getCartItems();
+  const { items, adjustments, outOfStockKeys } = reconcileCartWithStock();
+  if (adjustments.length) stockNotices = adjustments;
   if (items.length === 0) {
     saveCouponCode('');
     activeCoupon = null;
+    stockNotices = [];
     root.innerHTML = `
       <div class="state-box">
         ${icon('shopping_cart')}
@@ -72,19 +77,29 @@ function render() {
 
   const totals = calculateCartTotals(items, activeCoupon, shipping);
   const needMoreForFreeShip = Math.max(0, shipping.freeFrom - totals.subtotal);
+  const hasOutOfStock = outOfStockKeys.length > 0;
 
   const itemsHtml = items.map((item) => {
     const href = item.type === 'custom' ? '/thiet-ke-banh' : '/san-pham/' + encodeURIComponent(item.slug);
+    const maxStock = getCartItemMaxStock(item);
+    const isOut = outOfStockKeys.includes(item.key);
+    const atMax = !isOut && maxStock < 99 && item.quantity >= maxStock;
+    const stockNote = isOut
+      ? '<div style="margin-top:.375rem"><span class="badge badge-red">Hết hàng – vui lòng xoá</span></div>'
+      : maxStock < 99
+        ? `<div class="muted" style="font-size:.75rem;margin-top:.25rem">Tồn kho hiện có: ${maxStock}</div>`
+        : '';
     return `
       <article class="cart-item" data-key="${escapeHtml(item.key)}">
         <a href="${href}">
-          <img class="cart-item-img" src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" width="176" height="220">
+          <img class="cart-item-img" src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" width="176" height="220" style="${isOut ? 'opacity:.55;filter:grayscale(30%)' : ''}">
         </a>
         <div>
           <div class="cart-item-head">
             <div>
               <a href="${href}" class="cart-item-title">${escapeHtml(item.name)}</a>
               ${renderCustomDetails(item)}
+              ${stockNote}
             </div>
             <button type="button" class="icon-btn" data-remove="${escapeHtml(item.key)}" aria-label="Xoá ${escapeHtml(item.name)} khỏi giỏ">
               ${icon('delete')}
@@ -92,9 +107,9 @@ function render() {
           </div>
           <div class="cart-item-foot">
             <div class="qty">
-              <button type="button" data-dec="${escapeHtml(item.key)}" aria-label="Giảm số lượng ${escapeHtml(item.name)}">${icon('remove')}</button>
+              <button type="button" data-dec="${escapeHtml(item.key)}" aria-label="Giảm số lượng ${escapeHtml(item.name)}" ${isOut || item.quantity <= 1 ? 'disabled' : ''}>${icon('remove')}</button>
               <output aria-live="polite">${item.quantity}</output>
-              <button type="button" data-inc="${escapeHtml(item.key)}" aria-label="Tăng số lượng ${escapeHtml(item.name)}">${icon('add')}</button>
+              <button type="button" data-inc="${escapeHtml(item.key)}" aria-label="Tăng số lượng ${escapeHtml(item.name)}" ${isOut || atMax ? 'disabled' : ''}>${icon('add')}</button>
             </div>
             <div>
               <span class="muted" style="font-size:.875rem">${formatVND(item.unitPrice)} × ${item.quantity} = </span>
@@ -105,11 +120,19 @@ function render() {
       </article>`;
   }).join('');
 
+  const noticeHtml = stockNotices.length
+    ? `<div class="alert alert-error" role="alert" style="margin-bottom:1rem;display:grid;gap:.25rem">
+        <strong>Cập nhật tồn kho giỏ hàng:</strong>
+        <ul style="margin:.25rem 0 0 1.25rem;list-style:disc">${stockNotices.map((m) => `<li>${escapeHtml(m)}</li>`).join('')}</ul>
+      </div>`
+    : '';
+
   const quickCoupons = publicCoupons.slice(0, 3).map((c) =>
     `<button type="button" class="coupon-chip" data-pick-coupon="${escapeHtml(c.code)}">${escapeHtml(c.code)}</button>`,
   ).join('');
 
   root.innerHTML = `
+    ${noticeHtml}
     <div class="cart-layout">
       <section aria-label="Danh sách bánh trong giỏ" class="cart-list">${itemsHtml}</section>
 
@@ -146,7 +169,9 @@ function render() {
           <strong class="price" style="font-size:1.5rem">${formatVND(totals.total)}</strong>
         </div>
 
-        <a href="/thanh-toan" class="btn btn-berry btn-lg btn-block">${icon('shopping_bag')}Tiến hành thanh toán</a>
+        ${hasOutOfStock
+          ? `<button type="button" class="btn btn-secondary btn-lg btn-block" disabled aria-disabled="true">${icon('production_quantity_limits')}Xoá sản phẩm hết hàng để tiếp tục</button>`
+          : `<a href="/thanh-toan" class="btn btn-berry btn-lg btn-block">${icon('shopping_bag')}Tiến hành thanh toán</a>`}
         <a href="/banh-kem" class="btn btn-ghost btn-block">${icon('arrow_back')}Tiếp tục chọn bánh</a>
       </aside>
     </div>`;
@@ -176,6 +201,12 @@ function bindEvents() {
     if (inc) {
       const item = getCartItems().find((i) => i.key === inc.dataset.inc);
       if (item) {
+        const maxStock = getCartItemMaxStock(item);
+        if (item.quantity >= maxStock) {
+          showToast(`Chỉ còn tối đa ${maxStock} sản phẩm trong kho.`, 'error');
+          return;
+        }
+        stockNotices = [];
         setCartQuantity(item.key, item.quantity + 1);
         render();
       }
@@ -185,6 +216,7 @@ function bindEvents() {
     if (dec) {
       const item = getCartItems().find((i) => i.key === dec.dataset.dec);
       if (item && item.quantity > 1) {
+        stockNotices = [];
         setCartQuantity(item.key, item.quantity - 1);
         render();
       }
@@ -201,6 +233,7 @@ function bindEvents() {
         danger: true,
       });
       if (ok) {
+        stockNotices = [];
         removeCartItem(item.key);
         showToast('Đã xoá khỏi giỏ hàng.');
         render();

@@ -2,6 +2,7 @@
 import { readStorage, writeStorage, removeStorage } from '../utils/storage.js';
 import { USE_MOCK } from '../config.js';
 import { db } from '../mocks/db.js';
+import { findProductSize } from './inventory.js';
 
 const CART_KEY = 'tbm_cart';
 const COUPON_KEY = 'tbm_cart_coupon';
@@ -24,11 +25,12 @@ export function getCartItems() {
       changed = true; // sản phẩm đã bị ẩn/xoá -> gỡ khỏi giỏ
       return;
     }
-    const sizeObj = (prod.sizes || []).find((s) => s.label === item.sizeLabel);
+    const sizeObj = findProductSize(prod, item.sizeId || item.sizeLabel);
     const nextPrice = prod.price + (sizeObj ? sizeObj.priceDelta : 0);
-    if (item.name !== prod.name || item.image !== prod.image || item.unitPrice !== nextPrice || item.slug !== prod.slug) {
+    const nextSizeId = sizeObj ? sizeObj.id : item.sizeId;
+    if (item.name !== prod.name || item.image !== prod.image || item.unitPrice !== nextPrice || item.slug !== prod.slug || item.sizeId !== nextSizeId) {
       changed = true;
-      synced.push(Object.assign({}, item, { name: prod.name, slug: prod.slug, image: prod.image, unitPrice: nextPrice }));
+      synced.push(Object.assign({}, item, { name: prod.name, slug: prod.slug, image: prod.image, unitPrice: nextPrice, sizeId: nextSizeId }));
     } else {
       synced.push(item);
     }
@@ -75,6 +77,56 @@ export function removeCartItem(key) {
 export function clearCart() {
   saveCartItems([]);
   removeStorage(COUPON_KEY);
+}
+
+// Trả về mức tồn tối đa hiện có của 1 dòng giỏ hàng (Infinity nếu làm theo đơn)
+export function getCartItemMaxStock(item) {
+  if (!USE_MOCK || !item || item.type === 'custom' || item.productId === 'custom') return 99;
+  const prod = db.getTable('products').find((p) => p.id === item.productId);
+  if (!prod || !prod.trackStock) return 99;
+  const sz = findProductSize(prod, item.sizeId || item.sizeLabel);
+  return Math.max(0, Number(sz?.stock) || 0);
+}
+
+// Đối chiếu giỏ hàng với tồn kho hiện tại: tự chỉnh giảm về mức tối đa nếu vượt tồn, trả danh sách thông báo
+export function reconcileCartWithStock() {
+  const items = getCartItems();
+  if (!USE_MOCK || items.length === 0) return { items, adjustments: [], outOfStockKeys: [] };
+  const products = db.getTable('products');
+  const prodMap = Object.fromEntries(products.map((p) => [p.id, p]));
+  const remainingBySku = {};
+  const adjustments = [];
+  const outOfStockKeys = [];
+  let changed = false;
+
+  const updated = items.map((item) => {
+    if (item.type === 'custom' || item.productId === 'custom') return item;
+    const prod = prodMap[item.productId];
+    if (!prod || !prod.trackStock) return item;
+    const sz = findProductSize(prod, item.sizeId || item.sizeLabel);
+    if (!sz) return item;
+    const skuKey = `${prod.id}::${sz.id}`;
+    if (remainingBySku[skuKey] === undefined) {
+      remainingBySku[skuKey] = Math.max(0, Number(sz.stock) || 0);
+    }
+    const avail = remainingBySku[skuKey];
+    if (avail <= 0) {
+      outOfStockKeys.push(item.key);
+      adjustments.push(`"${prod.name}" (${sz.label}) hiện đã hết hàng, vui lòng xoá khỏi giỏ trước khi thanh toán.`);
+      return item;
+    }
+    if (item.quantity > avail) {
+      changed = true;
+      adjustments.push(`"${prod.name}" (${sz.label}) hiện chỉ còn ${avail} sản phẩm — đã tự động điều chỉnh từ ${item.quantity} xuống ${avail}.`);
+      remainingBySku[skuKey] = 0;
+      return Object.assign({}, item, { quantity: avail });
+    }
+    remainingBySku[skuKey] = avail - item.quantity;
+    return item;
+  });
+
+  if (changed) saveCartItems(updated);
+  return { items: updated, adjustments, outOfStockKeys };
 }
 
 export function getSavedCouponCode() {

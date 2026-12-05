@@ -4,7 +4,8 @@ import { initCarousels } from '../../components/carousel.js';
 import { productCardHtml, getCategoryName } from '../../components/product-card.js';
 import { showToast } from '../../components/toast.js';
 import { getProduct, listRelatedProducts, listProductReviews, createProductReview } from '../../services/products.js';
-import { addToCart } from '../../services/cart.js';
+import { addToCart, getCartItems } from '../../services/cart.js';
+import { getProductStockSummary, getSizeStockInfo, STOCK_STATUS } from '../../services/inventory.js';
 import { getCurrentUser } from '../../services/auth.js';
 import { escapeHtml, icon, qs, qsa, getPathSegment, starsHtml, setPageMeta } from '../../utils/dom.js';
 import { formatVND, formatDate } from '../../utils/format.js';
@@ -43,7 +44,9 @@ function updateJsonLd(p) {
         url,
         priceCurrency: 'VND',
         price: p.price,
-        availability: 'https://schema.org/InStock',
+        availability: getProductStockSummary(p).status === STOCK_STATUS.OUT
+          ? 'https://schema.org/OutOfStock'
+          : 'https://schema.org/InStock',
       },
       aggregateRating: {
         '@type': 'AggregateRating',
@@ -64,6 +67,12 @@ function updateJsonLd(p) {
   ]);
 }
 
+function getMaxAllowedQty() {
+  const info = getSizeStockInfo(product, selectedSize);
+  if (!info.trackStock) return 20;
+  return Math.max(0, info.stock);
+}
+
 function updatePriceDisplay() {
   const unitPrice = product.price + (selectedSize ? selectedSize.priceDelta : 0);
   const oldPrice = product.originalPrice ? product.originalPrice + (selectedSize ? selectedSize.priceDelta : 0) : null;
@@ -72,6 +81,68 @@ function updatePriceDisplay() {
   if (oldEl) {
     oldEl.hidden = !oldPrice;
     oldEl.textContent = oldPrice ? formatVND(oldPrice) : '';
+  }
+  updateStockDisplay();
+}
+
+function updateStockDisplay() {
+  const info = getSizeStockInfo(product, selectedSize);
+  const gallery = qs('.gallery-main');
+  const statusEl = qs('#detail-stock-status');
+  const tagEl = qs('#detail-stock-tag');
+  const addBtn = qs('#add-to-cart-btn');
+  const buyBtn = qs('#buy-now-btn');
+  const incBtn = qs('#qty-inc');
+  const decBtn = qs('#qty-dec');
+  const qtyVal = qs('#qty-val');
+  const maxHint = qs('#detail-qty-hint');
+
+  const isOut = info.trackStock && info.stock <= 0;
+  const isLow = info.trackStock && info.stock > 0 && info.stock <= info.threshold;
+
+  if (gallery) gallery.classList.toggle('is-out-of-stock', isOut);
+
+  if (statusEl) {
+    if (isOut) {
+      statusEl.innerHTML = '<span class="badge badge-red">Hết hàng</span><span class="muted" style="font-size:.875rem">Kích thước này hiện tạm hết. Vui lòng chọn kích thước khác hoặc quay lại sau.</span>';
+    } else if (isLow) {
+      statusEl.innerHTML = `<span class="badge badge-amber">Chỉ còn ${info.stock}</span><span class="muted" style="font-size:.875rem">Sắp hết hàng cho kích thước này.</span>`;
+    } else if (info.trackStock) {
+      statusEl.innerHTML = `<span class="badge badge-green">Còn hàng (${info.stock})</span>`;
+    } else {
+      statusEl.innerHTML = '<span class="badge badge-gray">Làm mới theo đơn</span>';
+    }
+  }
+
+  if (tagEl) {
+    const discount = product.originalPrice ? Math.round((1 - product.price / product.originalPrice) * 100) : 0;
+    if (isOut) tagEl.innerHTML = '<span class="badge badge-red">Hết hàng</span>';
+    else if (isLow) tagEl.innerHTML = `<span class="badge badge-amber">Chỉ còn ${info.stock}</span>`;
+    else if (discount > 0) tagEl.innerHTML = `<span class="badge badge-berry">Giảm ${discount}%</span>`;
+    else if (product.isNew) tagEl.innerHTML = '<span class="badge badge-green">Bánh mới</span>';
+    else tagEl.innerHTML = '';
+  }
+
+  const maxQty = getMaxAllowedQty();
+  if (isOut) {
+    quantity = 0;
+    if (qtyVal) qtyVal.textContent = '0';
+  } else {
+    quantity = Math.max(1, Math.min(quantity || 1, maxQty));
+    if (qtyVal) qtyVal.textContent = String(quantity);
+  }
+
+  if (decBtn) decBtn.disabled = isOut || quantity <= 1;
+  if (incBtn) incBtn.disabled = isOut || quantity >= maxQty;
+  if (addBtn) {
+    addBtn.disabled = isOut;
+    addBtn.innerHTML = isOut
+      ? `${icon('production_quantity_limits')}Hết hàng`
+      : `${icon('add_shopping_cart')}Thêm vào giỏ hàng`;
+  }
+  if (buyBtn) buyBtn.disabled = isOut;
+  if (maxHint) {
+    maxHint.textContent = info.trackStock && !isOut ? `Tối đa ${maxQty} sản phẩm hiện có` : '';
   }
 }
 
@@ -87,14 +158,25 @@ function renderBreadcrumb(p) {
 function renderProduct(p) {
   const images = p.gallery && p.gallery.length ? p.gallery : [p.image];
   const discount = p.originalPrice ? Math.round((1 - p.price / p.originalPrice) * 100) : 0;
-  selectedSize = p.sizes[0] || { id: 'default', label: 'Tiêu chuẩn', priceDelta: 0 };
+  // Ưu tiên chọn size đầu tiên còn hàng nếu bánh theo dõi tồn kho
+  const firstAvail = p.trackStock
+    ? (p.sizes || []).find((s) => (Number(s.stock) || 0) > 0) || p.sizes[0]
+    : p.sizes[0];
+  selectedSize = firstAvail || { id: 'default', label: 'Tiêu chuẩn', priceDelta: 0 };
   selectedFlavor = (p.flavorOptions && p.flavorOptions[0]) || { id: 'default', label: 'Truyền thống' };
+  const threshold = Number.isFinite(Number(p.lowStockThreshold)) ? Number(p.lowStockThreshold) : 5;
 
-  const sizesHtml = p.sizes.map((s, idx) => `
-    <label class="choice">
-      <input type="radio" name="size" value="${escapeHtml(s.id)}" ${idx === 0 ? 'checked' : ''}>
-      <span class="choice-label">${escapeHtml(s.label)}${s.priceDelta ? ` (+${formatVND(s.priceDelta)})` : ''}</span>
-    </label>`).join('');
+  const sizesHtml = p.sizes.map((s) => {
+    const sStock = Math.max(0, Number(s.stock) || 0);
+    const outMark = p.trackStock && sStock <= 0;
+    const lowMark = p.trackStock && sStock > 0 && sStock <= threshold;
+    const stockHint = outMark ? ' – Hết hàng' : lowMark ? ` – còn ${sStock}` : '';
+    return `
+      <label class="choice${outMark ? ' is-unavailable' : ''}">
+        <input type="radio" name="size" value="${escapeHtml(s.id)}" ${s.id === selectedSize.id ? 'checked' : ''}>
+        <span class="choice-label">${escapeHtml(s.label)}${s.priceDelta ? ` (+${formatVND(s.priceDelta)})` : ''}${stockHint}</span>
+      </label>`;
+  }).join('');
 
   const flavorsHtml = (p.flavorOptions || [selectedFlavor]).map((f, idx) => `
     <label class="choice">
@@ -114,7 +196,7 @@ function renderProduct(p) {
       <div>
         <div class="gallery-main">
           <img id="gallery-active" src="${escapeHtml(images[0])}" alt="${escapeHtml(p.name)}" width="800" height="1000" fetchpriority="high">
-          <div class="product-card-tags">
+          <div class="product-card-tags" id="detail-stock-tag">
             ${discount > 0 ? `<span class="badge badge-berry">Giảm ${discount}%</span>` : (p.isNew ? '<span class="badge badge-green">Bánh mới</span>' : '')}
           </div>
         </div>
@@ -138,6 +220,7 @@ function renderProduct(p) {
           <span class="price" id="detail-price">${formatVND(p.price)}</span>
           <span class="price-old" id="detail-old-price" ${p.originalPrice ? '' : 'hidden'}>${p.originalPrice ? formatVND(p.originalPrice) : ''}</span>
         </div>
+        <div class="row" id="detail-stock-status" style="gap:.5rem"></div>
 
         <form id="add-cart-form">
           <fieldset class="choice-group">
@@ -162,10 +245,11 @@ function renderProduct(p) {
               <output id="qty-val" aria-live="polite">1</output>
               <button type="button" id="qty-inc" aria-label="Tăng số lượng">${icon('add')}</button>
             </div>
+            <span class="muted" id="detail-qty-hint" style="font-size:.8125rem"></span>
           </div>
 
           <div class="product-actions">
-            <button type="submit" class="btn btn-lg">${icon('add_shopping_cart')}Thêm vào giỏ hàng</button>
+            <button type="submit" id="add-to-cart-btn" class="btn btn-lg">${icon('add_shopping_cart')}Thêm vào giỏ hàng</button>
             <button type="button" id="buy-now-btn" class="btn btn-lg btn-berry">${icon('bolt')}Đặt mua ngay</button>
           </div>
         </form>
@@ -225,11 +309,32 @@ function renderProduct(p) {
     </section>`;
 
   bindDetailEvents(p);
+  updatePriceDisplay();
   loadReviews(p);
   loadRelated(p);
 }
 
 function addCurrentSelectionToCart() {
+  const info = getSizeStockInfo(product, selectedSize);
+  if (info.trackStock) {
+    if (info.stock <= 0) {
+      showToast('Kích thước này hiện đã hết hàng.', 'error');
+      return false;
+    }
+    const existingQty = getCartItems()
+      .filter((i) => i.productId === product.id && (i.sizeId === selectedSize.id || i.sizeLabel === selectedSize.label))
+      .reduce((s, i) => s + i.quantity, 0);
+    if (existingQty + quantity > info.stock) {
+      const remain = Math.max(0, info.stock - existingQty);
+      showToast(
+        remain > 0
+          ? `Bạn đã có ${existingQty} sản phẩm size này trong giỏ, chỉ có thể thêm tối đa ${remain} sản phẩm nữa.`
+          : `Bạn đã thêm tối đa số lượng hiện có (${info.stock}) của kích thước này vào giỏ.`,
+        'error',
+      );
+      return false;
+    }
+  }
   const note = (qs('#cake-greeting').value || '').trim().slice(0, 40);
   const unitPrice = product.price + (selectedSize ? selectedSize.priceDelta : 0);
   const key = [product.id, selectedSize.id, selectedFlavor.id, note].join('__');
@@ -240,12 +345,14 @@ function addCurrentSelectionToCart() {
     slug: product.slug,
     name: product.name,
     image: product.image,
+    sizeId: selectedSize.id,
     sizeLabel: selectedSize.label,
     flavorLabel: selectedFlavor.label,
     note,
     unitPrice,
     quantity,
   });
+  return true;
 }
 
 function bindDetailEvents(p) {
@@ -278,25 +385,31 @@ function bindDetailEvents(p) {
 
   // Số lượng
   qs('#qty-dec').addEventListener('click', () => {
+    const maxQty = getMaxAllowedQty();
+    if (maxQty <= 0) return;
     quantity = Math.max(1, quantity - 1);
-    qs('#qty-val').textContent = String(quantity);
+    updateStockDisplay();
   });
   qs('#qty-inc').addEventListener('click', () => {
-    quantity = Math.min(20, quantity + 1);
-    qs('#qty-val').textContent = String(quantity);
+    const maxQty = getMaxAllowedQty();
+    if (maxQty <= 0) return;
+    quantity = Math.min(maxQty, quantity + 1);
+    updateStockDisplay();
   });
 
   // Thêm vào giỏ
   qs('#add-cart-form').addEventListener('submit', (event) => {
     event.preventDefault();
-    addCurrentSelectionToCart();
-    showToast(`Đã thêm ${quantity} "${p.name}" vào giỏ hàng`);
+    if (addCurrentSelectionToCart()) {
+      showToast(`Đã thêm ${quantity} "${p.name}" vào giỏ hàng`);
+    }
   });
 
   // Mua ngay -> vào giỏ hàng
   qs('#buy-now-btn').addEventListener('click', () => {
-    addCurrentSelectionToCart();
-    window.location.href = '/gio-hang';
+    if (addCurrentSelectionToCart()) {
+      window.location.href = '/gio-hang';
+    }
   });
 
   // Gửi đánh giá

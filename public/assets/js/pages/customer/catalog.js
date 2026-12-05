@@ -31,6 +31,7 @@ function readStateFromUrl() {
     occasion: params.get('occasion') || '',
     flavor: params.get('flavor') || '',
     price: params.get('price') || '',
+    inStockOnly: params.get('inStock') === '1',
     sort: params.get('sort') || 'popular',
     page: Math.max(1, Number(params.get('page')) || 1),
   };
@@ -42,6 +43,7 @@ function buildUrl(s) {
   if (s.occasion) params.set('occasion', s.occasion);
   if (s.flavor) params.set('flavor', s.flavor);
   if (s.price) params.set('price', s.price);
+  if (s.inStockOnly) params.set('inStock', '1');
   if (s.sort && s.sort !== 'popular') params.set('sort', s.sort);
   if (s.page > 1) params.set('page', s.page);
   const query = params.toString();
@@ -84,6 +86,8 @@ function syncControls() {
     const radio = qsa(`#filter-form input[name="${name}"]`).find((el) => el.value === state[name]);
     if (radio) radio.checked = true;
   });
+  const inStockBox = qs('#filter-in-stock');
+  if (inStockBox) inStockBox.checked = !!state.inStockOnly;
   qs('#catalog-q').value = state.q;
   qs('#catalog-sort').value = state.sort;
   renderChips();
@@ -97,6 +101,7 @@ function activeFilters() {
   if (state.occasion) list.push({ key: 'occasion', label: 'Dịp: ' + find(options.occasions, 'slug', state.occasion) });
   if (state.flavor) list.push({ key: 'flavor', label: 'Vị: ' + find(options.flavors, 'slug', state.flavor) });
   if (state.price) list.push({ key: 'price', label: (PRICE_RANGES.find((p) => p.id === state.price) || {}).label });
+  if (state.inStockOnly) list.push({ key: 'inStockOnly', label: 'Chỉ hiện còn hàng' });
   if (state.q) list.push({ key: 'q', label: 'Từ khoá: ' + state.q });
   return list.filter((f) => f.label);
 }
@@ -135,7 +140,7 @@ async function loadProducts() {
   try {
     const result = await listProducts({
       q: state.q, category: state.category, occasion: state.occasion, flavor: state.flavor,
-      minPrice, maxPrice, sort: state.sort, page: state.page, pageSize: PAGE_SIZE,
+      minPrice, maxPrice, inStockOnly: state.inStockOnly, sort: state.sort, page: state.page, pageSize: PAGE_SIZE,
     });
     if (result.items.length === 0) {
       grid.innerHTML = `<div class="state-box" style="grid-column:1/-1">${icon('search_off')}<h3>Chưa tìm thấy bánh phù hợp</h3><p class="muted">Thử bỏ bớt bộ lọc hoặc đổi từ khoá khác.</p><button type="button" class="btn" id="empty-reset">Xóa bộ lọc</button></div>`;
@@ -160,13 +165,17 @@ async function loadProducts() {
 }
 
 function resetAll() {
-  updateState({ category: '', q: '', occasion: '', flavor: '', price: '', sort: 'popular' });
+  updateState({ category: '', q: '', occasion: '', flavor: '', price: '', inStockOnly: false, sort: 'popular' });
 }
 
 // ---------- Sự kiện ----------
 qs('#filter-form').addEventListener('change', (event) => {
   const input = event.target;
-  if (input.name) updateState({ [input.name]: input.value });
+  if (input.name === 'inStockOnly') {
+    updateState({ inStockOnly: input.checked });
+  } else if (input.name) {
+    updateState({ [input.name]: input.value });
+  }
 });
 qs('#filter-reset').addEventListener('click', resetAll);
 qs('#catalog-sort').addEventListener('change', (event) => updateState({ sort: event.target.value }));
@@ -176,7 +185,10 @@ qs('#catalog-bar').addEventListener('submit', (event) => {
 });
 qs('#active-chips').addEventListener('click', (event) => {
   const button = event.target.closest('[data-clear]');
-  if (button) updateState({ [button.dataset.clear]: '' });
+  if (button) {
+    const key = button.dataset.clear;
+    updateState({ [key]: key === 'inStockOnly' ? false : '' });
+  }
 });
 
 // Trên màn hình rộng, bộ lọc luôn mở; trên mobile thì thu gọn

@@ -26,6 +26,60 @@ export async function askCustomerAssistant(message, history = []) {
   const settings = db.getObject('settings');
   const budget = extractBudget(message);
 
+  // 0. Hỏi tình trạng còn hàng / hết hàng theo tồn kho thật
+  if (
+    norm.includes('con hang') || norm.includes('het hang') || norm.includes('con khong')
+    || norm.includes('con banh') || norm.includes('ton kho') || norm.includes('co san')
+  ) {
+    const specific = products.filter((p) => {
+      const pNorm = removeAccents(p.name);
+      const tokens = pNorm.split(/\s+/).filter((t) => t.length >= 4 && !['banh', 'tuoi', 'ngot', 'nhiet'].includes(t));
+      return tokens.some((tk) => norm.includes(tk));
+    });
+    if (specific.length > 0) {
+      const p = specific[0];
+      const sum = getProductStockSummary(p);
+      if (!p.trackStock) {
+        return {
+          reply: `"${p.name}" là bánh làm mới theo đơn nên luôn nhận đặt (không giới hạn tồn kho, chỉ cần đặt trước tối thiểu 4 giờ).`,
+          products: [p],
+          actions: [{ label: 'Xem chi tiết bánh', href: '/san-pham/' + encodeURIComponent(p.slug) }],
+        };
+      }
+      if (sum.status === STOCK_STATUS.OUT) {
+        const alternatives = products
+          .filter((x) => x.id !== p.id && getProductStockSummary(x).status !== STOCK_STATUS.OUT)
+          .sort((a, b) => b.sold - a.sold)
+          .slice(0, 2);
+        return {
+          reply: `Hiện tại "${p.name}" đang tạm hết hàng ở tất cả các kích thước. Bạn có thể tham khảo các mẫu bánh khác đang còn hàng bên dưới nhé!`,
+          products: alternatives,
+          actions: [{ label: 'Xem bánh đang còn hàng', href: '/banh-kem?inStock=1' }],
+        };
+      }
+      const sizeSummary = (p.sizes || [])
+        .map((s) => `${s.label}: ${(Number(s.stock) || 0) > 0 ? `còn ${s.stock}` : 'hết hàng'}`)
+        .join('; ');
+      return {
+        reply: `"${p.name}" hiện vẫn còn hàng (${sizeSummary}). Bạn có thể bấm vào thẻ bên dưới để đặt ngay nhé!`,
+        products: [p],
+        actions: [{ label: 'Đặt ngay', href: '/san-pham/' + encodeURIComponent(p.slug) }],
+      };
+    }
+
+    const tracked = products.filter((p) => p.trackStock);
+    const inStockTracked = tracked.filter((p) => getProductStockSummary(p).status !== STOCK_STATUS.OUT);
+    const outTracked = tracked.filter((p) => getProductStockSummary(p).status === STOCK_STATUS.OUT);
+    const outNote = outTracked.length
+      ? ` Hiện có ${outTracked.map((p) => p.name).join(', ')} đang tạm hết hàng.`
+      : '';
+    return {
+      reply: `Các dòng bánh làm sẵn hiện còn ${inStockTracked.length}/${tracked.length} mẫu (các dòng bánh kem sinh nhật, bánh cưới và bánh theo mùa làm mới theo đơn nên luôn nhận đặt).${outNote}`,
+      products: inStockTracked.slice(0, 3),
+      actions: [{ label: 'Chỉ xem bánh còn hàng', href: '/banh-kem?inStock=1' }],
+    };
+  }
+
   // 1. Hỏi về thiết kế bánh theo yêu cầu
   if (norm.includes('thiet ke') || norm.includes('tu lam') || norm.includes('theo yeu cau') || norm.includes('viet chu')) {
     return {

@@ -89,6 +89,27 @@
 .badge-amber { background: #fdecc8; border-color: #ecc983; color: #7a4308; }
 .badge-red { background: #fbe0dd; border-color: #eeb0aa; color: #8f1d17; }
 .badge-gray { background: #ece5db; border-color: #d6cab9; color: #4a3c30; }
+
+/* Trạng thái hết hàng trên thẻ sản phẩm và gallery chi tiết */
+.product-card.is-out-of-stock .product-card-media img,
+.gallery-main.is-out-of-stock img { opacity: 0.55; filter: grayscale(28%); }
+.product-card.is-out-of-stock .product-card-title a { color: var(--text-muted); }
+.choice.is-unavailable .choice-label { opacity: 0.6; text-decoration: line-through; }
+
+/* Dải chọn nhanh ngày giao trên trang Thiết kế bánh */
+.date-capacity-grid { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-3); }
+.date-pill {
+  display: inline-flex; flex-direction: column; align-items: flex-start; gap: 0.125rem;
+  min-width: 6.5rem; padding: 0.5rem 0.75rem; border: 1px solid var(--border);
+  border-radius: var(--radius-field); background: var(--surface); color: var(--text);
+  font-size: 0.8125rem; text-align: left; cursor: pointer; transition: border-color var(--ease), background-color var(--ease);
+}
+.date-pill:hover:not(:disabled) { border-color: var(--primary); background: var(--surface-soft); }
+.date-pill.is-selected { border-color: var(--primary); background: var(--primary); color: var(--white); }
+.date-pill.is-selected .date-pill-sub { color: rgba(255, 255, 255, 0.88); }
+.date-pill:disabled { opacity: 0.55; cursor: not-allowed; background: var(--surface-soft); }
+.date-pill-sub { font-size: 0.75rem; color: var(--text-muted); }
+.date-pill.is-full .date-pill-sub { color: var(--danger); font-weight: 700; }
 .stamp { display: inline-flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill); background: var(--berry-600); color: var(--white); font-weight: 700; font-size: var(--fs-sm); transform: rotate(-4deg); }
 @media (prefers-reduced-motion: reduce) { .stamp { transform: none; } }
 

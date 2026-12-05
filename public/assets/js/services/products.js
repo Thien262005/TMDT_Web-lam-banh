@@ -3,7 +3,7 @@ import { USE_MOCK } from '../config.js';
 import { http, ApiError } from './http.js';
 import { db, wait, newId } from '../mocks/db.js';
 import { removeAccents, slugify } from '../utils/format.js';
-import { getProductStockSummary } from './inventory.js';
+import { getProductStockSummary, STOCK_STATUS } from './inventory.js';
 import { getCurrentUser } from './auth.js';
 
 const SORTERS = {
@@ -20,16 +20,19 @@ export async function listCategories() {
   return db.getTable('categories').filter((c) => c.isActive);
 }
 
-// params: q, category, occasion, flavor, minPrice, maxPrice, sort, page, pageSize, featured
+// params: q, category, occasion, flavor, minPrice, maxPrice, sort, page, pageSize, featured, inStockOnly
 export async function listProducts(params = {}) {
   if (!USE_MOCK) return http.get('/products', params);
   await wait(200);
-  const { q, category, occasion, flavor, minPrice, maxPrice, featured } = params;
+  const { q, category, occasion, flavor, minPrice, maxPrice, featured, inStockOnly } = params;
   const sort = params.sort || 'popular';
   const page = Number(params.page) || 1;
   const pageSize = Number(params.pageSize) || 12;
+  const pubSettings = db.getObject('settings');
+  const hideOut = pubSettings.showOutOfStock === false || inStockOnly === true || inStockOnly === '1' || inStockOnly === 'true';
 
   let items = db.getTable('products').filter((p) => p.isActive);
+  if (hideOut) items = items.filter((p) => getProductStockSummary(p).status !== STOCK_STATUS.OUT);
   if (category) items = items.filter((p) => p.categorySlug === category);
   if (occasion) items = items.filter((p) => p.occasions.includes(occasion));
   if (flavor) items = items.filter((p) => p.flavor === flavor);
@@ -41,7 +44,14 @@ export async function listProducts(params = {}) {
     const keyword = removeAccents(q);
     items = items.filter((p) => removeAccents(p.name + ' ' + p.shortDescription).includes(keyword));
   }
-  items.sort(SORTERS[sort] || SORTERS.popular);
+  const baseSort = SORTERS[sort] || SORTERS.popular;
+  // Sản phẩm hết hàng vẫn hiển thị (khi không lọc ẩn) nhưng luôn xếp cuối danh sách
+  items.sort((a, b) => {
+    const aOut = getProductStockSummary(a).status === STOCK_STATUS.OUT ? 1 : 0;
+    const bOut = getProductStockSummary(b).status === STOCK_STATUS.OUT ? 1 : 0;
+    if (aOut !== bOut) return aOut - bOut;
+    return baseSort(a, b);
+  });
 
   const total = items.length;
   const start = (page - 1) * pageSize;

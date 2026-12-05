@@ -6,6 +6,7 @@ import { validateCoupon } from '../../services/coupons.js';
 import { getPublicSettings } from '../../services/settings.js';
 import { getCurrentUser } from '../../services/auth.js';
 import { createOrder, previewNextOrderCode } from '../../services/orders.js';
+import { checkCartStock, getCustomCakeCountByDate, isMadeToOrderItem } from '../../services/inventory.js';
 import { escapeHtml, icon, qs } from '../../utils/dom.js';
 import { formatVND, formatDate } from '../../utils/format.js';
 import { validateName, validatePhone, validateEmail, validateRequired, validateForm, attachLiveValidation } from '../../utils/validate.js';
@@ -70,6 +71,7 @@ function renderCheckout() {
     </li>`).join('');
 
   root.innerHTML = `
+    <div id="checkout-stock-alert" class="alert alert-error" role="alert" hidden style="margin-bottom:1rem"></div>
     <form id="checkout-form" class="checkout-layout" novalidate>
       <div class="stack">
         <section class="card">
@@ -183,6 +185,42 @@ function renderCheckout() {
     </form>`;
 
   bindFormEvents(addresses, minDate);
+  verifyCheckoutStock();
+}
+
+function showStockError(title, listItems = [], showCartLink = true) {
+  const box = qs('#checkout-stock-alert');
+  if (!box) return;
+  const listHtml = listItems.length
+    ? `<ul style="margin:.375rem 0 .5rem 1.25rem;list-style:disc">${listItems.map((m) => `<li>${escapeHtml(m)}</li>`).join('')}</ul>`
+    : '';
+  const linkHtml = showCartLink
+    ? `<div style="margin-top:.5rem"><a href="/gio-hang" class="btn btn-secondary btn-sm">${icon('arrow_back', 'icon-sm')}Quay lại giỏ hàng để sửa</a></div>`
+    : '';
+  box.innerHTML = `<div><strong>${escapeHtml(title)}</strong>${listHtml}${linkHtml}</div>`;
+  box.hidden = false;
+  box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function clearStockError() {
+  const box = qs('#checkout-stock-alert');
+  if (box) {
+    box.hidden = true;
+    box.innerHTML = '';
+  }
+}
+
+async function verifyCheckoutStock() {
+  const res = await checkCartStock(items);
+  if (!res.ok) {
+    const lines = res.shortages.map((s) =>
+      `${s.productName} (${s.sizeLabel}): bạn đặt ${s.requested}, kho hiện chỉ còn ${s.available}.`,
+    );
+    showStockError('Một số sản phẩm trong giỏ vượt quá tồn kho hiện tại:', lines, true);
+    return false;
+  }
+  clearStockError();
+  return true;
 }
 
 function bindFormEvents(addresses, minDate) {
@@ -224,17 +262,39 @@ function bindFormEvents(addresses, minDate) {
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
+    clearStockError();
     if (!validateForm(form, rules)) return;
+
+    // Kiểm tra lại tồn kho trước khi đặt hàng hoặc mở VietQR
+    const stockOk = await verifyCheckoutStock();
+    if (!stockOk) return;
+
+    // Kiểm tra giới hạn bánh làm theo đơn của ngày giao đã chọn
+    const deliveryDate = form.elements.deliveryDate.value;
+    const madeToOrderQty = items.reduce((sum, it) => (isMadeToOrderItem(it) ? sum + (Number(it.quantity) || 1) : sum), 0);
+    if (madeToOrderQty > 0) {
+      const cap = await getCustomCakeCountByDate(deliveryDate);
+      if (cap.count + madeToOrderQty > cap.limit) {
+        showStockError(
+          `Ngày ${formatDate(deliveryDate)} đã kín lịch nhận bánh làm theo đơn (${cap.count}/${cap.limit} bánh).`,
+          ['Vui lòng chọn ngày giao khác để tiệm đảm bảo chất lượng bánh tươi.'],
+          false,
+        );
+        return;
+      }
+    }
 
     const method = form.elements.paymentMethod.value;
     const orderCode = previewNextOrderCode();
     const payload = {
       orderCode,
       items: items.map((i) => ({
+        type: i.type || 'product',
         productId: i.productId,
         slug: i.slug,
         name: i.name,
         image: i.image,
+        sizeId: i.sizeId,
         sizeLabel: i.sizeLabel,
         flavorLabel: i.flavorLabel,
         note: i.note || '',
@@ -321,6 +381,17 @@ async function submitFinalOrder(payload) {
     clearCart();
     window.location.href = '/dat-hang-thanh-cong/' + encodeURIComponent(order.id);
   } catch (error) {
+    if (qrDialog.open) closeQr();
+    if (error.code === 'OUT_OF_STOCK' && error.details?.shortages?.length) {
+      const lines = error.details.shortages.map((s) =>
+        `${s.productName} (${s.sizeLabel}): bạn đặt ${s.requested}, kho hiện chỉ còn ${s.available}.`,
+      );
+      showStockError('Không thể đặt hàng do thiếu tồn kho:', lines, true);
+    } else if (error.code === 'DAILY_CAPACITY_FULL') {
+      showStockError(error.message, ['Vui lòng đổi sang ngày giao khác.'], false);
+    } else {
+      showStockError(error.message || 'Không thể tạo đơn hàng lúc này.', [], false);
+    }
     showToast(error.message, 'error');
     if (btn) btn.disabled = false;
     if (qrConfirm) qrConfirm.disabled = false;
