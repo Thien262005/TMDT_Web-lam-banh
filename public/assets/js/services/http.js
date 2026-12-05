@@ -9,12 +9,13 @@ export const tokenStore = {
   clear: () => localStorage.removeItem(TOKEN_KEY),
 };
 
-// Lỗi API thống nhất cho cả mock và real: { status, code, message }
+// Lỗi API thống nhất cho cả mock và real: { status, code, message, details }
 export class ApiError extends Error {
-  constructor(status, message, code = 'ERROR') {
+  constructor(status, message, code = 'ERROR', details = null) {
     super(message);
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -45,7 +46,7 @@ async function request(method, path, { params, body } = {}) {
   } catch (error) {
     data = null;
   }
-  if (!response.ok) throw new ApiError(response.status, (data && data.message) || 'Đã có lỗi xảy ra.', data && data.code);
+  if (!response.ok) throw new ApiError(response.status, (data && data.message) || 'Đã có lỗi xảy ra.', data && data.code, data && data.details);
   return data;
 }
 

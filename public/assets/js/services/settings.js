@@ -7,7 +7,18 @@ export async function getPublicSettings() {
   if (!USE_MOCK) return http.get('/settings/public');
   await wait(80);
   const s = db.getObject('settings');
-  return { shopName: s.shopName, phone: s.phone, email: s.email, address: s.address, openingHours: s.openingHours, shipping: s.shipping, bank: s.bank, seo: s.seo };
+  return {
+    shopName: s.shopName,
+    phone: s.phone,
+    email: s.email,
+    address: s.address,
+    openingHours: s.openingHours,
+    shipping: s.shipping,
+    bank: s.bank,
+    maxCustomCakesPerDay: Number(s.maxCustomCakesPerDay) || 10,
+    showOutOfStock: s.showOutOfStock !== false,
+    seo: s.seo,
+  };
 }
 
 export async function listBanners() {

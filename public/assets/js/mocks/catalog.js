@@ -27,10 +27,10 @@ export const flavors = [
   { slug: 'hoa-qua', name: 'Hoa quả' },
 ]
 
-const sizes4 = (base) => [
-  { id: 's16', label: '16 cm (4–6 người)', priceDelta: 0 },
-  { id: 's20', label: '20 cm (8–10 người)', priceDelta: Math.round(base * 0.55 / 1000) * 1000 },
-  { id: 's24', label: '24 cm (12–15 người)', priceDelta: Math.round(base * 1.1 / 1000) * 1000 },
+const sizes4 = (base, stocks = [0, 0, 0]) => [
+  { id: 's16', label: '16 cm (4–6 người)', priceDelta: 0, stock: stocks[0] },
+  { id: 's20', label: '20 cm (8–10 người)', priceDelta: Math.round(base * 0.55 / 1000) * 1000, stock: stocks[1] },
+  { id: 's24', label: '24 cm (12–15 người)', priceDelta: Math.round(base * 1.1 / 1000) * 1000, stock: stocks[2] },
 ]
 
 const baseFlavors = (list) => list.map((name) => ({ id: name.toLowerCase().replace(/\s/g, '-'), label: name }))
@@ -43,6 +43,7 @@ export const products = [
     shortDescription: 'Cốt bông lan mềm, kem tươi béo nhẹ và dâu tây Đà Lạt phủ kín mặt bánh.',
     description: 'Bánh được làm từ bông lan trứng gà, kem tươi ít ngọt và dâu tây Đà Lạt chọn lọc mỗi sáng. Phần nhân là mứt dâu tự nấu, chua nhẹ cân bằng vị béo. Bánh dùng ngon nhất trong 24 giờ, bảo quản ngăn mát 2–6°C.',
     sizes: sizes4(420000), flavorOptions: baseFlavors(['Dâu tây', 'Dâu và kem phô mai']),
+    trackStock: false, lowStockThreshold: 5,
     rating: 4.9, reviewCount: 128, sold: 640, isNew: false, isBestseller: true, isActive: true, createdAt: '2026-02-10',
   },
   {
@@ -52,6 +53,7 @@ export const products = [
     shortDescription: 'Socola đen Bỉ 55%, ganache bóng mịn và vàng lá ăn được.',
     description: 'Ba lớp cốt socola ẩm xen kem ganache từ socola đen 55%, phủ mặt gương bóng và điểm vàng lá ăn được. Vị đậm, hậu đắng nhẹ, hợp người thích ít ngọt.',
     sizes: sizes4(460000), flavorOptions: baseFlavors(['Socola đen', 'Socola sữa']),
+    trackStock: false, lowStockThreshold: 5,
     rating: 4.8, reviewCount: 96, sold: 512, isNew: false, isBestseller: true, isActive: true, createdAt: '2026-01-18',
   },
   {
@@ -61,6 +63,7 @@ export const products = [
     shortDescription: 'Kiwi, xoài, việt quất tươi trên nền kem sữa thanh mát.',
     description: 'Bánh nhẹ, thanh, phù hợp mùa nóng. Hoa quả được thay đổi theo mùa để luôn tươi và đúng vị.',
     sizes: sizes4(390000), flavorOptions: baseFlavors(['Hoa quả mix', 'Xoài']),
+    trackStock: false, lowStockThreshold: 5,
     rating: 4.7, reviewCount: 64, sold: 301, isNew: true, isBestseller: false, isActive: true, createdAt: '2026-11-02',
   },
   {
@@ -69,8 +72,9 @@ export const products = [
     image: '/assets/images/banh-cuoi-ba-tang.jpg', gallery: ['/assets/images/banh-cuoi-ba-tang.jpg', '/assets/images/banh-cuoi-ba-tang-2.jpg', '/assets/images/banh-cuoi-ba-tang-3.jpg'],
     shortDescription: 'Ba tầng trắng tinh khôi, trang trí hoa tươi theo tông váy cô dâu.',
     description: 'Mỗi tầng một hương vị (vani, chanh dây, socola) để khách mời đều có lựa chọn. Hoa tươi được cắm theo tông màu bạn chọn. Cần đặt trước tối thiểu 5 ngày.',
-    sizes: [{ id: 's3', label: '3 tầng (50 khách)', priceDelta: 0 }, { id: 's4', label: '4 tầng (80 khách)', priceDelta: 1800000 }],
+    sizes: [{ id: 's3', label: '3 tầng (50 khách)', priceDelta: 0, stock: 0 }, { id: 's4', label: '4 tầng (80 khách)', priceDelta: 1800000, stock: 0 }],
     flavorOptions: baseFlavors(['Vani và dâu', 'Vani và chanh dây', 'Mix 3 vị']),
+    trackStock: false, lowStockThreshold: 5,
     rating: 5, reviewCount: 22, sold: 48, isNew: false, isBestseller: false, isActive: true, createdAt: '2025-12-05',
   },
   {
@@ -79,8 +83,9 @@ export const products = [
     image: '/assets/images/banh-cuoi-vang-trang.jpg', gallery: ['/assets/images/banh-cuoi-vang-trang.jpg', '/assets/images/banh-cuoi-vang-trang-2.jpg', '/assets/images/banh-cuoi-vang-trang-3.jpg'],
     shortDescription: 'Hai tầng tối giản, điểm ngọc trai đường và viền vàng.',
     description: 'Thiết kế tối giản sang trọng cho lễ cưới nhỏ hoặc kỷ niệm ngày cưới. Phủ kem bơ mịn, trang trí ngọc trai đường và viền vàng ăn được.',
-    sizes: [{ id: 's2', label: '2 tầng (25 khách)', priceDelta: 0 }, { id: 's3', label: '3 tầng (50 khách)', priceDelta: 1100000 }],
+    sizes: [{ id: 's2', label: '2 tầng (25 khách)', priceDelta: 0, stock: 0 }, { id: 's3', label: '3 tầng (50 khách)', priceDelta: 1100000, stock: 0 }],
     flavorOptions: baseFlavors(['Vani', 'Bơ sữa']),
+    trackStock: false, lowStockThreshold: 5,
     rating: 4.9, reviewCount: 17, sold: 35, isNew: false, isBestseller: false, isActive: true, createdAt: '2026-03-01',
   },
   {
@@ -89,8 +94,9 @@ export const products = [
     image: '/assets/images/tiramisu.jpg', gallery: ['/assets/images/tiramisu.jpg', '/assets/images/tiramisu-2.jpg', '/assets/images/tiramisu-3.jpg'],
     shortDescription: 'Mascarpone mịn, ladyfinger thấm espresso, phủ bột cacao.',
     description: 'Công thức Ý truyền thống, không dùng rượu. Mỗi phần 140g, có thể đặt nguyên khay 20 cm.',
-    sizes: [{ id: 'slice', label: 'Phần 140g', priceDelta: 0 }, { id: 'tray', label: 'Khay 20 cm (8 phần)', priceDelta: 640000 }],
+    sizes: [{ id: 'slice', label: 'Phần 140g', priceDelta: 0, stock: 14 }, { id: 'tray', label: 'Khay 20 cm (8 phần)', priceDelta: 640000, stock: 3 }],
     flavorOptions: baseFlavors(['Cà phê', 'Matcha']),
+    trackStock: true, lowStockThreshold: 5,
     rating: 4.8, reviewCount: 141, sold: 880, isNew: false, isBestseller: true, isActive: true, createdAt: '2025-10-12',
   },
   {
@@ -99,8 +105,9 @@ export const products = [
     image: '/assets/images/cheesecake-chanh-day.jpg', gallery: ['/assets/images/cheesecake-chanh-day.jpg', '/assets/images/cheesecake-chanh-day-2.jpg', '/assets/images/cheesecake-chanh-day-3.jpg'],
     shortDescription: 'Phô mai mịn, đế bánh quy bơ và lớp sốt chanh dây chua thanh.',
     description: 'Cheesecake không nướng, kết cấu mịn tan. Sốt chanh dây nấu từ trái tươi, không chất tạo màu.',
-    sizes: [{ id: 's16', label: '16 cm', priceDelta: 0 }, { id: 's20', label: '20 cm', priceDelta: 190000 }],
+    sizes: [{ id: 's16', label: '16 cm', priceDelta: 0, stock: 3 }, { id: 's20', label: '20 cm', priceDelta: 190000, stock: 2 }],
     flavorOptions: baseFlavors(['Chanh dây']),
+    trackStock: true, lowStockThreshold: 5,
     rating: 4.7, reviewCount: 73, sold: 360, isNew: false, isBestseller: true, isActive: true, createdAt: '2025-11-20',
   },
   {
@@ -109,7 +116,8 @@ export const products = [
     image: '/assets/images/mousse-xoai.jpg', gallery: ['/assets/images/mousse-xoai.jpg', '/assets/images/mousse-xoai-2.jpg', '/assets/images/mousse-xoai-3.jpg'],
     shortDescription: 'Xoài cát Hòa Lộc xay nhuyễn, phủ gương vàng óng.',
     description: 'Mousse xoài nhẹ như mây trên đế cookie giòn. Dùng lạnh để có vị ngon nhất.',
-    sizes: sizes4(410000), flavorOptions: baseFlavors(['Xoài']),
+    sizes: sizes4(410000, [0, 0, 0]), flavorOptions: baseFlavors(['Xoài']),
+    trackStock: true, lowStockThreshold: 5,
     rating: 4.6, reviewCount: 41, sold: 188, isNew: true, isBestseller: false, isActive: true, createdAt: '2026-10-25',
   },
   {
@@ -118,8 +126,9 @@ export const products = [
     image: '/assets/images/croissant-bo.jpg', gallery: ['/assets/images/croissant-bo.jpg', '/assets/images/croissant-bo-2.jpg', '/assets/images/croissant-bo-3.jpg'],
     shortDescription: 'Ba mươi hai lớp bơ, vỏ giòn rụm, ruột mềm thơm.',
     description: 'Dùng bơ lạt nhập khẩu, ủ bột 24 giờ. Nướng mới từ 6 giờ sáng mỗi ngày.',
-    sizes: [{ id: 'one', label: '1 cái', priceDelta: 0 }, { id: 'box4', label: 'Hộp 4 cái', priceDelta: 108000 }],
+    sizes: [{ id: 'one', label: '1 cái', priceDelta: 0, stock: 24 }, { id: 'box4', label: 'Hộp 4 cái', priceDelta: 108000, stock: 8 }],
     flavorOptions: baseFlavors(['Bơ nguyên bản', 'Socola', 'Hạnh nhân']),
+    trackStock: true, lowStockThreshold: 5,
     rating: 4.8, reviewCount: 210, sold: 1530, isNew: false, isBestseller: true, isActive: true, createdAt: '2025-09-01',
   },
   {
@@ -128,8 +137,9 @@ export const products = [
     image: '/assets/images/brioche-sua-tuoi.jpg', gallery: ['/assets/images/brioche-sua-tuoi.jpg', '/assets/images/brioche-sua-tuoi-2.jpg', '/assets/images/brioche-sua-tuoi-3.jpg'],
     shortDescription: 'Ổ bánh mì mềm xốp, thơm sữa, hợp ăn sáng với mứt.',
     description: 'Bột nhào với sữa tươi và bơ, nướng ổ nhỏ 250g. Giữ mềm 2 ngày trong túi kín.',
-    sizes: [{ id: 'loaf', label: 'Ổ 250g', priceDelta: 0 }],
+    sizes: [{ id: 'loaf', label: 'Ổ 250g', priceDelta: 0, stock: 3 }],
     flavorOptions: baseFlavors(['Sữa tươi', 'Nho khô']),
+    trackStock: true, lowStockThreshold: 5,
     rating: 4.5, reviewCount: 38, sold: 276, isNew: false, isBestseller: false, isActive: true, createdAt: '2025-10-30',
   },
   {
@@ -138,8 +148,9 @@ export const products = [
     image: '/assets/images/cupcake-vani-hoa-hong.jpg', gallery: ['/assets/images/cupcake-vani-hoa-hong.jpg', '/assets/images/cupcake-vani-hoa-hong-2.jpg', '/assets/images/cupcake-vani-hoa-hong-3.jpg'],
     shortDescription: 'Bánh nhỏ xinh với hoa kem bơ bắt tay từng cánh.',
     description: 'Cốt vani mềm, kem bơ Thụy Sĩ ít ngọt, bắt hoa hồng thủ công. Đặt hộp 6 hoặc 12 cái làm quà.',
-    sizes: [{ id: 'one', label: '1 cái', priceDelta: 0 }, { id: 'box6', label: 'Hộp 6 cái', priceDelta: 215000 }, { id: 'box12', label: 'Hộp 12 cái', priceDelta: 420000 }],
+    sizes: [{ id: 'one', label: '1 cái', priceDelta: 0, stock: 18 }, { id: 'box6', label: 'Hộp 6 cái', priceDelta: 215000, stock: 7 }, { id: 'box12', label: 'Hộp 12 cái', priceDelta: 420000, stock: 4 }],
     flavorOptions: baseFlavors(['Vani hồng', 'Vani trắng']),
+    trackStock: true, lowStockThreshold: 5,
     rating: 4.7, reviewCount: 89, sold: 720, isNew: false, isBestseller: true, isActive: true, createdAt: '2026-01-05',
   },
   {
@@ -148,8 +159,9 @@ export const products = [
     image: '/assets/images/cupcake-socola-hat-phi.jpg', gallery: ['/assets/images/cupcake-socola-hat-phi.jpg', '/assets/images/cupcake-socola-hat-phi-2.jpg', '/assets/images/cupcake-socola-hat-phi-3.jpg'],
     shortDescription: 'Cốt socola ẩm, kem hạt phỉ và hạt rang giòn.',
     description: 'Nhân ganache chảy bên trong, phủ kem socola hạt phỉ, rắc hạt rang.',
-    sizes: [{ id: 'one', label: '1 cái', priceDelta: 0 }, { id: 'box6', label: 'Hộp 6 cái', priceDelta: 230000 }],
+    sizes: [{ id: 'one', label: '1 cái', priceDelta: 0, stock: 15 }, { id: 'box6', label: 'Hộp 6 cái', priceDelta: 230000, stock: 6 }],
     flavorOptions: baseFlavors(['Socola hạt phỉ']),
+    trackStock: true, lowStockThreshold: 5,
     rating: 4.6, reviewCount: 52, sold: 410, isNew: true, isBestseller: false, isActive: true, createdAt: '2026-11-15',
   },
   {
@@ -158,8 +170,9 @@ export const products = [
     image: '/assets/images/banh-giang-sinh-log.jpg', gallery: ['/assets/images/banh-giang-sinh-log.jpg', '/assets/images/banh-giang-sinh-log-2.jpg', '/assets/images/banh-giang-sinh-log-3.jpg'],
     shortDescription: 'Bûche de Noël socola, điểm quả mọng và lá hương thảo.',
     description: 'Phiên bản giới hạn mùa Giáng sinh: bánh cuộn socola, kem hạt dẻ và quả mọng. Nhận đặt đến hết 24/12.',
-    sizes: [{ id: 'm', label: 'Cỡ vừa (6 người)', priceDelta: 0 }, { id: 'l', label: 'Cỡ lớn (10 người)', priceDelta: 280000 }],
+    sizes: [{ id: 'm', label: 'Cỡ vừa (6 người)', priceDelta: 0, stock: 0 }, { id: 'l', label: 'Cỡ lớn (10 người)', priceDelta: 280000, stock: 0 }],
     flavorOptions: baseFlavors(['Socola hạt dẻ']),
+    trackStock: false, lowStockThreshold: 5,
     rating: 4.9, reviewCount: 33, sold: 120, isNew: true, isBestseller: false, isActive: true, createdAt: '2026-11-20',
   },
   {
@@ -169,6 +182,7 @@ export const products = [
     shortDescription: 'Bánh kem vị bơ sữa, trang trí hoa mai vàng và phong bao đỏ.',
     description: 'Bánh dành cho dịp Tết Nguyên đán, vị bơ sữa béo nhẹ, hoa mai làm từ kem bơ và đường. Nhận đặt từ giữa tháng Chạp.',
     sizes: sizes4(450000), flavorOptions: baseFlavors(['Bơ sữa', 'Vani']),
+    trackStock: false, lowStockThreshold: 5,
     rating: 4.8, reviewCount: 19, sold: 76, isNew: false, isBestseller: false, isActive: true, createdAt: '2026-01-02',
   },
 ]

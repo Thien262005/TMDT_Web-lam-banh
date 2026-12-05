@@ -4,6 +4,7 @@ import { http, ApiError } from './http.js';
 import { db, wait } from '../mocks/db.js';
 import { getCurrentUser } from './auth.js';
 import { removeAccents } from '../utils/format.js';
+import { validateAndDeductOrderStock, restoreOrderStock } from './inventory.js';
 
 function nextOrderId(orders) {
   const maxNum = orders.reduce((max, o) => {
@@ -22,6 +23,13 @@ export async function createOrder(payload) {
   const user = getCurrentUser();
   const id = payload.orderCode || nextOrderId(orders);
   const now = new Date().toISOString();
+
+  // Kiểm tra tồn kho + giới hạn ngày giao trước khi trừ (thiếu thì ném lỗi, không trừ nửa chừng)
+  validateAndDeductOrderStock(payload.items || [], {
+    orderId: id,
+    deliveryDate: payload.deliveryDate,
+    actor: user?.fullName || payload.customer?.fullName || 'Khách hàng',
+  });
 
   // Tăng lượt dùng nếu có áp mã giảm giá
   if (payload.couponCode) {
@@ -111,6 +119,11 @@ export async function cancelOrder(id, reason = 'Khách hàng yêu cầu huỷ') 
   orders[idx].status = 'cancelled';
   orders[idx].timeline.push({ status: 'cancelled', at: now, note: reason });
   db.saveTable('orders', orders);
+  const user = getCurrentUser();
+  restoreOrderStock(orders[idx], {
+    actor: user?.fullName || orders[idx].customer?.fullName || 'Khách hàng',
+    note: `Hoàn tồn do khách huỷ đơn ${id}`,
+  });
   return orders[idx];
 }
 
@@ -146,6 +159,7 @@ export async function adminUpdateOrder(id, { status, paymentStatus, note = '' })
   if (idx === -1) throw new ApiError(404, 'Không tìm thấy đơn hàng.', 'ORDER_NOT_FOUND');
 
   const order = orders[idx];
+  const prevStatus = order.status;
   const now = new Date().toISOString();
   if (status && status !== order.status) {
     order.status = status;
@@ -154,5 +168,13 @@ export async function adminUpdateOrder(id, { status, paymentStatus, note = '' })
   }
   if (paymentStatus) order.paymentStatus = paymentStatus;
   db.saveTable('orders', orders);
+  // Chỉ hoàn tồn khi chuyển sang trạng thái 'cancelled' từ trạng thái khác; các trạng thái khác không ảnh hưởng tồn
+  if (status === 'cancelled' && prevStatus !== 'cancelled') {
+    const admin = getCurrentUser();
+    restoreOrderStock(order, {
+      actor: admin?.fullName || 'Quản trị Tiệm Bánh Mây',
+      note: note ? `Hoàn tồn đơn ${id} (${note})` : `Hoàn tồn do quản trị huỷ đơn ${id}`,
+    });
+  }
   return order;
 }

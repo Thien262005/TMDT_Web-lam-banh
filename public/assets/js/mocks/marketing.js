@@ -29,6 +29,8 @@ export const settings = {
   ],
   shipping: { baseFee: 30000, freeFrom: 500000, minLeadHours: 4 },
   bank: { bankId: 'VCB', accountNo: '0123456789', accountName: 'TIEM BANH MAY' },
+  maxCustomCakesPerDay: 10,
+  showOutOfStock: true,
   seo: { title: 'Tiệm Bánh Mây – Bánh kem tươi làm theo yêu cầu', description: 'Bánh kem sinh nhật, bánh cưới, cupcake và bánh theo yêu cầu, giao nhanh trong ngày.' },
 }
 
