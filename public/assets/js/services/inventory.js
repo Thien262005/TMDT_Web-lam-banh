@@ -70,7 +70,7 @@ export function getProductStockSummary(product) {
 
 // Nhãn và class badge chuẩn cho trạng thái tồn
 export function getStockBadgeMeta(status, stockCount = null) {
-  if (status === STOCK_STATUS.MTO) return { label: 'Làm theo đơn', cls: 'badge-muted' };
+  if (status === STOCK_STATUS.MTO) return { label: 'Làm theo đơn', cls: 'badge-gray' };
   if (status === STOCK_STATUS.OUT) return { label: 'Hết hàng', cls: 'badge-red' };
   if (status === STOCK_STATUS.LOW) {
     const suffix = stockCount !== null && Number.isFinite(stockCount) ? ` (còn ${stockCount})` : '';

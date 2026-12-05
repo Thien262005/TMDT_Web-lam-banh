@@ -3,6 +3,8 @@ import { USE_MOCK } from '../config.js';
 import { http, ApiError } from './http.js';
 import { db, wait, newId } from '../mocks/db.js';
 import { removeAccents, slugify } from '../utils/format.js';
+import { getProductStockSummary } from './inventory.js';
+import { getCurrentUser } from './auth.js';
 
 const SORTERS = {
   popular: (a, b) => b.sold - a.sold,
@@ -107,13 +109,16 @@ export async function createProductReview(productId, payload) {
 }
 
 /* ---------- Quản trị (Admin CRUD) ---------- */
-export async function adminListProducts({ q = '', category = '', status = 'all', page = 1, pageSize = 8 } = {}) {
-  if (!USE_MOCK) return http.get('/admin/products', { q, category, status, page, pageSize });
+export async function adminListProducts({ q = '', category = '', status = 'all', stockStatus = 'all', page = 1, pageSize = 8 } = {}) {
+  if (!USE_MOCK) return http.get('/admin/products', { q, category, status, stockStatus, page, pageSize });
   await wait(120);
   let items = db.getTable('products');
   if (category) items = items.filter((p) => p.categorySlug === category);
   if (status === 'active') items = items.filter((p) => p.isActive);
   if (status === 'hidden') items = items.filter((p) => !p.isActive);
+  if (stockStatus && stockStatus !== 'all') {
+    items = items.filter((p) => getProductStockSummary(p).status === stockStatus);
+  }
   if (q) {
     const kw = removeAccents(q);
     items = items.filter((p) => removeAccents(p.name + ' ' + p.slug).includes(kw));
@@ -144,19 +149,85 @@ export async function adminSaveProduct(data) {
     throw new ApiError(409, 'Đường dẫn (slug) này đã tồn tại.', 'DUPLICATE_SLUG');
   }
   const originalPrice = data.originalPrice ? Number(data.originalPrice) : null;
+  const trackStock = Boolean(data.trackStock);
+  const lowStockThreshold = data.lowStockThreshold === undefined || data.lowStockThreshold === ''
+    ? 5
+    : Number(data.lowStockThreshold);
+  if (trackStock && (!Number.isInteger(lowStockThreshold) || lowStockThreshold < 0)) {
+    throw new ApiError(400, 'Ngưỡng cảnh báo sắp hết phải là số nguyên không âm.', 'INVALID_THRESHOLD');
+  }
+
+  // Validate tồn từng size nếu có truyền sizeStocks (map { sizeId: stock })
+  const sizeStocks = data.sizeStocks || null;
+  if (trackStock && sizeStocks) {
+    for (const [sid, val] of Object.entries(sizeStocks)) {
+      const n = Number(val);
+      if (!Number.isInteger(n) || n < 0) {
+        throw new ApiError(400, `Số lượng tồn của kích thước "${sid}" phải là số nguyên không âm.`, 'INVALID_STOCK');
+      }
+    }
+  }
+
   if (data.id) {
     const idx = list.findIndex((p) => p.id === data.id);
     if (idx === -1) throw new ApiError(404, 'Không tìm thấy sản phẩm.', 'PRODUCT_NOT_FOUND');
-    list[idx] = Object.assign({}, list[idx], data, {
+    const prev = list[idx];
+    const nextSizes = (prev.sizes || []).map((sz) => {
+      const nextStock = trackStock && sizeStocks && sizeStocks[sz.id] !== undefined
+        ? Number(sizeStocks[sz.id])
+        : (Number(sz.stock) || 0);
+      return Object.assign({}, sz, { stock: nextStock });
+    });
+
+    // Ghi nhật ký kiểm kê nếu admin đổi trực tiếp số tồn trên form sản phẩm
+    if (trackStock && sizeStocks) {
+      const logs = db.getTable('inventoryLogs');
+      const now = new Date().toISOString();
+      const actor = getCurrentUser()?.fullName || 'Quản trị Tiệm Bánh Mây';
+      let logged = false;
+      nextSizes.forEach((sz, sIdx) => {
+        const prevStock = prev.trackStock ? (Number(prev.sizes?.[sIdx]?.stock) || 0) : 0;
+        const delta = sz.stock - prevStock;
+        if (delta !== 0) {
+          logs.unshift({
+            id: newId('inv_'),
+            createdAt: now,
+            productId: prev.id,
+            productName: cleanName,
+            sizeId: sz.id,
+            sizeLabel: sz.label,
+            delta,
+            stockAfter: sz.stock,
+            reason: prev.trackStock ? 'audit' : 'import',
+            note: prev.trackStock ? 'Cập nhật tồn từ form sửa sản phẩm' : 'Khởi tạo tồn khi bật theo dõi kho',
+            orderId: null,
+            actor,
+          });
+          logged = true;
+        }
+      });
+      if (logged) db.saveTable('inventoryLogs', logs);
+    }
+
+    const cleanData = Object.assign({}, data);
+    delete cleanData.sizeStocks;
+    list[idx] = Object.assign({}, prev, cleanData, {
       name: cleanName,
       slug: cleanSlug,
       price: basePrice,
       originalPrice,
-      gallery: data.image ? [data.image, ...(list[idx].gallery || []).slice(1)] : list[idx].gallery,
+      trackStock,
+      lowStockThreshold: trackStock ? lowStockThreshold : (prev.lowStockThreshold || 5),
+      sizes: nextSizes,
+      gallery: data.image ? [data.image, ...(prev.gallery || []).slice(1)] : prev.gallery,
     });
     db.saveTable('products', list);
     return list[idx];
   }
+  const defaultSizes = [
+    { id: 's16', label: '16 cm (4–6 người)', priceDelta: 0, stock: trackStock && sizeStocks?.s16 !== undefined ? Number(sizeStocks.s16) : 0 },
+    { id: 's20', label: '20 cm (8–10 người)', priceDelta: Math.round((basePrice * 0.5) / 1000) * 1000, stock: trackStock && sizeStocks?.s20 !== undefined ? Number(sizeStocks.s20) : 0 },
+  ];
   const created = {
     id: newId('p_'),
     slug: cleanSlug,
@@ -170,11 +241,10 @@ export async function adminSaveProduct(data) {
     gallery: [data.image || '/assets/images/banh-kem-dau-tay.jpg'],
     shortDescription: String(data.shortDescription || '').trim(),
     description: String(data.description || data.shortDescription || '').trim(),
-    sizes: [
-      { id: 's16', label: '16 cm (4–6 người)', priceDelta: 0 },
-      { id: 's20', label: '20 cm (8–10 người)', priceDelta: Math.round((basePrice * 0.5) / 1000) * 1000 },
-    ],
+    sizes: defaultSizes,
     flavorOptions: [{ id: data.flavor || 'vani', label: data.flavorLabel || 'Vani' }],
+    trackStock,
+    lowStockThreshold: trackStock ? lowStockThreshold : 5,
     rating: 5,
     reviewCount: 0,
     sold: 0,
@@ -185,6 +255,32 @@ export async function adminSaveProduct(data) {
   };
   list.unshift(created);
   db.saveTable('products', list);
+  if (trackStock) {
+    const logs = db.getTable('inventoryLogs');
+    const now = new Date().toISOString();
+    const actor = getCurrentUser()?.fullName || 'Quản trị Tiệm Bánh Mây';
+    let logged = false;
+    defaultSizes.forEach((sz) => {
+      if (sz.stock > 0) {
+        logs.unshift({
+          id: newId('inv_'),
+          createdAt: now,
+          productId: created.id,
+          productName: created.name,
+          sizeId: sz.id,
+          sizeLabel: sz.label,
+          delta: sz.stock,
+          stockAfter: sz.stock,
+          reason: 'import',
+          note: 'Nhập tồn ban đầu khi tạo sản phẩm',
+          orderId: null,
+          actor,
+        });
+        logged = true;
+      }
+    });
+    if (logged) db.saveTable('inventoryLogs', logs);
+  }
   return created;
 }
 

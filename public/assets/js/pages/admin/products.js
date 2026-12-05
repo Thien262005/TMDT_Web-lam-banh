@@ -11,7 +11,8 @@ import {
   adminListCategories,
   getFilterOptions,
 } from '../../services/products.js';
-import { escapeHtml, icon, qs } from '../../utils/dom.js';
+import { getProductStockSummary, getStockBadgeMeta } from '../../services/inventory.js';
+import { escapeHtml, icon, qs, qsa } from '../../utils/dom.js';
 import { formatVND, slugify } from '../../utils/format.js';
 import { readResizedImage, renderPreviewImage } from '../../utils/image.js';
 import { bindTableActions, openDialogWithFocus } from '../../utils/table-actions.js';
@@ -21,7 +22,7 @@ const admin = initAdminLayout('Sản phẩm');
 if (admin) {
   let categories = [];
   let flavors = [];
-  const state = { q: '', category: '', status: 'all', page: 1, pageSize: 8 };
+  const state = { q: '', category: '', status: 'all', stockStatus: 'all', page: 1, pageSize: 8 };
   let currentItems = [];
 
   async function loadMeta() {
@@ -59,9 +60,12 @@ if (admin) {
 
     qs('#products-table').innerHTML = `
       <table class="responsive-table">
-        <thead><tr><th>Sản phẩm</th><th>Danh mục</th><th>Giá bán</th><th>Đã bán</th><th>Hiển thị</th><th>Thao tác</th></tr></thead>
+        <thead><tr><th>Sản phẩm</th><th>Danh mục</th><th>Giá bán</th><th>Tồn kho</th><th>Đã bán</th><th>Hiển thị</th><th>Thao tác</th></tr></thead>
         <tbody>
-          ${res.items.map((p) => `
+          ${res.items.map((p) => {
+            const stockSum = getProductStockSummary(p);
+            const badge = getStockBadgeMeta(stockSum.status, stockSum.totalStock);
+            return `
             <tr>
               <td class="col-name" data-primary>
                 <div class="row" style="flex-wrap:nowrap">
@@ -79,6 +83,9 @@ if (admin) {
                   ${p.originalPrice ? `<div class="muted" style="font-size:.75rem;text-decoration:line-through">${formatVND(p.originalPrice)}</div>` : ''}
                 </div>
               </td>
+              <td data-label="Tồn kho">
+                <span class="badge ${badge.cls}">${escapeHtml(badge.label)}</span>
+              </td>
               <td data-label="Đã bán">${p.sold}</td>
               <td data-label="Hiển thị">
                 <button type="button" class="badge ${p.isActive ? 'badge-green' : 'badge-gray'}" data-action="toggle" data-id="${escapeHtml(p.id)}" aria-label="Đổi trạng thái hiển thị ${escapeHtml(p.name)}">
@@ -91,7 +98,8 @@ if (admin) {
                   <button type="button" class="icon-btn" data-action="delete" data-id="${escapeHtml(p.id)}" aria-label="Xoá ${escapeHtml(p.name)}">${icon('delete', 'icon-sm')}</button>
                 </div>
               </td>
-            </tr>`).join('')}
+            </tr>`;
+          }).join('')}
         </tbody>
       </table>`;
 
@@ -114,10 +122,72 @@ if (admin) {
   };
   attachLiveValidation(form, rules);
 
+  const trackCheck = qs('#pf-track-stock');
+  const stockFieldsBox = qs('#pf-stock-fields');
+  const sizeStocksBox = qs('#pf-size-stocks');
+  const thresholdInput = qs('#pf-threshold');
+  const thresholdErr = qs('#pf-threshold-error');
+
+  function syncStockVisibility() {
+    stockFieldsBox.hidden = !trackCheck.checked;
+  }
+
+  function renderSizeStockInputs(sizes) {
+    const list = Array.isArray(sizes) && sizes.length > 0
+      ? sizes
+      : [
+          { id: 's16', label: '16 cm (4–6 người)', stock: 10 },
+          { id: 's20', label: '20 cm (8–10 người)', stock: 6 },
+        ];
+    sizeStocksBox.innerHTML = list.map((sz) => `
+      <div class="field">
+        <label for="pf-stock-${escapeHtml(sz.id)}">${escapeHtml(sz.label)}</label>
+        <input class="input" id="pf-stock-${escapeHtml(sz.id)}" type="number" min="0" step="1" data-size-stock="${escapeHtml(sz.id)}" value="${Math.max(0, Number(sz.stock) || 0)}">
+        <p class="field-error" id="pf-stock-${escapeHtml(sz.id)}-err" role="alert"></p>
+      </div>`).join('');
+  }
+
+  function validateStockFields() {
+    if (!trackCheck.checked) return { ok: true, threshold: 5, sizeStocks: null };
+    let ok = true;
+    const rawTh = thresholdInput.value.trim();
+    const thVal = Number(rawTh);
+    if (rawTh === '' || !Number.isInteger(thVal) || thVal < 0) {
+      thresholdErr.textContent = 'Nhập số nguyên >= 0.';
+      thresholdInput.setAttribute('aria-invalid', 'true');
+      ok = false;
+    } else {
+      thresholdErr.textContent = '';
+      thresholdInput.removeAttribute('aria-invalid');
+    }
+
+    const sizeStocks = {};
+    qsa('[data-size-stock]', sizeStocksBox).forEach((inp) => {
+      const sid = inp.dataset.sizeStock;
+      const errEl = qs(`#pf-stock-${CSS.escape(sid)}-err`, sizeStocksBox);
+      const raw = inp.value.trim();
+      const n = Number(raw);
+      if (raw === '' || !Number.isInteger(n) || n < 0) {
+        if (errEl) errEl.textContent = 'Số lượng phải là số nguyên >= 0.';
+        inp.setAttribute('aria-invalid', 'true');
+        ok = false;
+      } else {
+        if (errEl) errEl.textContent = '';
+        inp.removeAttribute('aria-invalid');
+        sizeStocks[sid] = n;
+      }
+    });
+    return { ok, threshold: thVal, sizeStocks };
+  }
+
+  trackCheck.addEventListener('change', syncStockVisibility);
+
   function openModal(product = null, triggerEl = null) {
     form.reset();
     clearFormErrors(form);
     formAlert.hidden = true;
+    thresholdErr.textContent = '';
+    thresholdInput.removeAttribute('aria-invalid');
     qs('#product-dialog-title').textContent = product ? `Sửa: ${product.name}` : 'Thêm bánh mới';
     form.elements.id.value = product ? product.id : '';
     form.elements.name.value = product ? product.name : '';
@@ -131,6 +201,10 @@ if (admin) {
     form.elements.isBestseller.checked = !!(product && product.isBestseller);
     form.elements.isNew.checked = !!(product && product.isNew);
     form.elements.isActive.checked = product ? product.isActive : true;
+    trackCheck.checked = !!(product && product.trackStock);
+    thresholdInput.value = product && Number.isFinite(Number(product.lowStockThreshold)) ? product.lowStockThreshold : 5;
+    renderSizeStockInputs(product ? product.sizes : null);
+    syncStockVisibility();
     const imgSrc = (product && product.image) || '/assets/images/banh-kem-dau-tay.jpg';
     qs('#pf-image-val').value = imgSrc;
     renderPreviewImage(previewBox, imgSrc, product ? product.name : 'Ảnh bánh');
@@ -160,7 +234,9 @@ if (admin) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     formAlert.hidden = true;
-    if (!validateForm(form, rules)) return;
+    const baseValid = validateForm(form, rules);
+    const stockRes = validateStockFields();
+    if (!baseValid || !stockRes.ok) return;
     const flavorObj = flavors.find((f) => f.slug === form.elements.flavor.value);
     const payload = {
       id: form.elements.id.value || undefined,
@@ -174,6 +250,9 @@ if (admin) {
       shortDescription: form.elements.shortDescription.value.trim(),
       description: form.elements.description.value.trim() || form.elements.shortDescription.value.trim(),
       image: qs('#pf-image-val').value,
+      trackStock: trackCheck.checked,
+      lowStockThreshold: stockRes.threshold,
+      sizeStocks: stockRes.sizeStocks,
       isBestseller: form.elements.isBestseller.checked,
       isNew: form.elements.isNew.checked,
       isActive: form.elements.isActive.checked,
@@ -219,6 +298,7 @@ if (admin) {
   qs('#prod-q').addEventListener('input', (e) => { state.q = e.target.value; state.page = 1; loadTable(); });
   qs('#prod-cat').addEventListener('change', (e) => { state.category = e.target.value; state.page = 1; loadTable(); });
   qs('#prod-status').addEventListener('change', (e) => { state.status = e.target.value; state.page = 1; loadTable(); });
+  qs('#prod-stock').addEventListener('change', (e) => { state.stockStatus = e.target.value; state.page = 1; loadTable(); });
 
   loadMeta().then(loadTable);
 }
