@@ -1,11 +1,11 @@
 # Cơ sở dữ liệu MySQL 8.0 – Tiệm Bánh Mây
 
-Tài liệu thiết kế, cài đặt và tra cứu cơ sở dữ liệu quan hệ (`tiem_banh_may`) cho hệ thống thương mại điện tử bán bánh kem **Tiệm Bánh Mây** (chuẩn hoá 3NF, InnoDB, `utf8mb4_unicode_ci`, 26 bảng & 7 view báo cáo, khớp 100% hợp đồng API và dữ liệu mẫu của Frontend).
+Tài liệu thiết kế, cài đặt và tra cứu cơ sở dữ liệu quan hệ (`tiem_banh_may`) cho hệ thống thương mại điện tử bán bánh kem **Tiệm Bánh Mây** (chuẩn hoá 3NF, InnoDB, `utf8mb4_unicode_ci`, 29 bảng & 7 view báo cáo, khớp 100% hợp đồng API và dữ liệu mẫu của Frontend).
 
 ## Mục lục
 1. [Cấu trúc thư mục & Hướng dẫn nạp file](#1-cấu-trúc-thư-mục--hướng-dẫn-nạp-file)
 2. [Sơ đồ thực thể liên kết (ERD)](#2-sơ-đồ-thực-thể-liên-kết-erd)
-3. [Từ điển dữ liệu (26 bảng & 7 view)](#3-từ-điển-dữ-liệu-26-bảng--7-view)
+3. [Từ điển dữ liệu (29 bảng & 7 view)](#3-từ-điển-dữ-liệu-29-bảng--7-view)
 4. [Ánh xạ API Contract sang Bảng và View](#4-ánh-xạ-api-contract-sang-bảng-và-view)
 5. [Bảng quy ước giá trị ENUM khớp Frontend](#5-bảng-quy-ước-giá-trị-enum-khớp-frontend)
 6. [Giải thích các quyết định thiết kế](#6-giải-thích-các-quyết-định-thiết-kế)
@@ -17,15 +17,16 @@ Tài liệu thiết kế, cài đặt và tra cứu cơ sở dữ liệu quan h�
 | Thứ tự | Tệp SQL | Mục đích | Bắt buộc |
 |---|---|---|---|
 | (Reset) | [`00_reset_dev.sql`](./00_reset_dev.sql) | Xoá toàn bộ bảng và view để nạp lại sạch (CHỈ dùng môi trường dev) | Khi cần reset |
-| 1 | [`01_schema.sql`](./01_schema.sql) | Tạo database `tiem_banh_may` và 26 bảng chuẩn 3NF kèm khoá ngoại, ràng buộc `CHECK`, tồn kho và chỉ mục | Bắt buộc |
-| 2 | [`02_seed.sql`](./02_seed.sql) | Nạp dữ liệu mẫu khớp FE (6 danh mục, 14 bánh, tồn kho từng size, nhật ký tồn kho `inventory_movements`, 42 ảnh, 38 tuỳ chọn bánh thiết kế, 6 tài khoản, 16 đơn hàng, 5 mã giảm giá, 29 đánh giá, banner, cài đặt, chat mẫu) | Bắt buộc (dev/demo) |
+| 1 | [`01_schema.sql`](./01_schema.sql) | Tạo database `tiem_banh_may` và 29 bảng chuẩn 3NF kèm khoá ngoại, RBAC (`roles`, `permissions`, `role_permissions`), ràng buộc `CHECK`, tồn kho và chỉ mục | Bắt buộc |
+| 2 | [`02_seed.sql`](./02_seed.sql) | Nạp dữ liệu mẫu khớp FE (5 vai trò, 11 quyền, 9 tài khoản gồm 4 nội bộ + 5 khách, 6 danh mục, 14 bánh, tồn kho từng size, nhật ký kho, 42 ảnh, 38 tuỳ chọn bánh thiết kế, 16 đơn hàng, 5 mã giảm giá, 29 đánh giá, banner, cài đặt, chat mẫu) | Bắt buộc (dev/demo) |
 | 3 | [`03_views.sql`](./03_views.sql) | Tạo 7 view báo cáo (gồm `v_low_stock`, `v_custom_cake_load_daily`) và tài khoản chỉ đọc `ai_readonly` cho trợ lý AI Admin | Bắt buộc |
 | 4 | [`04_demo_history.sql`](./04_demo_history.sql) | Nạp thêm 8 khách hàng, 300 đơn hàng lịch sử 12 tháng năm 2026 và nhật ký tồn kho tương ứng cho biểu đồ & AI phân tích | Tuỳ chọn (demo) |
-| Tham khảo | [`queries.sql`](./queries.sql) | Tập hợp câu lệnh SQL mẫu dùng `?` (prepared statement), gồm transaction trừ tồn nguyên tử chống bán vượt tồn cho nhóm Backend Node.js | Không chạy trực tiếp |
+| Tham khảo | [`queries.sql`](./queries.sql) | Tập hợp câu lệnh SQL mẫu dùng `?` (prepared statement), gồm transaction trừ tồn nguyên tử và truy vấn RBAC cho nhóm Backend Node.js | Không chạy trực tiếp |
 
 ### Tài khoản đăng nhập mẫu (sau khi nạp `02_seed.sql`)
-- **Quản trị (Admin):** `admin@bakery.vn` / `Admin@123`
-- **Khách hàng:** `khach@bakery.vn` / `Khach@123` (các khách mẫu khác cũng dùng mật khẩu `Khach@123`; tài khoản `diem.vo@example.com` có trạng thái `locked` để kiểm thử đăng nhập bị khoá)
+- **Quản trị viên (`admin`):** `admin@bakery.vn` / `Admin@123`
+- **Nhân sự nội bộ (`manager`, `staff`, `baker`):** `quanly@bakery.vn`, `nhanvien@bakery.vn`, `tho@bakery.vn` — mật khẩu `Staff@123`
+- **Khách hàng (`customer`):** `khach@bakery.vn` / `Khach@123` (tài khoản `diem.vo@example.com` có trạng thái `locked` để kiểm thử đăng nhập bị khoá)
 - **Tài khoản chỉ đọc cho AI Admin:** `ai_readonly`@`localhost` — mật khẩu placeholder trong `03_views.sql` là `CHANGE_ME_STRONG_PASSWORD_2026!`, **bắt buộc đổi trước khi chạy thật**.
 
 ### Cách 1: Nạp bằng dòng lệnh `mysql` CLI (Windows PowerShell / Linux / macOS)
@@ -53,7 +54,7 @@ cmd /c "mysql -u root -p --default-character-set=utf8mb4 < database\04_demo_hist
 1. Mở kết nối tới MySQL 8.0 bằng tài khoản có quyền tạo database và user (vd `root`).
 2. Vào **File > Open SQL Script** (Workbench) hoặc **SQL Editor > Open SQL Script** (DBeaver).
 3. Mở và nhấn **Execute All** lần lượt theo đúng thứ tự: `01_schema.sql` -> `02_seed.sql` -> `03_views.sql` -> (tuỳ chọn) `04_demo_history.sql`.
-4. Làm mới (Refresh) danh sách Schema để thấy `tiem_banh_may` gồm 26 bảng và 7 view.
+4. Làm mới (Refresh) danh sách Schema để thấy `tiem_banh_may` gồm 29 bảng và 7 view.
 5. Khi cần làm lại từ đầu ở môi trường dev, chạy `00_reset_dev.sql` rồi nạp lại từ bước `01_schema.sql`.
 
 ---
@@ -62,6 +63,10 @@ cmd /c "mysql -u root -p --default-character-set=utf8mb4 < database\04_demo_hist
 
 ```mermaid
 erDiagram
+    roles ||--o{ users : "gán vai trò"
+    roles ||--o{ role_permissions : "có quyền"
+    permissions ||--o{ role_permissions : "thuộc vai trò"
+
     users ||--o{ addresses : "có sổ địa chỉ"
     users ||--o{ password_reset_tokens : "yêu cầu đặt lại MK"
     users ||--o{ reviews : "viết đánh giá"
@@ -93,13 +98,33 @@ erDiagram
 
     chat_sessions ||--o{ chat_messages : "chứa tin nhắn"
 
+    roles {
+        VARCHAR code PK
+        VARCHAR name
+        VARCHAR badge
+        TINYINT is_system
+        TINYINT is_staff
+    }
+
+    permissions {
+        VARCHAR perm_key PK
+        VARCHAR group_code
+        VARCHAR label
+        SMALLINT sort_order
+    }
+
+    role_permissions {
+        VARCHAR role_code PK,FK
+        VARCHAR perm_key PK,FK
+    }
+
     users {
         BIGINT id PK
         VARCHAR full_name
         VARCHAR email UK
         VARCHAR phone
         VARCHAR password_hash
-        ENUM role
+        VARCHAR role FK
         ENUM status
         VARCHAR avatar_url
         DATETIME created_at
@@ -351,11 +376,36 @@ erDiagram
 
 ---
 
-## 3. Từ điển dữ liệu (26 bảng & 7 view)
+## 3. Từ điển dữ liệu (29 bảng & 7 view)
 
-### Nhóm 1: Tài khoản
+### Nhóm 1: Phân quyền RBAC & Tài khoản
 
-#### 1. `users` – Tài khoản khách hàng và quản trị viên
+#### 1. `roles` – Danh sách vai trò (RBAC)
+| Cột | Kiểu dữ liệu | Ràng buộc | Ý nghĩa |
+|---|---|---|---|
+| `code` | `VARCHAR(40)` | PK | Mã vai trò duy nhất khớp FE (`customer`, `admin`, `manager`, `staff`, `baker`...) |
+| `name` | `VARCHAR(80)` | NOT NULL | Tên vai trò tiếng Việt |
+| `description` | `VARCHAR(250)` | NOT NULL, DEFAULT `''` | Mô tả trách nhiệm |
+| `badge` | `VARCHAR(30)` | NOT NULL, DEFAULT `'badge-gray'` | Huy hiệu hiển thị trên giao diện admin |
+| `is_system` | `TINYINT(1)` | NOT NULL, DEFAULT `0` | `1` = vai trò hệ thống (`customer`, `admin`), không cho xoá |
+| `is_staff` | `TINYINT(1)` | NOT NULL, DEFAULT `1` | `1` = vai trò nội bộ được vào `/admin`, `0` = khách hàng |
+| `created_at` / `updated_at` | `DATETIME` | NOT NULL | Thời điểm tạo / cập nhật |
+
+#### 2. `permissions` – Danh mục quyền hạn quản trị
+| Cột | Kiểu dữ liệu | Ràng buộc | Ý nghĩa |
+|---|---|---|---|
+| `perm_key` | `VARCHAR(60)` | PK | Khoá quyền duy nhất (`dashboard.view`, `orders.update`, `inventory.adjust`, `roles.manage`...) |
+| `group_code` / `group_label` | `VARCHAR` | NOT NULL | Nhóm quyền hiển thị trên ma trận phân quyền |
+| `label` / `description` | `VARCHAR` | NOT NULL | Tên và mô tả chi tiết quyền |
+| `sort_order` | `SMALLINT UNSIGNED` | NOT NULL, DEFAULT `0` | Thứ tự hiển thị |
+
+#### 3. `role_permissions` – Bảng nối N-N Vai trò & Quyền hạn
+| Cột | Kiểu dữ liệu | Ràng buộc | Ý nghĩa |
+|---|---|---|---|
+| `role_code` | `VARCHAR(40)` | PK, FK -> `roles.code` (CASCADE) | Mã vai trò |
+| `perm_key` | `VARCHAR(60)` | PK, FK -> `permissions.perm_key` (CASCADE) | Khoá quyền được cấp |
+
+#### 4. `users` – Tài khoản khách hàng và nhân sự quản trị
 | Cột | Kiểu dữ liệu | Ràng buộc | Ý nghĩa |
 |---|---|---|---|
 | `id` | `BIGINT UNSIGNED` | PK, AUTO_INCREMENT | Khoá chính tài khoản |
@@ -363,7 +413,7 @@ erDiagram
 | `email` | `VARCHAR(120)` | NOT NULL, UNIQUE | Email đăng nhập duy nhất |
 | `phone` | `VARCHAR(20)` | NOT NULL, INDEX | Số điện thoại Việt Nam |
 | `password_hash` | `VARCHAR(255)` | NOT NULL | Mật khẩu đã băm bằng bcrypt (cost >= 10) |
-| `role` | `ENUM('customer','admin')` | NOT NULL, DEFAULT `'customer'` | Vai trò hệ thống |
+| `role` | `VARCHAR(40)` | NOT NULL, DEFAULT `'customer'`, FK -> `roles.code` (RESTRICT) | Mã vai trò (`RESTRICT` chặn xoá vai trò đang có người dùng) |
 | `status` | `ENUM('active','locked')` | NOT NULL, DEFAULT `'active'` | Trạng thái hoạt động hay bị khoá |
 | `avatar_url` | `VARCHAR(500)` | NULL | Đường dẫn ảnh đại diện |
 | `created_at` | `DATETIME` | NOT NULL, DEFAULT CURRENT_TIMESTAMP | Thời điểm đăng ký |
@@ -667,6 +717,7 @@ erDiagram
 | `POST /chat/customer` | `chat_sessions`, `chat_messages`, `products`, `product_variants`, `categories`, `occasions`, `flavors` |
 | `GET /admin/stats` | `v_revenue_daily`, `v_revenue_monthly`, `v_top_products`, `v_order_status_counts`, `v_low_stock`, `orders`, `users` |
 | `GET /admin/inventory`, `POST /admin/inventory/adjust`, `GET /admin/inventory/logs` | `products`, `product_variants`, `inventory_movements`, `v_low_stock`, `orders`, `users` |
+| `CRUD /admin/roles`, `PATCH /admin/roles/:code/permissions`, `GET/POST /admin/staff`, `PATCH /admin/staff/:id/role`, `toggle-lock` | `roles`, `permissions`, `role_permissions`, `users` |
 | `CRUD /admin/products`, `/admin/categories`, `/admin/coupons`, `/admin/banners`, `/admin/settings` | `products` (+ bảng con), `categories`, `coupons`, `banners`, `settings`, `inventory_movements` |
 | `GET/PATCH /admin/orders`, `GET/PATCH /admin/customers` | `orders`, `order_items`, `order_status_history`, `payments`, `product_variants`, `inventory_movements`, `users`, `addresses`, `v_customer_summary` |
 | `POST /chat/admin` | `chat_sessions`, `chat_messages` + truy vấn bằng user `ai_readonly` trên 7 view `v_*` |
@@ -679,7 +730,7 @@ Toàn bộ giá trị `ENUM` được đặt trùng khớp với Frontend (`publ
 
 | Cột | Giá trị hợp lệ | Ghi chú tương thích FE |
 |---|---|---|
-| `users.role` | `'customer'`, `'admin'` | Khớp `user.role` |
+| `users.role` | Tham chiếu `roles.code` (`customer`, `admin`, `manager`, `staff`, `baker` hoặc vai trò tự tạo) | Đổi từ `ENUM` sang FK -> `roles.code` để tạo vai trò tuỳ chỉnh không cần `ALTER TABLE` |
 | `users.status` | `'active'`, `'locked'` | FE dùng `isLocked: user.status === 'locked'` |
 | `orders.status` | `'pending'`, `'making'`, `'shipping'`, `'completed'`, `'cancelled'` | Khớp 5 trạng thái timeline & donut chart |
 | `orders.payment_method` | `'cod'`, `'bank'`, `'vietqr'` | Khớp 3 phương thức ở `/thanh-toan` |
@@ -713,5 +764,8 @@ Toàn bộ giá trị `ENUM` được đặt trùng khớp với Frontend (`publ
    - Phân tách hai mô hình kinh doanh bằng `products.track_stock`: bánh làm sẵn (`1`) trừ tồn theo từng size; bánh làm theo đơn (`0`) và bánh thiết kế riêng đánh dấu `order_items.is_made_to_order = 1` để đếm sức chứa theo `orders.delivery_date` so với `settings.max_custom_cakes_per_day`.
    - Khi đặt đơn, trừ tồn bằng một câu lệnh nguyên tử `UPDATE product_variants SET stock = stock - ? WHERE id = ? AND stock >= ?` trong transaction (InnoDB khoá dòng), kiểm tra `affectedRows = 0` thì `ROLLBACK` trả `OUT_OF_STOCK` — loại bỏ hoàn toàn race condition khi nhiều khách đặt cùng lúc và không bao giờ trừ nửa chừng.
    - Mọi thay đổi tồn đều ghi vào sổ cái `inventory_movements` (với `ON DELETE RESTRICT` trên `variant_id`) đảm bảo tồn hiện tại luôn đối soát khớp tổng biến động (`SUM(change_qty) = stock`).
-6. **Tiền tệ VND dùng `BIGINT`:**
+6. **Phân quyền RBAC chuẩn 3NF (`roles`, `permissions`, `role_permissions`):**
+   - Tách danh mục vai trò và quyền hạn thay vì cố định `ENUM('customer','admin')` giúp quản trị viên tạo thêm vai trò tuỳ chỉnh (vd Thu ngân, Marketing) và bật/tắt quyền trực tiếp trên ma trận mà không cần sửa cấu trúc bảng.
+   - Ràng buộc `fk_users_role` (`ON DELETE RESTRICT`) chặn xoá vai trò đang có nhân sự sử dụng ở ngay tầng CSDL (khớp lỗi `ROLE_IN_USE` của FE).
+7. **Tiền tệ VND dùng `BIGINT`:**
    - Mọi cột tiền tệ lưu số nguyên VND (`BIGINT`) thay vì `FLOAT`/`DOUBLE` để tránh sai số dấu phẩy động khi cộng tổng doanh thu và kiểm tra ràng buộc `total_amount = subtotal + shipping_fee - discount_amount`.

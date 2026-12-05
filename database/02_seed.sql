@@ -2,21 +2,76 @@
 -- Tiệm Bánh Mây – Dữ liệu mẫu (Seed Data) khớp hoàn toàn với Frontend Mocks
 -- Chạy sau 01_schema.sql: mysql -u root -p < database/02_seed.sql
 -- Tài khoản mẫu:
---   Admin : admin@bakery.vn / Admin@123
---   Khách : khach@bakery.vn / Khach@123 (và các tài khoản khách mẫu khác)
+--   Admin   : admin@bakery.vn / Admin@123
+--   Nhân sự : quanly@bakery.vn, nhanvien@bakery.vn, tho@bakery.vn / Staff@123
+--   Khách   : khach@bakery.vn / Khach@123 (và các tài khoản khách mẫu khác)
 -- ============================================================================
 
 USE tiem_banh_may;
 SET NAMES utf8mb4;
 
--- 1. TÀI KHOẢN NGƯỜI DÙNG (6 tài khoản khớp mocks/users.js)
+-- 0. VAI TRÒ & QUYỀN HẠN RBAC (khớp mocks/roles.js)
+INSERT INTO roles (code, name, description, badge, is_system, is_staff) VALUES
+  ('customer', 'Khách hàng', 'Tài khoản mua sắm trên cửa hàng.', 'badge-gray', 1, 0),
+  ('admin', 'Quản trị viên', 'Toàn quyền quản trị hệ thống, cài đặt cửa hàng và phân quyền nhân sự.', 'badge-berry', 1, 1),
+  ('manager', 'Quản lý cửa hàng', 'Điều hành sản phẩm, kho hàng, đơn hàng, khách hàng và khuyến mãi hàng ngày.', 'badge-amber', 0, 1),
+  ('staff', 'Nhân viên bán hàng', 'Xác nhận đơn hàng, hỗ trợ khách giao nhận và kiểm tra tình trạng còn hàng.', 'badge-green', 0, 1),
+  ('baker', 'Thợ làm bánh / Kho', 'Theo dõi đơn cần làm bánh, cập nhật tiến độ bếp và nhập/điều chỉnh mẻ bánh tồn kho.', 'badge-gray', 0, 1);
+
+INSERT INTO permissions (perm_key, group_code, group_label, label, description, sort_order) VALUES
+  ('dashboard.view', 'overview', 'Tổng quan & Phân tích', 'Xem Tổng quan & Doanh thu', 'Xem KPI, biểu đồ doanh thu và cảnh báo tồn kho', 1),
+  ('ai.use', 'overview', 'Tổng quan & Phân tích', 'Dùng Trợ lý AI phân tích', 'Hỏi đáp doanh thu, đơn hàng, tồn kho với AI Admin', 2),
+  ('products.manage', 'catalog', 'Sản phẩm & Kho hàng', 'Quản lý Sản phẩm & Danh mục', 'Thêm, sửa, bật/tắt hiển thị và xoá bánh / danh mục', 3),
+  ('inventory.view', 'catalog', 'Sản phẩm & Kho hàng', 'Xem Kho hàng & Lịch sử tồn', 'Xem tồn theo kích thước và nhật ký biến động', 4),
+  ('inventory.adjust', 'catalog', 'Sản phẩm & Kho hàng', 'Nhập hàng & Điều chỉnh tồn', 'Nhập thêm, kiểm kê và ghi nhận hàng hỏng/huỷ', 5),
+  ('orders.view', 'sales', 'Đơn hàng & Khách hàng', 'Xem Đơn hàng & In phiếu', 'Tra cứu đơn, xem chi tiết và in phiếu giao bánh', 6),
+  ('orders.update', 'sales', 'Đơn hàng & Khách hàng', 'Cập nhật trạng thái đơn', 'Chuyển trạng thái làm bánh, giao hàng, hoàn thành, huỷ đơn', 7),
+  ('customers.manage', 'sales', 'Đơn hàng & Khách hàng', 'Quản lý Khách hàng', 'Xem danh sách khách, lịch sử mua và khoá/mở tài khoản', 8),
+  ('marketing.manage', 'system', 'Marketing & Hệ thống', 'Quản lý Mã giảm giá & Banner', 'Tạo/sửa/bật tắt mã khuyến mãi và banner trang chủ', 9),
+  ('settings.manage', 'system', 'Marketing & Hệ thống', 'Cấu hình Cửa hàng & VietQR', 'Chỉnh thông tin tiệm, phí giao, ngân hàng, giới hạn bánh/ngày', 10),
+  ('roles.manage', 'system', 'Marketing & Hệ thống', 'Quản lý Vai trò & Phân quyền', 'Tạo/sửa vai trò, chỉnh ma trận quyền và gán nhân sự', 11);
+
+INSERT INTO role_permissions (role_code, perm_key) VALUES
+  ('admin', 'dashboard.view'),
+  ('admin', 'ai.use'),
+  ('admin', 'products.manage'),
+  ('admin', 'inventory.view'),
+  ('admin', 'inventory.adjust'),
+  ('admin', 'orders.view'),
+  ('admin', 'orders.update'),
+  ('admin', 'customers.manage'),
+  ('admin', 'marketing.manage'),
+  ('admin', 'settings.manage'),
+  ('admin', 'roles.manage'),
+  ('manager', 'dashboard.view'),
+  ('manager', 'ai.use'),
+  ('manager', 'products.manage'),
+  ('manager', 'inventory.view'),
+  ('manager', 'inventory.adjust'),
+  ('manager', 'orders.view'),
+  ('manager', 'orders.update'),
+  ('manager', 'customers.manage'),
+  ('manager', 'marketing.manage'),
+  ('staff', 'dashboard.view'),
+  ('staff', 'orders.view'),
+  ('staff', 'orders.update'),
+  ('staff', 'inventory.view'),
+  ('baker', 'orders.view'),
+  ('baker', 'orders.update'),
+  ('baker', 'inventory.view'),
+  ('baker', 'inventory.adjust');
+
+-- 1. TÀI KHOẢN NGƯỜI DÙNG (9 tài khoản khớp mocks/users.js: 4 nội bộ + 5 khách hàng)
 INSERT INTO users (id, full_name, email, phone, password_hash, role, status, avatar_url, created_at) VALUES
   (1, 'Quản trị Tiệm Bánh Mây', 'admin@bakery.vn', '0901234567', '$2b$10$dFqCRWaaHPmFfthtso81cuNwBjBLo1THt2oaR6/Pau36Jf8zrzfkG', 'admin', 'active', NULL, '2025-08-01 08:00:00'),
   (2, 'Nguyễn Thu Hà', 'khach@bakery.vn', '0912345678', '$2b$10$D9gwk4YLdpMGgmGKoqXgMupKSaGz/541BC2fa7yxuP0NJujQGalcm', 'customer', 'active', NULL, '2025-11-12 08:00:00'),
   (3, 'Trần Minh Khoa', 'khoa.tran@example.com', '0933456789', '$2b$10$D9gwk4YLdpMGgmGKoqXgMupKSaGz/541BC2fa7yxuP0NJujQGalcm', 'customer', 'active', NULL, '2026-01-20 08:00:00'),
   (4, 'Lê Phương Anh', 'phuonganh.le@example.com', '0944567890', '$2b$10$D9gwk4YLdpMGgmGKoqXgMupKSaGz/541BC2fa7yxuP0NJujQGalcm', 'customer', 'active', NULL, '2026-04-08 08:00:00'),
   (5, 'Phạm Quốc Bảo', 'bao.pham@example.com', '0955678901', '$2b$10$D9gwk4YLdpMGgmGKoqXgMupKSaGz/541BC2fa7yxuP0NJujQGalcm', 'customer', 'active', NULL, '2026-08-15 08:00:00'),
-  (6, 'Võ Ngọc Diễm', 'diem.vo@example.com', '0966789012', '$2b$10$D9gwk4YLdpMGgmGKoqXgMupKSaGz/541BC2fa7yxuP0NJujQGalcm', 'customer', 'locked', NULL, '2026-10-02 08:00:00');
+  (6, 'Võ Ngọc Diễm', 'diem.vo@example.com', '0966789012', '$2b$10$D9gwk4YLdpMGgmGKoqXgMupKSaGz/541BC2fa7yxuP0NJujQGalcm', 'customer', 'locked', NULL, '2026-10-02 08:00:00'),
+  (7, 'Trần Quốc Huy', 'quanly@bakery.vn', '0902345678', '$2b$10$OmfP388mv7c5r615DggqFevIF.c5uyv01aFvaAWgTVVF2I/ekf4HW', 'manager', 'active', NULL, '2025-09-15 08:00:00'),
+  (8, 'Phạm Minh Thư', 'nhanvien@bakery.vn', '0903456789', '$2b$10$OmfP388mv7c5r615DggqFevIF.c5uyv01aFvaAWgTVVF2I/ekf4HW', 'staff', 'active', NULL, '2025-10-10 08:00:00'),
+  (9, 'Nguyễn Hoàng Long', 'tho@bakery.vn', '0904567890', '$2b$10$OmfP388mv7c5r615DggqFevIF.c5uyv01aFvaAWgTVVF2I/ekf4HW', 'baker', 'active', NULL, '2025-11-01 08:00:00');
 
 -- 2. SỔ ĐỊA CHỈ GIAO HÀNG (6 địa chỉ khớp mocks/users.js)
 INSERT INTO addresses (id, user_id, label, recipient_name, recipient_phone, address_line, ward, district, city, is_default) VALUES

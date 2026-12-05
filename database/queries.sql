@@ -515,3 +515,82 @@ JOIN products p ON p.id = v.product_id AND p.track_stock = 1
 LEFT JOIN inventory_movements m ON m.variant_id = v.id
 GROUP BY v.id, v.stock
 HAVING v.stock <> ledger_sum;   -- phải trả về 0 dòng
+
+
+-- ============================================================================
+-- 9. PHÂN QUYỀN THEO VAI TRÒ – RBAC (roles, permissions, role_permissions, users)
+-- ============================================================================
+
+-- 9a. Lấy thông tin người dùng kèm danh sách quyền khi đăng nhập / middleware auth
+SELECT u.id, u.full_name, u.email, u.phone, u.role, u.status,
+       r.name AS role_name, r.badge AS role_badge, r.is_staff,
+       COALESCE(JSON_ARRAYAGG(rp.perm_key), JSON_ARRAY()) AS permissions
+FROM users u
+INNER JOIN roles r ON r.code = u.role
+LEFT JOIN role_permissions rp ON rp.role_code = r.code
+WHERE u.id = ?
+GROUP BY u.id, u.full_name, u.email, u.phone, u.role, u.status, r.name, r.badge, r.is_staff;
+
+-- Kiểm tra nhanh 1 quyền cụ thể trong middleware Express (trả về 1 nếu có quyền)
+SELECT 1
+FROM users u
+INNER JOIN role_permissions rp ON rp.role_code = u.role
+WHERE u.id = ? AND u.status = 'active' AND rp.perm_key = ?
+LIMIT 1;
+
+-- 9b. Danh sách vai trò nội bộ kèm số nhân sự và số quyền (GET /api/admin/roles)
+SELECT r.code, r.name, r.description, r.badge, r.is_system,
+       COUNT(DISTINCT u.id) AS user_count,
+       COUNT(DISTINCT rp.perm_key) AS permission_count
+FROM roles r
+LEFT JOIN users u ON u.role = r.code
+LEFT JOIN role_permissions rp ON rp.role_code = r.code
+WHERE r.is_staff = 1
+GROUP BY r.code, r.name, r.description, r.badge, r.is_system
+ORDER BY r.is_system DESC, r.created_at ASC;
+
+-- 9c. Ma trận phân quyền (GET /api/admin/roles/matrix)
+SELECT p.perm_key, p.group_code, p.group_label, p.label, p.description, p.sort_order,
+       rp.role_code
+FROM permissions p
+LEFT JOIN role_permissions rp ON rp.perm_key = p.perm_key
+ORDER BY p.sort_order ASC, rp.role_code ASC;
+
+-- 9d. Tạo / cập nhật vai trò kèm danh sách quyền trong TRANSACTION (POST/PUT /api/admin/roles)
+START TRANSACTION;
+INSERT INTO roles (code, name, description, badge, is_system, is_staff)
+VALUES (?, ?, ?, ?, 0, 1)
+ON DUPLICATE KEY UPDATE
+  name = VALUES(name),
+  description = VALUES(description),
+  badge = VALUES(badge);
+-- Xoá quyền cũ và chèn tập quyền mới (chỉ cho phép khi role_code <> 'admin')
+DELETE FROM role_permissions WHERE role_code = ? AND role_code <> 'admin';
+INSERT INTO role_permissions (role_code, perm_key) VALUES (?, ?); -- lặp theo danh sách quyền
+COMMIT;
+
+-- 9e. Xoá vai trò an toàn (DELETE /api/admin/roles/:code)
+--     Chỉ xoá khi is_system = 0; FK fk_users_role (ON DELETE RESTRICT) tự chặn nếu còn nhân sự (ROLE_IN_USE).
+DELETE FROM roles
+WHERE code = ? AND is_system = 0;
+
+-- 9f. Danh sách nhân sự nội bộ (GET /api/admin/staff)
+SELECT u.id, u.full_name, u.email, u.phone, u.role, u.status, u.created_at,
+       r.name AS role_name, r.badge AS role_badge
+FROM users u
+INNER JOIN roles r ON r.code = u.role
+WHERE r.is_staff = 1
+  AND (? IS NULL OR u.role = ?)
+  AND (? IS NULL OR u.status = ?)
+  AND (? IS NULL OR u.full_name LIKE CONCAT('%', ?, '%') OR u.email LIKE CONCAT('%', ?, '%'))
+ORDER BY u.id ASC;
+
+-- 9g. Đổi vai trò hoặc khoá nhân sự trong TRANSACTION (chống khoá/hạ quyền Admin hoạt động cuối cùng)
+START TRANSACTION;
+SELECT COUNT(*) AS active_admin_count
+FROM users
+WHERE role = 'admin' AND status = 'active'
+FOR UPDATE;
+-- Nếu đối tượng là admin đang hoạt động và active_admin_count <= 1 -> ROLLBACK, trả 400 LAST_ADMIN.
+UPDATE users SET role = ? WHERE id = ?;
+COMMIT;

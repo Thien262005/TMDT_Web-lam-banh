@@ -12,8 +12,39 @@ USE tiem_banh_may;
 SET NAMES utf8mb4;
 
 -- ----------------------------------------------------------------------------
--- 1. NHÓM TÀI KHOẢN: users, addresses, password_reset_tokens
+-- 1. NHÓM PHÂN QUYỀN & TÀI KHOẢN: roles, permissions, role_permissions, users, addresses, password_reset_tokens
 -- ----------------------------------------------------------------------------
+
+CREATE TABLE roles (
+  code VARCHAR(40) PRIMARY KEY COMMENT 'Mã vai trò duy nhất khớp FE (customer, admin, manager, staff, baker...)',
+  name VARCHAR(80) NOT NULL COMMENT 'Tên vai trò hiển thị tiếng Việt',
+  description VARCHAR(250) NOT NULL DEFAULT '' COMMENT 'Mô tả trách nhiệm của vai trò',
+  badge VARCHAR(30) NOT NULL DEFAULT 'badge-gray' COMMENT 'Lớp huy hiệu hiển thị trên giao diện admin',
+  is_system TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 = vai trò hệ thống cốt lõi (customer, admin), không cho xoá',
+  is_staff TINYINT(1) NOT NULL DEFAULT 1 COMMENT '1 = vai trò nội bộ được vào khu vực /admin; 0 = khách hàng',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Thời điểm tạo vai trò',
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT 'Thời điểm cập nhật gần nhất',
+  KEY idx_roles_staff (is_staff)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Danh sách vai trò (RBAC) của khách hàng và nhân sự quản trị';
+
+CREATE TABLE permissions (
+  perm_key VARCHAR(60) PRIMARY KEY COMMENT 'Khoá quyền duy nhất khớp FE (dashboard.view, orders.update, inventory.adjust...)',
+  group_code VARCHAR(40) NOT NULL COMMENT 'Mã nhóm quyền (overview, catalog, sales, system)',
+  group_label VARCHAR(80) NOT NULL COMMENT 'Tên nhóm quyền hiển thị trên ma trận phân quyền',
+  label VARCHAR(120) NOT NULL COMMENT 'Tên quyền hiển thị tiếng Việt',
+  description VARCHAR(250) NOT NULL DEFAULT '' COMMENT 'Mô tả chi tiết phạm vi của quyền',
+  sort_order SMALLINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Thứ tự hiển thị trên ma trận phân quyền',
+  KEY idx_permissions_group_order (group_code, sort_order)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Danh mục quyền hạn chi tiết trong khu vực quản trị';
+
+CREATE TABLE role_permissions (
+  role_code VARCHAR(40) NOT NULL COMMENT 'Mã vai trò (roles.code)',
+  perm_key VARCHAR(60) NOT NULL COMMENT 'Mã quyền hạn (permissions.perm_key)',
+  PRIMARY KEY (role_code, perm_key),
+  CONSTRAINT fk_rp_role FOREIGN KEY (role_code) REFERENCES roles(code) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT fk_rp_perm FOREIGN KEY (perm_key) REFERENCES permissions(perm_key) ON DELETE CASCADE ON UPDATE CASCADE,
+  KEY idx_rp_perm (perm_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Bảng trung gian N-N gán danh sách quyền cho từng vai trò';
 
 CREATE TABLE users (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY COMMENT 'Khoá chính tài khoản',
@@ -21,15 +52,16 @@ CREATE TABLE users (
   email VARCHAR(120) NOT NULL COMMENT 'Email đăng nhập (duy nhất)',
   phone VARCHAR(20) NOT NULL COMMENT 'Số điện thoại Việt Nam',
   password_hash VARCHAR(255) NOT NULL COMMENT 'Mật khẩu đã băm bằng bcrypt (cost >= 10)',
-  role ENUM('customer', 'admin') NOT NULL DEFAULT 'customer' COMMENT 'Vai trò khớp FE: customer | admin',
+  role VARCHAR(40) NOT NULL DEFAULT 'customer' COMMENT 'Mã vai trò (roles.code): customer, admin, manager, staff, baker...; RESTRICT chống xoá vai trò đang dùng',
   status ENUM('active', 'locked') NOT NULL DEFAULT 'active' COMMENT 'Trạng thái tài khoản: active | locked',
   avatar_url VARCHAR(500) NULL COMMENT 'Đường dẫn ảnh đại diện (tuỳ chọn)',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Thời điểm đăng ký',
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT 'Thời điểm cập nhật gần nhất',
+  CONSTRAINT fk_users_role FOREIGN KEY (role) REFERENCES roles(code) ON DELETE RESTRICT ON UPDATE CASCADE,
   UNIQUE KEY uq_users_email (email),
   KEY idx_users_role_status (role, status),
   KEY idx_users_phone (phone)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Danh sách tài khoản khách hàng và quản trị viên';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Danh sách tài khoản khách hàng và nhân sự quản trị';
 
 CREATE TABLE addresses (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY COMMENT 'Khoá chính địa chỉ giao hàng',
