@@ -179,3 +179,4 @@ await test('Dữ liệu lưu bền trong localStorage sau khi nạp lại (F5)',
 
 console.log(`\nKết quả: ${passed} PASS, ${failed} FAIL`);
 if (failed > 0) process.exit(1);
+

@@ -35,3 +35,4 @@ export function openDialogWithFocus(dialog, triggerEl, firstField) {
     requestAnimationFrame(() => firstField.focus());
   }
 }
+
