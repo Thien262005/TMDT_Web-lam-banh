@@ -77,7 +77,8 @@ function sendFile(res, filePath, statusCode) {
   const ext = path.extname(filePath).toLowerCase();
   const headers = { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' };
   // Ảnh, CSS, JS cho cache ngắn; HTML luôn tải mới
-  headers['Cache-Control'] = ext === '.html' ? 'no-cache' : 'public, max-age=300';
+  // Server dev: HTML, CSS, JS luôn tải mới để sửa giao diện thấy ngay; chỉ ảnh/phông mới cache ngắn
+  headers['Cache-Control'] = ['.html', '.css', '.js'].includes(ext) ? 'no-cache' : 'public, max-age=300';
   res.writeHead(statusCode, headers);
   fs.createReadStream(filePath).pipe(res);
 }
