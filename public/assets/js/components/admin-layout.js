@@ -10,6 +10,7 @@ const COLLAPSE_KEY = 'tbm_admin_sidebar_collapsed';
 const ADMIN_NAV = [
   { href: '/admin', label: 'Tổng quan', icon: 'dashboard' },
   { href: '/admin/san-pham', label: 'Sản phẩm', icon: 'cake' },
+  { href: '/admin/kho-hang', label: 'Kho hàng', icon: 'inventory_2' },
   { href: '/admin/danh-muc', label: 'Danh mục', icon: 'category' },
   { href: '/admin/don-hang', label: 'Đơn hàng', icon: 'receipt_long' },
   { href: '/admin/khach-hang', label: 'Khách hàng', icon: 'group' },
