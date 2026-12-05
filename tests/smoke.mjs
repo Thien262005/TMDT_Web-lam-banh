@@ -45,6 +45,8 @@ const ordersSvc = await import('../public/assets/js/services/orders.js');
 const customersSvc = await import('../public/assets/js/services/customers.js');
 const authSvc = await import('../public/assets/js/services/auth.js');
 const settingsSvc = await import('../public/assets/js/services/settings.js');
+const invSvc = await import('../public/assets/js/services/inventory.js');
+const chatSvc = await import('../public/assets/js/services/chat.js');
 
 // 1. CRUD sản phẩm + tìm kiếm + lọc + phân trang
 let tempProductId = '';
@@ -170,11 +172,126 @@ await test('CRUD mã giảm giá và lưu cài đặt', async () => {
   assert.equal((await settingsSvc.getPublicSettings()).shipping.baseFee, 35000);
 });
 
-// 9. Giả lập F5 (nạp lại module với cùng localStorage)
-await test('Dữ liệu lưu bền trong localStorage sau khi nạp lại (F5)', async () => {
+// 9. Quản lý tồn kho: trừ tồn khi đặt đơn, chặn thiếu tồn (không trừ nửa chừng), hoàn tồn khi huỷ, điều chỉnh không âm, giới hạn ngày giao
+await test('Tồn kho: đặt đơn đủ tồn trừ đúng và ghi nhật ký sale', async () => {
+  const before = (await invSvc.listInventory()).items.find((r) => r.productId === 'p9' && r.sizeId === 'one');
+  assert.ok(before && before.stock >= 5);
+  const order = await ordersSvc.createOrder({
+    items: [{ type: 'product', productId: 'p9', sizeId: 'one', sizeLabel: '1 cái', name: 'Croissant bơ Pháp', unitPrice: 38000, quantity: 3 }],
+    subtotal: 114000, discount: 0, shippingFee: 30000, total: 144000,
+    paymentMethod: 'cod', paymentStatus: 'unpaid',
+    customer: { fullName: 'Khách Tồn Kho', phone: '0911223355', email: 'stock@bakery.vn' },
+    shippingAddress: '10 Lê Lợi, Q1', deliveryDate: '2026-12-15', deliverySlot: '10:00 – 12:00',
+  });
+  const after = (await invSvc.listInventory()).items.find((r) => r.productId === 'p9' && r.sizeId === 'one');
+  assert.equal(after.stock, before.stock - 3);
+  const logs = await invSvc.listInventoryLogs({ productId: 'p9', reason: 'sale' });
+  assert.ok(logs.items.some((l) => l.orderId === order.id && l.delta === -3 && l.stockAfter === after.stock));
+
+  // Đổi trạng thái sang making không làm thay đổi tồn
+  await ordersSvc.adminUpdateOrder(order.id, { status: 'making' });
+  const afterMaking = (await invSvc.listInventory()).items.find((r) => r.productId === 'p9' && r.sizeId === 'one');
+  assert.equal(afterMaking.stock, after.stock);
+
+  // Huỷ đơn -> hoàn tồn đúng + ghi nhật ký cancel_return
+  await ordersSvc.adminUpdateOrder(order.id, { status: 'cancelled', note: 'Khách đổi ý' });
+  const afterCancel = (await invSvc.listInventory()).items.find((r) => r.productId === 'p9' && r.sizeId === 'one');
+  assert.equal(afterCancel.stock, before.stock);
+  const retLogs = await invSvc.listInventoryLogs({ productId: 'p9', reason: 'cancel_return' });
+  assert.ok(retLogs.items.some((l) => l.orderId === order.id && l.delta === 3));
+});
+
+await test('Tồn kho: thiếu tồn bị chặn OUT_OF_STOCK và không trừ nửa chừng sản phẩm khác', async () => {
+  const p9Before = (await invSvc.listInventory()).items.find((r) => r.productId === 'p9' && r.sizeId === 'one').stock;
+  const p7Before = (await invSvc.listInventory()).items.find((r) => r.productId === 'p7' && r.sizeId === 's16').stock;
+  let caught = null;
+  try {
+    await ordersSvc.createOrder({
+      items: [
+        { type: 'product', productId: 'p9', sizeId: 'one', sizeLabel: '1 cái', name: 'Croissant bơ Pháp', unitPrice: 38000, quantity: 2 },
+        { type: 'product', productId: 'p7', sizeId: 's16', sizeLabel: '16 cm', name: 'Cheesecake chanh dây', unitPrice: 380000, quantity: p7Before + 5 },
+      ],
+      subtotal: 1000000, discount: 0, shippingFee: 0, total: 1000000,
+      paymentMethod: 'cod', paymentStatus: 'unpaid',
+      customer: { fullName: 'Khách Thiếu Tồn', phone: '0911223366', email: 'short@bakery.vn' },
+      shippingAddress: '10 Lê Lợi, Q1', deliveryDate: '2026-12-16', deliverySlot: '10:00 – 12:00',
+    });
+  } catch (err) {
+    caught = err;
+  }
+  assert.ok(caught && caught.code === 'OUT_OF_STOCK');
+  assert.ok(caught.details?.shortages?.some((s) => s.productId === 'p7' && s.sizeId === 's16'));
+  // Đảm bảo p9 không bị trừ nửa chừng
+  const p9After = (await invSvc.listInventory()).items.find((r) => r.productId === 'p9' && r.sizeId === 'one').stock;
+  assert.equal(p9After, p9Before);
+});
+
+await test('Tồn kho: khách huỷ đơn hoàn tồn, điều chỉnh không cho âm và bắt buộc có lý do', async () => {
+  const before = (await invSvc.listInventory()).items.find((r) => r.productId === 'p10' && r.sizeId === 'loaf').stock;
+  const ord = await ordersSvc.createOrder({
+    items: [{ type: 'product', productId: 'p10', sizeId: 'loaf', sizeLabel: 'Ổ 250g', name: 'Brioche sữa tươi', unitPrice: 65000, quantity: 1 }],
+    subtotal: 65000, discount: 0, shippingFee: 30000, total: 95000,
+    paymentMethod: 'cod', paymentStatus: 'unpaid',
+    customer: { fullName: 'Khách Huỷ', phone: '0911223377', email: 'cancel@bakery.vn' },
+    shippingAddress: '12 Lê Lợi, Q1', deliveryDate: '2026-12-17', deliverySlot: '10:00 – 12:00',
+  });
+  await ordersSvc.cancelOrder(ord.id, 'Đổi kế hoạch');
+  const after = (await invSvc.listInventory()).items.find((r) => r.productId === 'p10' && r.sizeId === 'loaf').stock;
+  assert.equal(after, before);
+
+  // Điều chỉnh thiếu lý do -> lỗi REASON_REQUIRED
+  await expectError(() => invSvc.adjustStock({ productId: 'p10', sizeId: 'loaf', delta: 5, reason: '' }), 'REASON_REQUIRED');
+  // Điều chỉnh vượt tồn -> lỗi NEGATIVE_STOCK
+  await expectError(() => invSvc.adjustStock({ productId: 'p10', sizeId: 'loaf', delta: -(after + 1), reason: 'damaged' }), 'NEGATIVE_STOCK');
+  // Nhập thêm hợp lệ -> cộng đúng và lưu vết
+  const adj = await invSvc.adjustStock({ productId: 'p10', sizeId: 'loaf', delta: 4, reason: 'import', note: 'Mẻ nướng chiều' });
+  assert.equal(adj.size.stock, after + 4);
+});
+
+await test('Giới hạn bánh làm theo đơn mỗi ngày: chặn ngày đã kín lịch và kiểm tra AI tồn kho', async () => {
+  const s = await settingsSvc.adminGetSettings();
+  s.maxCustomCakesPerDay = 2;
+  s.showOutOfStock = true;
+  await settingsSvc.adminSaveSettings(s);
+
+  const testDate = '2026-12-28';
+  // Đặt 2 bánh làm theo đơn vào cùng ngày -> thành công
+  await ordersSvc.createOrder({
+    items: [{ type: 'custom', productId: 'custom', name: 'Bánh thiết kế riêng', unitPrice: 520000, quantity: 2 }],
+    subtotal: 1040000, discount: 0, shippingFee: 0, total: 1040000,
+    paymentMethod: 'cod', paymentStatus: 'unpaid',
+    customer: { fullName: 'Khách Đặt Lịch', phone: '0911223388', email: 'cap@bakery.vn' },
+    shippingAddress: '12 Lê Lợi, Q1', deliveryDate: testDate, deliverySlot: '14:00 – 16:00',
+  });
+  const cap = await invSvc.getCustomCakeCountByDate(testDate);
+  assert.equal(cap.isFull, true);
+  assert.equal(cap.count, 2);
+
+  // Đặt thêm 1 bánh vào ngày đã kín -> bị chặn DAILY_CAPACITY_FULL
+  await expectError(() => ordersSvc.createOrder({
+    items: [{ type: 'custom', productId: 'custom', name: 'Bánh thiết kế 3', unitPrice: 520000, quantity: 1 }],
+    subtotal: 520000, discount: 0, shippingFee: 0, total: 520000,
+    paymentMethod: 'cod', paymentStatus: 'unpaid',
+    customer: { fullName: 'Khách Bị Chặn', phone: '0911223399', email: 'cap2@bakery.vn' },
+    shippingAddress: '12 Lê Lợi, Q1', deliveryDate: testDate, deliverySlot: '16:00 – 18:00',
+  }), 'DAILY_CAPACITY_FULL');
+
+  // Trợ lý AI admin và khách trả lời theo tồn kho thật
+  const aiAdmin = await chatSvc.askAdminAssistant('Tồn kho croissant còn bao nhiêu?');
+  assert.ok(aiAdmin.reply.includes('Croissant') && aiAdmin.table?.rows?.length >= 2);
+  const aiCust = await chatSvc.askCustomerAssistant('Mousse xoài còn hàng không?');
+  assert.ok(aiCust.reply.toLowerCase().includes('hết hàng'));
+});
+
+// 10. Giả lập F5 (nạp lại module với cùng localStorage)
+await test('Dữ liệu tồn kho và cài đặt lưu bền trong localStorage sau khi nạp lại (F5)', async () => {
   const reloadedSettings = await import('../public/assets/js/services/settings.js?reload=1');
+  const reloadedInv = await import('../public/assets/js/services/inventory.js?reload=1');
   const pub = await reloadedSettings.getPublicSettings();
   assert.equal(pub.shipping.baseFee, 35000);
+  assert.equal(pub.maxCustomCakesPerDay, 2);
+  const p10 = (await reloadedInv.listInventory()).items.find((r) => r.productId === 'p10' && r.sizeId === 'loaf');
+  assert.equal(p10.stock, 7); // 3 ban đầu + 4 nhập thêm
 });
 
 console.log(`\nKết quả: ${passed} PASS, ${failed} FAIL`);

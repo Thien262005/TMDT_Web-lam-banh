@@ -114,6 +114,25 @@
         </div>
 
         <section class="card">
+          <h2 style="font-size:1.25rem">Giới hạn đặt bánh &amp; hiển thị tồn kho</h2>
+          <div class="form-row cols-2" style="align-items:start">
+            <div class="field">
+              <label for="st-max-custom">Số bánh làm theo đơn nhận tối đa mỗi ngày</label>
+              <input class="input" id="st-max-custom" name="maxCustomCakesPerDay" type="number" min="1" max="200" step="1">
+              <p class="field-error" id="st-max-custom-error" role="alert"></p>
+              <p class="muted" style="margin:.25rem 0 0;font-size:.8125rem">Áp dụng cho bánh thiết kế riêng và các dòng bánh làm theo đơn (bánh kem, bánh cưới). Khi đạt ngưỡng, ngày đó tự động báo "Đã kín lịch".</p>
+            </div>
+            <div class="field" style="padding-top:1.75rem">
+              <label class="check" style="font-weight:700">
+                <input type="checkbox" id="st-show-oos" name="showOutOfStock" checked>
+                Hiện sản phẩm hết hàng trên cửa hàng
+              </label>
+              <p class="muted" style="margin:.25rem 0 0;font-size:.8125rem">Khi bật, sản phẩm hết hàng vẫn hiển thị ở cuối danh sách với nhãn "Hết hàng". Khi tắt, hệ thống tự ẩn khỏi trang khách.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
           <h2 style="font-size:1.25rem">SEO mặc định</h2>
           <div class="field">
             <label for="st-seo-title">Tiêu đề SEO mặc định</label>

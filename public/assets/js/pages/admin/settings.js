@@ -20,6 +20,11 @@ if (admin) {
     baseFee: (v) => validateNumberRange(v, 'phí giao hàng', 0, 500000),
     freeFrom: (v) => validateNumberRange(v, 'ngưỡng miễn phí ship', 0, 10000000),
     minLeadHours: (v) => validateNumberRange(v, 'thời gian đặt trước', 1, 72),
+    maxCustomCakesPerDay: (v) => {
+      const base = validateNumberRange(v, 'số bánh tối đa mỗi ngày', 1, 200);
+      if (base) return base;
+      return Number.isInteger(Number(v)) ? '' : 'Số bánh tối đa mỗi ngày phải là số nguyên dương.';
+    },
   };
   attachLiveValidation(form, rules);
 
@@ -37,6 +42,8 @@ if (admin) {
     form.elements.baseFee.value = (s.shipping && s.shipping.baseFee) ?? 30000;
     form.elements.freeFrom.value = (s.shipping && s.shipping.freeFrom) ?? 500000;
     form.elements.minLeadHours.value = (s.shipping && s.shipping.minLeadHours) ?? 4;
+    form.elements.maxCustomCakesPerDay.value = s.maxCustomCakesPerDay ?? 10;
+    form.elements.showOutOfStock.checked = s.showOutOfStock !== false;
     form.elements.seoTitle.value = (s.seo && s.seo.title) || '';
     form.elements.seoDescription.value = (s.seo && s.seo.description) || '';
   }
@@ -63,6 +70,8 @@ if (admin) {
         accountNo: form.elements.accountNo.value.trim(),
         accountName: form.elements.accountName.value.trim().toUpperCase(),
       },
+      maxCustomCakesPerDay: Number(form.elements.maxCustomCakesPerDay.value),
+      showOutOfStock: form.elements.showOutOfStock.checked,
       seo: {
         title: form.elements.seoTitle.value.trim(),
         description: form.elements.seoDescription.value.trim(),
