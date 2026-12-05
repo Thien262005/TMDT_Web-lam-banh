@@ -3,6 +3,7 @@ import { USE_MOCK } from '../config.js';
 import { http } from './http.js';
 import { db, wait } from '../mocks/db.js';
 import { removeAccents, formatVND, formatDate } from '../utils/format.js';
+import { getProductStockSummary, getStockBadgeMeta, STOCK_STATUS } from './inventory.js';
 
 // Trích xuất ngân sách từ câu hỏi tiếng Việt (vd: "500k", "450 nghìn", "1 triệu", "400000")
 function extractBudget(text) {
@@ -101,6 +102,76 @@ export async function askAdminAssistant(question, history = []) {
   const users = db.getTable('users').filter((u) => u.role === 'customer');
   const monthly = db.getTable('monthlyRevenue');
   const coupons = db.getTable('coupons');
+
+  // 0. Hỏi về tồn kho / sắp hết / hết hàng (ưu tiên trước câu hỏi sản phẩm chung)
+  if (
+    norm.includes('ton kho') || norm.includes('sap het') || norm.includes('het hang')
+    || norm.includes('kho hang') || norm.includes('nhap them') || norm.includes('con bao nhieu')
+  ) {
+    // Tìm xem có nhắc tên một loại bánh cụ thể không
+    const specific = products.filter((p) => {
+      const pNorm = removeAccents(p.name);
+      const tokens = pNorm.split(/\s+/).filter((t) => t.length >= 4 && !['banh', 'tuoi', 'ngot', 'nhiet'].includes(t));
+      return tokens.some((tk) => norm.includes(tk));
+    });
+
+    if (specific.length > 0 && !norm.includes('sap het') && !norm.includes('het hang')) {
+      const rows = [];
+      const summaryParts = [];
+      specific.forEach((p) => {
+        if (!p.trackStock) {
+          summaryParts.push(`${p.name} là bánh làm theo đơn (không giới hạn tồn)`);
+          rows.push([p.name, 'Mọi size', '—', 'Làm theo đơn']);
+        } else {
+          const sum = getProductStockSummary(p);
+          summaryParts.push(`${p.name} còn tổng ${sum.totalStock} phần`);
+          const th = Number.isFinite(Number(p.lowStockThreshold)) ? Number(p.lowStockThreshold) : 5;
+          (p.sizes || []).forEach((sz) => {
+            const st = (Number(sz.stock) || 0) <= 0 ? STOCK_STATUS.OUT : sz.stock <= th ? STOCK_STATUS.LOW : STOCK_STATUS.IN;
+            rows.push([p.name, sz.label, String(sz.stock || 0), getStockBadgeMeta(st).label]);
+          });
+        }
+      });
+      return {
+        reply: `Tình trạng tồn kho hiện tại: ${summaryParts.join('; ')}.`,
+        table: { headers: ['Sản phẩm', 'Kích thước', 'Tồn hiện tại', 'Trạng thái'], rows },
+      };
+    }
+
+    // Liệt kê tất cả kích thước đang hết hoặc sắp hết hàng
+    const alerts = [];
+    products.filter((p) => p.trackStock).forEach((p) => {
+      const th = Number.isFinite(Number(p.lowStockThreshold)) ? Number(p.lowStockThreshold) : 5;
+      (p.sizes || []).forEach((sz) => {
+        const stock = Math.max(0, Number(sz.stock) || 0);
+        if (stock <= th) {
+          alerts.push({
+            name: p.name,
+            size: sz.label,
+            stock,
+            threshold: th,
+            statusLabel: stock <= 0 ? 'Hết hàng' : 'Sắp hết',
+          });
+        }
+      });
+    });
+    alerts.sort((a, b) => a.stock - b.stock);
+    const outCnt = alerts.filter((a) => a.stock === 0).length;
+    const lowCnt = alerts.length - outCnt;
+    if (alerts.length === 0) {
+      return {
+        reply: 'Hiện tất cả các sản phẩm làm sẵn đều đang đủ hàng, chưa có mục nào dưới ngưỡng cảnh báo.',
+        table: { headers: ['Chỉ số', 'Giá trị'], rows: [['Hết hàng', '0'], ['Sắp hết', '0']] },
+      };
+    }
+    return {
+      reply: `Hiện có ${outCnt} kích thước đã hết hàng và ${lowCnt} kích thước sắp hết (dưới ngưỡng cảnh báo). Bạn nên ưu tiên nhập thêm các mục ở bảng dưới.`,
+      table: {
+        headers: ['Sản phẩm', 'Kích thước', 'Tồn', 'Ngưỡng', 'Trạng thái'],
+        rows: alerts.map((a) => [a.name, a.size, String(a.stock), String(a.threshold), a.statusLabel]),
+      },
+    };
+  }
 
   // 1. Hỏi về doanh thu tuần này / gần đây / tháng
   if (norm.includes('doanh thu') && (norm.includes('tuan') || norm.includes('ngay') || norm.includes('gan day'))) {

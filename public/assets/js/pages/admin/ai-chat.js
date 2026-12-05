@@ -7,12 +7,12 @@ import { readStorage, writeStorage } from '../../utils/storage.js';
 
 const STORAGE_KEY = 'tbm_admin_chat';
 const SUGGESTIONS = [
+  'Sản phẩm nào sắp hết hàng?',
+  'Tồn kho croissant còn bao nhiêu?',
   'Doanh thu tuần này?',
-  'Doanh thu 6 tháng gần nhất?',
   'Bánh nào bán chạy nhất?',
   'Đơn hàng đang chờ xác nhận?',
   'Top khách hàng chi tiêu cao',
-  'Hiệu quả mã giảm giá',
 ];
 
 const WELCOME = {

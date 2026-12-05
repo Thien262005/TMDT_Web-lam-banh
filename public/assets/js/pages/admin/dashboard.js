@@ -2,6 +2,7 @@
 import { initAdminLayout } from '../../components/admin-layout.js';
 import { drawBarChart, drawDonutChart } from '../../components/charts.js';
 import { getDashboardStats } from '../../services/stats.js';
+import { getStockBadgeMeta } from '../../services/inventory.js';
 import { escapeHtml, icon, qs } from '../../utils/dom.js';
 import { formatVND, formatDateTime } from '../../utils/format.js';
 
@@ -43,7 +44,7 @@ if (admin) {
       <a href="/admin/tro-ly-ai" class="btn btn-berry">${icon('smart_toy')}Hỏi trợ lý phân tích</a>
     </div>
 
-    <div class="kpi-grid" id="kpi-grid"></div>
+    <div class="kpi-grid is-five" id="kpi-grid"></div>
 
     <div class="admin-grid-2" style="margin-top:1.5rem">
       <section class="card chart-card" aria-labelledby="rev-chart-title">
@@ -74,7 +75,18 @@ if (admin) {
         </div>
         <ul class="stack" style="gap:.75rem" id="top-products-list"></ul>
       </section>
-    </div>`;
+    </div>
+
+    <section class="card" aria-labelledby="low-stock-title" style="margin-top:1.5rem">
+      <div class="row" style="justify-content:space-between;margin-bottom:.75rem">
+        <div>
+          <h2 id="low-stock-title" style="font-size:1.25rem;margin:0">Cảnh báo tồn kho – Cần nhập thêm</h2>
+          <p class="muted" style="margin:.125rem 0 0;font-size:.875rem">Các kích thước bánh làm sẵn đang hết hàng hoặc thấp hơn ngưỡng cảnh báo.</p>
+        </div>
+        <a href="/admin/kho-hang" class="btn btn-secondary btn-sm">${icon('inventory_2', 'icon-sm')}Đi tới Kho hàng</a>
+      </div>
+      <div class="table-wrap" id="low-stock-list"></div>
+    </section>`;
 
   function drawCharts() {
     if (!lastData) return;
@@ -88,7 +100,7 @@ if (admin) {
   }
 
   async function refresh() {
-    qs('#kpi-grid').innerHTML = '<div class="skeleton" style="height:6rem"></div><div class="skeleton" style="height:6rem"></div><div class="skeleton" style="height:6rem"></div><div class="skeleton" style="height:6rem"></div>';
+    qs('#kpi-grid').innerHTML = '<div class="skeleton" style="height:6rem"></div><div class="skeleton" style="height:6rem"></div><div class="skeleton" style="height:6rem"></div><div class="skeleton" style="height:6rem"></div><div class="skeleton" style="height:6rem"></div>';
     try {
       lastData = await getDashboardStats({ range, groupBy });
     } catch (error) {
@@ -96,7 +108,7 @@ if (admin) {
       qs('#dash-retry').addEventListener('click', refresh);
       return;
     }
-    const { kpis, statusCounts, topProducts, recentOrders } = lastData;
+    const { kpis, statusCounts, topProducts, recentOrders, lowStockItems = [] } = lastData;
 
     qs('#kpi-grid').innerHTML = `
       <article class="kpi-card">
@@ -114,6 +126,10 @@ if (admin) {
       <article class="kpi-card">
         <div class="row muted" style="justify-content:space-between;font-size:.875rem"><span>Đơn chờ xác nhận</span>${icon('pending_actions', 'icon-sm')}</div>
         <div class="kpi-value" style="color:var(--accent)">${kpis.pendingCount}</div>
+      </article>
+      <article class="kpi-card">
+        <div class="row muted" style="justify-content:space-between;font-size:.875rem"><span>Sắp hết / hết hàng</span>${icon('inventory_2', 'icon-sm')}</div>
+        <div class="kpi-value" style="color:${kpis.lowStockCount > 0 ? 'var(--danger)' : 'var(--success)'}">${kpis.lowStockCount}</div>
       </article>`;
 
     qs('#status-legend').innerHTML = STATUS_META.map((s) => `
@@ -151,6 +167,33 @@ if (admin) {
         </div>
         <span class="badge">${p.sold} đã bán</span>
       </li>`).join('');
+
+    const lowBox = qs('#low-stock-list');
+    if (lowStockItems.length === 0) {
+      lowBox.innerHTML = `<div class="state-box" style="border:0;padding:1.5rem">${icon('check_circle')}<p class="muted" style="margin:0">Tất cả sản phẩm theo dõi kho đều đang đủ hàng.</p></div>`;
+    } else {
+      lowBox.innerHTML = `
+        <table>
+          <thead><tr><th>Sản phẩm</th><th>Kích thước</th><th>Tồn hiện tại</th><th>Ngưỡng</th><th>Trạng thái</th></tr></thead>
+          <tbody>
+            ${lowStockItems.map((it) => {
+              const badge = getStockBadgeMeta(it.status);
+              return `<tr>
+                <td>
+                  <div class="row" style="flex-wrap:nowrap">
+                    <img src="${escapeHtml(it.image)}" alt="" width="36" height="45" style="width:2.25rem;aspect-ratio:4/5;object-fit:cover;border-radius:0.375rem;flex-shrink:0">
+                    <strong>${escapeHtml(it.productName)}</strong>
+                  </div>
+                </td>
+                <td>${escapeHtml(it.sizeLabel)}</td>
+                <td><strong>${it.stock}</strong></td>
+                <td>${it.threshold}</td>
+                <td><span class="badge ${badge.cls}">${escapeHtml(badge.label)}</span></td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>`;
+    }
 
     drawCharts();
   }

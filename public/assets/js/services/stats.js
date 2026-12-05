@@ -2,6 +2,7 @@
 import { USE_MOCK } from '../config.js';
 import { http } from './http.js';
 import { db, wait } from '../mocks/db.js';
+import { STOCK_STATUS } from './inventory.js';
 
 export async function getDashboardStats({ range = '12m', groupBy = 'month' } = {}) {
   if (!USE_MOCK) return http.get('/admin/stats', { range, groupBy });
@@ -78,12 +79,35 @@ export async function getDashboardStats({ range = '12m', groupBy = 'month' } = {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, 6);
 
+  // Cảnh báo tồn kho (biến thể hết hàng hoặc tồn <= ngưỡng)
+  const lowStockItems = [];
+  products.filter((p) => p.trackStock).forEach((p) => {
+    const threshold = Number.isFinite(Number(p.lowStockThreshold)) ? Number(p.lowStockThreshold) : 5;
+    (p.sizes || []).forEach((sz) => {
+      const stock = Math.max(0, Number(sz.stock) || 0);
+      if (stock <= threshold) {
+        lowStockItems.push({
+          productId: p.id,
+          productName: p.name,
+          image: p.image,
+          sizeId: sz.id,
+          sizeLabel: sz.label,
+          stock,
+          threshold,
+          status: stock <= 0 ? STOCK_STATUS.OUT : STOCK_STATUS.LOW,
+        });
+      }
+    });
+  });
+  lowStockItems.sort((a, b) => a.stock - b.stock || a.productName.localeCompare(b.productName, 'vi'));
+
   return {
-    kpis: { revenue, orderCount, newCustomers, pendingCount },
+    kpis: { revenue, orderCount, newCustomers, pendingCount, lowStockCount: lowStockItems.length },
     chart,
     statusCounts,
     topProducts,
     recentOrders,
+    lowStockItems: lowStockItems.slice(0, 6),
   };
 }
 
