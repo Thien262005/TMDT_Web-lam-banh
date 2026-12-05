@@ -34,7 +34,7 @@
 .admin-nav button,
 .admin-sidebar-foot a,
 .admin-sidebar-foot button {
-  display: flex; align-items: center; gap: 0.65rem; min-height: 2.25rem; padding: 0 0.75rem;
+  display: flex; align-items: center; gap: 0.65rem; min-height: 2.125rem; padding: 0 0.75rem;
   border: 0; border-radius: var(--radius-field); background: transparent; color: var(--text);
   text-decoration: none; font-weight: 600; font-size: 0.875rem; white-space: nowrap; text-align: left; width: 100%;
   transition: background-color var(--ease);
@@ -67,7 +67,28 @@
 .admin-mobile-toggle { display: inline-grid; }
 .admin-desktop-toggle { display: none; }
 .admin-user-badge { display: none; max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (min-width: 40rem) { .admin-user-badge { display: inline-flex; } }
+.admin-role-badge { display: none; }
+@media (min-width: 40rem) { .admin-user-badge, .admin-role-badge { display: inline-flex; } }
+
+/* Thanh báo đang xem thử vai trò */
+.admin-preview-bar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3);
+  padding: var(--space-2) var(--space-6); background: #fdecc8; border-bottom: 1px solid #ecc983;
+  color: #5b3306; font-size: 0.875rem;
+}
+.admin-preview-bar > span { display: inline-flex; align-items: center; gap: var(--space-2); }
+
+/* Ma trận phân quyền */
+.perm-matrix th, .perm-matrix td { vertical-align: middle; }
+.perm-matrix .perm-group-row td {
+  background: var(--surface-soft); font-weight: 700; font-size: 0.8125rem;
+  text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); padding-block: 0.5rem;
+}
+.perm-matrix .perm-cell { text-align: center; width: 8rem; }
+.perm-matrix input[type='checkbox'] { width: 1.125rem; height: 1.125rem; accent-color: var(--primary); cursor: pointer; }
+.perm-matrix input[type='checkbox']:disabled { cursor: not-allowed; opacity: 0.6; }
+.perm-group-box { padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-field); background: var(--surface-soft); display: grid; gap: var(--space-2); }
+.perm-group-title { font-size: 0.8125rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.03em; }
 @media (min-width: 64rem) { .admin-mobile-toggle { display: none; } .admin-desktop-toggle { display: inline-grid; } }
 
 /* Drawer mobile admin bằng <dialog> */

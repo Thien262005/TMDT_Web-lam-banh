@@ -10,6 +10,7 @@ import {
   INVENTORY_REASONS,
 } from '../../services/inventory.js';
 import { adminListProducts } from '../../services/products.js';
+import { hasPermission } from '../../services/roles.js';
 import { escapeHtml, icon, qs } from '../../utils/dom.js';
 import { formatDateTime } from '../../utils/format.js';
 import { bindTableActions, openDialogWithFocus } from '../../utils/table-actions.js';
@@ -24,6 +25,7 @@ const REASON_BADGE = {
 
 const admin = initAdminLayout('Kho hàng');
 if (admin) {
+  const canAdjust = hasPermission(admin, 'inventory.adjust');
   const stockState = { q: '', status: 'all', sort: 'stock-asc' };
   const logState = { productId: '', reason: 'all', dateFrom: '', dateTo: '', page: 1, pageSize: 10 };
   let currentRows = [];
@@ -114,10 +116,12 @@ if (admin) {
                 <td data-label="Ngưỡng cảnh báo">${r.threshold}</td>
                 <td data-label="Trạng thái"><span class="badge ${badge.cls}">${escapeHtml(badge.label)}</span></td>
                 <td class="col-actions" data-label="Thao tác">
-                  <div class="row" style="gap:.375rem;flex-wrap:nowrap">
-                    <button type="button" class="btn btn-secondary btn-sm" data-action="import" data-id="${escapeHtml(rowKey)}">${icon('add', 'icon-sm')}Nhập thêm</button>
-                    <button type="button" class="btn btn-ghost btn-sm" data-action="adjust" data-id="${escapeHtml(rowKey)}">${icon('tune', 'icon-sm')}Điều chỉnh</button>
-                  </div>
+                  ${canAdjust
+                    ? `<div class="row" style="gap:.375rem;flex-wrap:nowrap">
+                        <button type="button" class="btn btn-secondary btn-sm" data-action="import" data-id="${escapeHtml(rowKey)}">${icon('add', 'icon-sm')}Nhập thêm</button>
+                        <button type="button" class="btn btn-ghost btn-sm" data-action="adjust" data-id="${escapeHtml(rowKey)}">${icon('tune', 'icon-sm')}Điều chỉnh</button>
+                      </div>`
+                    : '<span class="badge badge-gray">Chỉ xem</span>'}
                 </td>
               </tr>`;
           }).join('')}

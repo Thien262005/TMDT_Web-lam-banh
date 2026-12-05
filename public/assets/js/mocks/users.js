@@ -1,6 +1,9 @@
-// Mật khẩu mock: admin -> Admin@123 ; khách -> Khach@123 (ghi trong README)
+// Mật khẩu mock: admin -> Admin@123 ; nhân sự -> Staff@123 ; khách -> Khach@123
 export const users = [
   { id: 'u1', role: 'admin', fullName: 'Quản trị Tiệm Bánh Mây', email: 'admin@bakery.vn', phone: '0901234567', password: 'Admin@123', isLocked: false, createdAt: '2025-08-01', addresses: [] },
+  { id: 'u7', role: 'manager', fullName: 'Trần Quốc Huy', email: 'quanly@bakery.vn', phone: '0902345678', password: 'Staff@123', isLocked: false, createdAt: '2025-09-15', addresses: [] },
+  { id: 'u8', role: 'staff', fullName: 'Phạm Minh Thư', email: 'nhanvien@bakery.vn', phone: '0903456789', password: 'Staff@123', isLocked: false, createdAt: '2025-10-10', addresses: [] },
+  { id: 'u9', role: 'baker', fullName: 'Nguyễn Hoàng Long', email: 'tho@bakery.vn', phone: '0904567890', password: 'Staff@123', isLocked: false, createdAt: '2025-11-01', addresses: [] },
   {
     id: 'u2', role: 'customer', fullName: 'Nguyễn Thu Hà', email: 'khach@bakery.vn', phone: '0912345678', password: 'Khach@123', isLocked: false, createdAt: '2025-11-12',
     addresses: [

@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Phân quyền &amp; Vai trò | Tiệm Bánh Mây</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&family=Nunito+Sans:wght@400;600;700&subset=vietnamese&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0..1,0&display=block">
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+  <link rel="stylesheet" href="/assets/css/admin.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Bỏ qua, đến nội dung chính</a>
+  <div id="admin-shell">
+    <div id="admin-page-content" class="stack">
+      <div class="row" style="justify-content:space-between;align-items:flex-end">
+        <div>
+          <h1 style="font-size:2rem;margin:0">Phân quyền &amp; Vai trò</h1>
+          <p class="muted" style="margin:.25rem 0 0">Thiết lập vai trò nội bộ, ma trận quyền hạn và gán vai trò cho từng nhân sự cửa hàng.</p>
+        </div>
+        <div class="row">
+          <button type="button" class="btn btn-secondary" id="add-staff-btn"><span class="material-symbols-outlined icon-sm" aria-hidden="true">person_add</span>Thêm nhân sự</button>
+          <button type="button" class="btn btn-berry" id="add-role-btn"><span class="material-symbols-outlined icon-sm" aria-hidden="true">add_moderator</span>Thêm vai trò</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid" id="rbac-summary"></div>
+
+      <div class="card">
+        <div class="admin-tabs" role="tablist" aria-label="Quản lý phân quyền">
+          <button type="button" class="admin-tab" role="tab" id="tab-btn-roles" aria-selected="true" aria-controls="panel-roles">
+            <span class="material-symbols-outlined icon-sm" aria-hidden="true">shield_person</span>Vai trò &amp; Ma trận quyền
+          </button>
+          <button type="button" class="admin-tab" role="tab" id="tab-btn-staff" aria-selected="false" aria-controls="panel-staff">
+            <span class="material-symbols-outlined icon-sm" aria-hidden="true">badge</span>Nhân sự nội bộ
+          </button>
+        </div>
+
+        <section id="panel-roles" role="tabpanel" aria-labelledby="tab-btn-roles" class="stack">
+          <div>
+            <h2 style="font-size:1.125rem;margin:0 0 .75rem">Danh sách vai trò</h2>
+            <div class="table-wrap" id="roles-table"></div>
+          </div>
+
+          <div>
+            <div class="row" style="justify-content:space-between;margin-bottom:.75rem">
+              <div>
+                <h2 style="font-size:1.125rem;margin:0">Ma trận phân quyền</h2>
+                <p class="muted" style="margin:.125rem 0 0;font-size:.875rem">Bấm trực tiếp vào ô để bật/tắt quyền cho từng vai trò (Quản trị viên luôn giữ toàn quyền).</p>
+              </div>
+            </div>
+            <div class="table-wrap" id="perm-matrix"></div>
+          </div>
+        </section>
+
+        <section id="panel-staff" role="tabpanel" aria-labelledby="tab-btn-staff" hidden>
+          <div class="toolbar">
+            <div class="toolbar-filters">
+              <div class="field">
+                <label for="staff-q">Tìm nhân sự</label>
+                <input class="input" id="staff-q" type="search" placeholder="Tên, email, SĐT...">
+              </div>
+              <div class="field">
+                <label for="staff-role">Vai trò</label>
+                <select class="select" id="staff-role"><option value="all">Tất cả vai trò</option></select>
+              </div>
+              <div class="field">
+                <label for="staff-status">Trạng thái</label>
+                <select class="select" id="staff-status">
+                  <option value="all">Tất cả</option>
+                  <option value="active">Đang hoạt động</option>
+                  <option value="locked">Đang bị khoá</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <p class="muted" style="margin:0 0 .75rem;font-size:.875rem">Mật khẩu mặc định của các tài khoản nhân sự mẫu là <strong>Staff@123</strong>. Bạn cũng có thể bấm nút <strong>Thử vai trò</strong> để xem ngay giao diện quản trị dưới góc nhìn của nhân sự đó.</p>
+          <div class="table-wrap" id="staff-table"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hộp thoại Thêm / Sửa vai trò -->
+  <dialog id="role-dialog" aria-labelledby="role-dialog-title" style="max-width:min(42rem,94vw)">
+    <div class="dialog-body">
+      <h2 id="role-dialog-title" style="font-size:1.375rem">Thêm vai trò mới</h2>
+      <div id="role-form-alert" class="alert alert-error" role="alert" hidden style="margin-top:.75rem"></div>
+      <form id="role-form" novalidate style="margin-top:1rem">
+        <input type="hidden" name="originalCode">
+        <input type="hidden" name="isEdit" value="0">
+        <div class="form-row cols-2">
+          <div class="field">
+            <label for="rf-name">Tên vai trò</label>
+            <input class="input" id="rf-name" name="name" type="text" maxlength="60" placeholder="Ví dụ: Thu ngân, Marketing">
+            <p class="field-error" id="rf-name-error" role="alert"></p>
+          </div>
+          <div class="field">
+            <label for="rf-code">Mã vai trò</label>
+            <input class="input" id="rf-code" name="code" type="text" maxlength="40" placeholder="tự tạo từ tên">
+            <p class="field-error" id="rf-code-error" role="alert"></p>
+          </div>
+        </div>
+        <div class="form-row cols-2">
+          <div class="field">
+            <label for="rf-desc">Mô tả trách nhiệm</label>
+            <input class="input" id="rf-desc" name="description" type="text" maxlength="160" placeholder="Mô tả ngắn gọn công việc của vai trò">
+          </div>
+          <div class="field">
+            <label for="rf-badge">Màu huy hiệu</label>
+            <select class="select" id="rf-badge" name="badge">
+              <option value="badge-green">Xanh lá</option>
+              <option value="badge-amber">Vàng ấm</option>
+              <option value="badge-berry">Đỏ dâu</option>
+              <option value="badge-gray">Xám trung tính</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <div class="row" style="justify-content:space-between;margin-bottom:.5rem">
+            <label style="margin:0">Quyền hạn được cấp</label>
+            <button type="button" class="btn btn-ghost btn-sm" id="rf-toggle-all">Chọn tất cả</button>
+          </div>
+          <div id="rf-perms-box" class="stack" style="gap:.625rem"></div>
+          <p class="field-error" id="rf-perms-error" role="alert"></p>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-secondary" id="rf-cancel">Huỷ</button>
+          <button type="submit" class="btn btn-berry">Lưu vai trò</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Hộp thoại Thêm nhân sự nội bộ -->
+  <dialog id="staff-dialog" aria-labelledby="staff-dialog-title" style="max-width:min(34rem,94vw)">
+    <div class="dialog-body">
+      <h2 id="staff-dialog-title" style="font-size:1.375rem">Thêm tài khoản nhân sự</h2>
+      <div id="staff-form-alert" class="alert alert-error" role="alert" hidden style="margin-top:.75rem"></div>
+      <form id="staff-form" novalidate style="margin-top:1rem">
+        <div class="field">
+          <label for="sf-name">Họ và tên</label>
+          <input class="input" id="sf-name" name="fullName" type="text" maxlength="80" placeholder="Nguyễn Văn A">
+          <p class="field-error" id="sf-name-error" role="alert"></p>
+        </div>
+        <div class="form-row cols-2">
+          <div class="field">
+            <label for="sf-email">Email đăng nhập</label>
+            <input class="input" id="sf-email" name="email" type="email" maxlength="100" placeholder="ten@bakery.vn">
+            <p class="field-error" id="sf-email-error" role="alert"></p>
+          </div>
+          <div class="field">
+            <label for="sf-phone">Số điện thoại</label>
+            <input class="input" id="sf-phone" name="phone" type="tel" maxlength="15" placeholder="0901234567">
+            <p class="field-error" id="sf-phone-error" role="alert"></p>
+          </div>
+        </div>
+        <div class="form-row cols-2">
+          <div class="field">
+            <label for="sf-role">Vai trò</label>
+            <select class="select" id="sf-role" name="role"></select>
+          </div>
+          <div class="field">
+            <label for="sf-pass">Mật khẩu tạm</label>
+            <input class="input" id="sf-pass" name="password" type="text" maxlength="64" value="Staff@123">
+            <p class="field-error" id="sf-pass-error" role="alert"></p>
+          </div>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-secondary" id="sf-cancel">Huỷ</button>
+          <button type="submit" class="btn btn-berry">Tạo nhân sự</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <script type="module" src="/assets/js/pages/admin/roles.js"></script>
+</body>
+</html>

@@ -37,7 +37,7 @@ function searchFormHtml(id) {
 
 function accountLink(user) {
   if (!user) return { href: '/dang-nhap', label: 'Đăng nhập', icon: 'person' };
-  return { href: user.role === 'admin' ? '/admin' : '/tai-khoan', label: 'Tài khoản của ' + user.fullName, icon: 'account_circle' };
+  return { href: user.role !== 'customer' ? '/admin' : '/tai-khoan', label: 'Tài khoản của ' + user.fullName, icon: 'account_circle' };
 }
 
 function headerHtml() {
@@ -51,7 +51,7 @@ function headerHtml() {
   const mobileNav = ['<a href="/"' + (isCurrent('') ? ' aria-current="page"' : '') + '>' + icon('home') + 'Trang chủ</a>']
     .concat(NAV_LINKS.map((link) => `<a href="${link.href}"${link.highlight ? ' class="nav-highlight"' : ''}${isCurrent(link.href) ? ' aria-current="page"' : ''}>${icon(link.highlight ? 'brush' : 'cake')}${link.label}</a>`))
     .concat(['<a href="/don-hang">' + icon('receipt_long') + 'Đơn hàng của tôi</a>'])
-    .concat(user && user.role === 'admin' ? ['<a href="/admin">' + icon('dashboard') + 'Trang quản trị</a>'] : [])
+    .concat(user && user.role !== 'customer' ? ['<a href="/admin">' + icon('dashboard') + 'Trang quản trị</a>'] : [])
     .concat([user ? '<a href="#" data-logout>' + icon('logout') + 'Đăng xuất</a>' : '<a href="/dang-nhap">' + icon('login') + 'Đăng nhập / Đăng ký</a>'])
     .join('');
 

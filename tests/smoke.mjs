@@ -10,6 +10,13 @@ globalThis.localStorage = {
   removeItem: (k) => { delete storageData[k]; },
   clear: () => { Object.keys(storageData).forEach((k) => delete storageData[k]); },
 };
+const sessionData = {};
+globalThis.sessionStorage = {
+  getItem: (k) => (Object.prototype.hasOwnProperty.call(sessionData, k) ? sessionData[k] : null),
+  setItem: (k, v) => { sessionData[k] = String(v); },
+  removeItem: (k) => { delete sessionData[k]; },
+  clear: () => { Object.keys(sessionData).forEach((k) => delete sessionData[k]); },
+};
 globalThis.window = { dispatchEvent() {} };
 globalThis.CustomEvent = class CustomEvent { constructor(type) { this.type = type; } };
 
@@ -47,6 +54,7 @@ const authSvc = await import('../public/assets/js/services/auth.js');
 const settingsSvc = await import('../public/assets/js/services/settings.js');
 const invSvc = await import('../public/assets/js/services/inventory.js');
 const chatSvc = await import('../public/assets/js/services/chat.js');
+const rolesSvc = await import('../public/assets/js/services/roles.js');
 
 // 1. CRUD sản phẩm + tìm kiếm + lọc + phân trang
 let tempProductId = '';
@@ -283,7 +291,52 @@ await test('Giới hạn bánh làm theo đơn mỗi ngày: chặn ngày đã k�
   assert.ok(aiCust.reply.toLowerCase().includes('hết hàng'));
 });
 
-// 10. Giả lập F5 (nạp lại module với cùng localStorage)
+// 10. Phân quyền & Vai trò (RBAC)
+await test('Phân quyền RBAC: vai trò mặc định, CRUD vai trò, ma trận quyền và nhân sự', async () => {
+  // Đăng nhập bằng admin để kiểm tra guard chống tự sửa/khoá chính mình
+  await authSvc.login('admin@bakery.vn', 'Admin@123');
+  const roles = await rolesSvc.adminListRoles();
+  assert.ok(roles.length >= 4);
+  assert.equal(rolesSvc.hasPermission({ role: 'baker' }, 'inventory.adjust'), true);
+  assert.equal(rolesSvc.hasPermission({ role: 'staff' }, 'inventory.adjust'), false);
+  assert.equal(rolesSvc.hasPermission({ role: 'baker' }, 'roles.manage'), false);
+  assert.equal(rolesSvc.getDefaultAdminPath({ role: 'baker' }), '/admin/don-hang');
+
+  // Chặn xoá vai trò hệ thống hoặc đang có nhân sự
+  await expectError(() => rolesSvc.adminDeleteRole('admin'), 'SYSTEM_ROLE');
+  await expectError(() => rolesSvc.adminDeleteRole('staff'), 'ROLE_IN_USE');
+
+  // Tạo vai trò mới, bật/tắt quyền, gán cho nhân sự mới, rồi dọn sạch
+  const created = await rolesSvc.adminSaveRole({
+    name: 'Thu ngân',
+    description: 'Kiểm soát đơn và thanh toán.',
+    badge: 'badge-green',
+    permissions: ['dashboard.view', 'orders.view'],
+  });
+  assert.equal(created.code, 'thu_ngan');
+
+  const toggled = await rolesSvc.adminToggleRolePermission('thu_ngan', 'orders.update');
+  assert.ok(toggled.permissions.includes('orders.update'));
+
+  const newStaff = await rolesSvc.adminCreateStaff({
+    fullName: 'Lê Thu Ngân',
+    email: 'thungan.smoke@bakery.vn',
+    phone: '0909998877',
+    password: 'Staff@123',
+    role: 'thu_ngan',
+  });
+  await expectError(() => rolesSvc.adminDeleteRole('thu_ngan'), 'ROLE_IN_USE');
+
+  // Đổi vai trò nhân sự sang staff rồi xoá vai trò thu_ngan
+  await rolesSvc.adminAssignUserRole(newStaff.id, 'staff');
+  await rolesSvc.adminDeleteRole('thu_ngan');
+
+  // Chặn tự khoá hoặc tự đổi vai trò chính mình (u1)
+  await expectError(() => rolesSvc.adminAssignUserRole('u1', 'manager'), 'CANNOT_CHANGE_SELF');
+  await expectError(() => rolesSvc.adminToggleStaffLock('u1'), 'CANNOT_LOCK_SELF');
+});
+
+// 11. Giả lập F5 (nạp lại module với cùng localStorage)
 await test('Dữ liệu tồn kho và cài đặt lưu bền trong localStorage sau khi nạp lại (F5)', async () => {
   const reloadedSettings = await import('../public/assets/js/services/settings.js?reload=1');
   const reloadedInv = await import('../public/assets/js/services/inventory.js?reload=1');

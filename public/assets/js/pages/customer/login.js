@@ -1,6 +1,7 @@
 // login.js – trang đăng nhập
 import { initLayout } from '../../components/layout.js';
 import { login, getCurrentUser } from '../../services/auth.js';
+import { isStaffRole, getDefaultAdminPath } from '../../services/roles.js';
 import { qs, qsa, getQueryParam } from '../../utils/dom.js';
 import { validateEmail, validateRequired, validateForm, attachLiveValidation } from '../../utils/validate.js';
 
@@ -15,7 +16,7 @@ function safeNextUrl() {
 
 const existing = getCurrentUser();
 if (existing) {
-  window.location.replace(safeNextUrl() || (existing.role === 'admin' ? '/admin' : '/tai-khoan'));
+  window.location.replace(safeNextUrl() || (isStaffRole(existing.role) ? getDefaultAdminPath(existing) : '/tai-khoan'));
 }
 
 const form = qs('#login-form');
@@ -35,7 +36,7 @@ form.addEventListener('submit', async (event) => {
   try {
     const user = await login(form.elements.email.value.trim(), form.elements.password.value);
     const next = safeNextUrl();
-    window.location.href = next || (user.role === 'admin' ? '/admin' : '/tai-khoan');
+    window.location.href = next || (isStaffRole(user.role) ? getDefaultAdminPath(user) : '/tai-khoan');
   } catch (error) {
     alertBox.textContent = error.message;
     alertBox.hidden = false;

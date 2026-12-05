@@ -27,7 +27,7 @@ export function getCurrentUser() {
 
 export function isAdmin() {
   const user = getCurrentUser();
-  return !!user && user.role === 'admin';
+  return !!user && user.role !== 'customer';
 }
 
 // Kiểm tra đăng nhập khi vào trang cần tài khoản
@@ -92,6 +92,7 @@ export async function logout() {
     tokenStore.clear();
   }
   localStorage.removeItem(SESSION_KEY);
+  sessionStorage.removeItem('tbm_impersonate_origin');
 }
 
 export async function requestPasswordReset(email) {

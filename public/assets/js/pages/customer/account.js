@@ -12,7 +12,7 @@ initLayout();
 let user = requireAuth();
 if (user) {
   qs('#account-welcome').textContent = `Xin chào, ${user.fullName} (${user.email})`;
-  if (user.role === 'admin') {
+  if (user.role !== 'customer') {
     const logoutBtn = qs('#account-logout');
     if (logoutBtn) {
       logoutBtn.insertAdjacentHTML('beforebegin', `<a href="/admin">${icon('dashboard', 'icon-sm')}Trang quản trị</a>`);
