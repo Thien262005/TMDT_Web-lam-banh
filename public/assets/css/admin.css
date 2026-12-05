@@ -57,7 +57,11 @@
   padding: var(--space-2) var(--space-4); background: var(--surface); border-bottom: 1px solid var(--border);
 }
 @media (min-width: 48rem) { .admin-topbar { padding-inline: var(--space-6); } }
-.admin-content { flex: 1; min-width: 0; padding: var(--space-5) var(--space-4); max-width: 90rem; width: 100%; margin-inline: auto; }
+.admin-content {
+  flex: 1; min-width: 0; padding: var(--space-5) var(--space-4);
+  max-width: 90rem; width: 100%; margin-inline: auto;
+  display: flex; flex-direction: column; gap: var(--space-5);
+}
 @media (min-width: 48rem) { .admin-content { padding: var(--space-5) var(--space-6); } }
 
 .admin-mobile-toggle { display: inline-grid; }

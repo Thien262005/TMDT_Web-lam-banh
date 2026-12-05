@@ -73,6 +73,7 @@ export function initAdminLayout(pageTitle = 'Quản trị') {
   const shell = qs('#admin-shell');
   const mainContent = qs('#admin-page-content');
   const contentHtml = mainContent ? mainContent.innerHTML : '';
+  const contentClass = mainContent && mainContent.className ? ' ' + mainContent.className.trim() : '';
 
   shell.className = 'admin-shell' + (collapsed ? ' is-collapsed' : '');
   shell.innerHTML = `
@@ -105,7 +106,7 @@ export function initAdminLayout(pageTitle = 'Quản trị') {
           <span class="badge admin-user-badge">${escapeHtml(user.fullName)}</span>
         </div>
       </header>
-      <main id="main" tabindex="-1" class="admin-content"></main>
+      <main id="main" tabindex="-1" class="admin-content${escapeHtml(contentClass)}"></main>
     </div>
 
     <dialog class="admin-mobile-drawer" id="admin-mobile-dialog" aria-label="Menu quản trị">
