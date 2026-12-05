@@ -3,3 +3,45 @@
 - 3 ảnh `banh-kem-socola.jpg`, `banh-cuoi-vang-trang.jpg`, `tiramisu.jpg`: ảnh do AI tạo (Google Gemini image model), không có tác giả bên thứ ba. Có thể thay bằng ảnh thật.
 - Các ảnh còn lại chưa có file: web tự hiển thị khung placeholder trung tính (nền kem + icon bánh). Muốn thêm ảnh, ghi đè file cùng tên (xem danh sách trong `docs/image-list.md`: tên file, tỉ lệ, kích thước, từ khóa tìm).
 - Nếu dùng ảnh Unsplash/Pexels, ghi bổ sung theo mẫu: `tên-file.jpg – tác giả – URL gốc – giấy phép`.
+- hero.jpg: Photo by Yelena from Pexels on Pexels - https://www.pexels.com/photo/cake-stands-in-a-bakery-10507819/
+- custom-cake.jpg: Photo by Busenur Demirkan on Pexels - https://www.pexels.com/photo/elegant-birthday-cake-with-gold-crown-decoration-33695614/
+- banner-uu-dai.jpg: Photo by James Collington on Pexels - https://www.pexels.com/photo/assorted-pastries-in-bakery-display-case-31132630/
+- banh-kem-dau-tay.jpg: Photo by solod_sha Content creator on Pexels - https://www.pexels.com/photo/cake-with-cream-topped-with-sliced-strawberries-7664101/
+- banh-kem-dau-tay-2.jpg: Photo by Clayton de Araujo on Pexels - https://www.pexels.com/photo/close-up-of-a-slice-of-cake-with-cream-and-strawberries-15228657/
+- banh-kem-dau-tay-3.jpg: Photo by Christine  Cleireny on Pexels - https://www.pexels.com/photo/delicious-strawberry-dessert-on-elegant-plate-35403886/
+- banh-kem-socola-2.jpg: Photo by zeynep uluç on Pexels - https://www.pexels.com/photo/rich-chocolate-cake-slice-with-drizzle-topping-28402363/
+- banh-kem-socola-3.jpg: Photo by Amine Kübranur Çakıroğlu on Pexels - https://www.pexels.com/photo/luxurious-chocolate-cake-with-gold-leaf-38689701/
+- banh-sinh-nhat-hoa-qua.jpg: Photo by Valeria Boltneva on Pexels - https://www.pexels.com/photo/assorted-fruits-on-top-of-the-cake-9553705/
+- banh-sinh-nhat-hoa-qua-2.jpg: Photo by Felicity Tai on Pexels - https://www.pexels.com/photo/hand-over-cake-with-fruit-7966511/
+- banh-sinh-nhat-hoa-qua-3.jpg: Photo by Rahib Yaqubov on Pexels - https://www.pexels.com/photo/fruit-on-cake-17939222/
+- banh-cuoi-ba-tang.jpg: Photo by Ruxanda Scutelnic on Pexels - https://www.pexels.com/photo/elegant-three-tier-white-wedding-cake-with-flowers-28259731/
+- banh-cuoi-ba-tang-2.jpg: Photo by Avonne Stalling on Pexels - https://www.pexels.com/photo/close-up-shot-of-a-wedding-cake-6392782/
+- banh-cuoi-ba-tang-3.jpg: Photo by Jonathan Borba on Pexels - https://www.pexels.com/photo/elegant-floral-wedding-cakes-with-greenery-29051739/
+- banh-cuoi-vang-trang-2.jpg: Photo by Jonathan Borba on Pexels - https://www.pexels.com/photo/white-wedding-cake-19869787/
+- banh-cuoi-vang-trang-3.jpg: Photo by Edanur Sonkaya on Pexels - https://www.pexels.com/photo/display-of-elegant-bride-to-be-cake-17352900/
+- tiramisu-2.jpg: Photo by Ervasa on Pexels - https://www.pexels.com/photo/delicious-tiramisu-dessert-in-glass-cups-35135510/
+- tiramisu-3.jpg: Photo by Pervane Mustafa27 on Pexels - https://www.pexels.com/photo/cream-cake-with-coffee-18454369/
+- cheesecake-chanh-day.jpg: Photo by Lara on Pexels - https://www.pexels.com/photo/passion-fruit-cake-on-ceramic-plate-10141891/
+- cheesecake-chanh-day-2.jpg: Photo by SHVETS production on Pexels - https://www.pexels.com/photo/fruit-on-brown-wooden-tray-7195162/
+- cheesecake-chanh-day-3.jpg: Photo by Nadin Sh on Pexels - https://www.pexels.com/photo/a-sliced-cheesecake-with-fruits-on-top-12266608/
+- mousse-xoai.jpg: Photo by Anna Sovi on Pexels - https://www.pexels.com/photo/close-up-shot-of-a-russian-dessert-9708317/
+- mousse-xoai-2.jpg: Photo by 세훈 예 on Pexels - https://www.pexels.com/photo/elegant-mini-charlotte-cakes-with-fruit-toppings-31899739/
+- mousse-xoai-3.jpg: Photo by Anna Tukhfatullina Food Photographer/Stylist on Pexels - https://www.pexels.com/photo/delicious-caramel-glazed-cake-on-stand-2688948/
+- croissant-bo.jpg: Photo by Raymond Petrik on Pexels - https://www.pexels.com/photo/delicious-croissant-with-butter-and-jam-31079905/
+- croissant-bo-2.jpg: Photo by Muhammad Fawdy on Pexels - https://www.pexels.com/photo/close-of-photo-of-croissants-13425794/
+- croissant-bo-3.jpg: Photo by Vitaly Gorbachev on Pexels - https://www.pexels.com/photo/baked-breads-on-woven-baskets-12540654/
+- brioche-sua-tuoi.jpg: Photo by Ilaria M on Pexels - https://www.pexels.com/photo/a-loaf-of-bread-7884507/
+- brioche-sua-tuoi-2.jpg: Photo by UngBichNgoc on Pixabay - https://pixabay.com/photos/bread-cake-food-sweet-bakery-7133635/
+- brioche-sua-tuoi-3.jpg: Photo by Ramon Hernandez on Pexels - https://www.pexels.com/photo/pile-of-sweet-pastry-17399997/
+- cupcake-vani-hoa-hong.jpg: Photo by Dwi Rizqi F on Pexels - https://www.pexels.com/photo/elegant-pink-cupcakes-with-floral-decoration-35889751/
+- cupcake-vani-hoa-hong-2.jpg: Photo by Betül Aydın on Pexels - https://www.pexels.com/photo/colorful-floral-cupcakes-with-icing-designs-37175956/
+- cupcake-vani-hoa-hong-3.jpg: Photo by Verda Yiğit on Pexels - https://www.pexels.com/photo/colorful-cupcakes-with-heart-decorations-33404152/
+- cupcake-socola-hat-phi.jpg: Photo by Jonathan Borba on Pexels - https://www.pexels.com/photo/decadent-chocolate-dessert-with-ferrero-rocher-28857431/
+- cupcake-socola-hat-phi-2.jpg: Photo by Tina Nord on Pexels - https://www.pexels.com/photo/close-up-photo-of-chocolate-cupcake-1775285/
+- cupcake-socola-hat-phi-3.jpg: Photo by Skyler Ewing on Pexels - https://www.pexels.com/photo/a-close-up-shot-of-a-person-putting-sprinkles-on-a-chocolate-cupcake-9295337/
+- banh-giang-sinh-log.jpg: Photo by bynamnamnam on Pexels - https://www.pexels.com/photo/festive-chocolate-yule-log-with-holiday-decor-34802142/
+- banh-giang-sinh-log-2.jpg: Photo by la-fontaine on Pixabay - https://pixabay.com/photos/christmas-cake-suites-food-1042162/
+- banh-giang-sinh-log-3.jpg: Photo by Tatiane Herder on Pexels - https://www.pexels.com/photo/a-close-up-on-a-muffin-on-table-decorated-in-christmas-style-with-christmas-decorations-and-lights-in-background-10530446/
+- banh-tet-hoa-mai.jpg: Photo by 光术 山影 on Pexels - https://www.pexels.com/photo/festive-table-with-assorted-traditional-treats-35697095/
+- banh-tet-hoa-mai-2.jpg: Photo by Ssümçiğ on Pexels - https://www.pexels.com/photo/decorative-floral-cake-with-yellow-flowers-34290237/
+- banh-tet-hoa-mai-3.jpg: Photo by Ab  Pixels on Pexels - https://www.pexels.com/photo/chic-20th-birthday-celebration-cake-32619766/
