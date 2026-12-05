@@ -81,6 +81,5 @@ Thư mục [`database/`](./database/README.md) chứa toàn bộ thiết kế CS
 
 ## Quy ước kỹ thuật
 
-- Icon: chỉ dùng Google Material Symbols qua `<span class="material-symbols-outlined" aria-hidden="true">ten_icon</span>` (không dùng emoji hay SVG dán tay).
 - Bảo mật XSS: mọi dữ liệu nhập vào đều đi qua `escapeHtml()` hoặc `.textContent`.
 - Commit theo chuẩn Conventional Commits bằng tiếng Anh.
