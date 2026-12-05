@@ -69,6 +69,16 @@ Lý do: tách bạch rõ tầng **Giao diện (`pages/`, `components/`)** với 
 2. Backend cài đặt các endpoint JSON theo tài liệu `docs/api-contract.md` (thư mục `docs/` không nằm trong git, gửi riêng cho thành viên BE).
 3. Khi chạy trên Express, thêm `app.use(express.static('public'))` và ánh xạ các đường dẫn động (`/banh-kem/*`, `/san-pham/*`, `/don-hang/*`, `/dat-hang-thanh-cong/*`, `/admin/don-hang/*`, `/admin/khach-hang/*`) về file `index.html` tương ứng giống `server.js`.
 
+## Cơ sở dữ liệu (MySQL 8.0)
+
+Thư mục [`database/`](./database/README.md) chứa toàn bộ thiết kế CSDL MySQL 8.0 chuẩn 3NF cho nhóm Backend:
+- `database/01_schema.sql` — 25 bảng InnoDB `utf8mb4_unicode_ci` kèm khoá ngoại, `CHECK` và chỉ mục.
+- `database/02_seed.sql` — dữ liệu mẫu khớp Frontend (6 danh mục, 14 bánh, 38 tuỳ chọn thiết kế bánh, 6 tài khoản có hash bcrypt, 16 đơn hàng, 5 mã giảm giá, 29 đánh giá, banner, cài đặt).
+- `database/03_views.sql` — 5 view báo cáo và tài khoản chỉ đọc `ai_readonly` cho trợ lý AI Admin.
+- `database/04_demo_history.sql` — (tuỳ chọn) 300 đơn hàng lịch sử 12 tháng cho biểu đồ và AI phân tích.
+- `database/queries.sql` — bộ câu truy vấn mẫu dùng prepared statement (`?`) cho Backend Node.js.
+- Xem hướng dẫn nạp file, sơ đồ ERD và từ điển dữ liệu đầy đủ tại [`database/README.md`](./database/README.md).
+
 ## Quy ước kỹ thuật
 
 - Icon: chỉ dùng Google Material Symbols qua `<span class="material-symbols-outlined" aria-hidden="true">ten_icon</span>` (không dùng emoji hay SVG dán tay).
