@@ -72,9 +72,9 @@ Lý do: tách bạch rõ tầng **Giao diện (`pages/`, `components/`)** với 
 ## Cơ sở dữ liệu (MySQL 8.0)
 
 Thư mục [`database/`](./database/README.md) chứa toàn bộ thiết kế CSDL MySQL 8.0 chuẩn 3NF cho nhóm Backend:
-- `database/01_schema.sql` — 25 bảng InnoDB `utf8mb4_unicode_ci` kèm khoá ngoại, `CHECK` và chỉ mục.
-- `database/02_seed.sql` — dữ liệu mẫu khớp Frontend (6 danh mục, 14 bánh, 38 tuỳ chọn thiết kế bánh, 6 tài khoản có hash bcrypt, 16 đơn hàng, 5 mã giảm giá, 29 đánh giá, banner, cài đặt).
-- `database/03_views.sql` — 5 view báo cáo và tài khoản chỉ đọc `ai_readonly` cho trợ lý AI Admin.
+- `database/01_schema.sql` — 26 bảng InnoDB `utf8mb4_unicode_ci` kèm khoá ngoại, `CHECK`, tồn kho (`inventory_movements`) và chỉ mục.
+- `database/02_seed.sql` — dữ liệu mẫu khớp Frontend (6 danh mục, 14 bánh, tồn kho theo size, nhật ký kho, 38 tuỳ chọn thiết kế bánh, 6 tài khoản có hash bcrypt, 16 đơn hàng, 5 mã giảm giá, 29 đánh giá, banner, cài đặt).
+- `database/03_views.sql` — 7 view báo cáo (gồm `v_low_stock`, `v_custom_cake_load_daily`) và tài khoản chỉ đọc `ai_readonly` cho trợ lý AI Admin.
 - `database/04_demo_history.sql` — (tuỳ chọn) 300 đơn hàng lịch sử 12 tháng cho biểu đồ và AI phân tích.
 - `database/queries.sql` — bộ câu truy vấn mẫu dùng prepared statement (`?`) cho Backend Node.js.
 - Xem hướng dẫn nạp file, sơ đồ ERD và từ điển dữ liệu đầy đủ tại [`database/README.md`](./database/README.md).

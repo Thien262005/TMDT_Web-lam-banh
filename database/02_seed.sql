@@ -56,21 +56,21 @@ INSERT INTO flavors (id, slug, name) VALUES
   (8, 'hoa-qua', 'Hoa quả');
 
 -- 5. SẢN PHẨM BÁNH (14 sản phẩm khớp mocks/catalog.js; rating/review_count/sold_count đồng bộ cuối file)
-INSERT INTO products (id, category_id, flavor_id, slug, name, short_description, description, base_price, original_price, is_bestseller, is_new, is_active, rating_avg, review_count, sold_count, seo_title, seo_description, created_at) VALUES
-  (1, 1, 3, 'banh-kem-dau-tay-tuoi', 'Bánh kem dâu tây tươi', 'Cốt bông lan mềm, kem tươi béo nhẹ và dâu tây Đà Lạt phủ kín mặt bánh.', 'Bánh được làm từ bông lan trứng gà, kem tươi ít ngọt và dâu tây Đà Lạt chọn lọc mỗi sáng. Phần nhân là mứt dâu tự nấu, chua nhẹ cân bằng vị béo. Bánh dùng ngon nhất trong 24 giờ, bảo quản ngăn mát 2–6°C.', 420000, 480000, 1, 0, 1, 0.00, 0, 0, 'Bánh kem dâu tây tươi | Tiệm Bánh Mây', 'Cốt bông lan mềm, kem tươi béo nhẹ và dâu tây Đà Lạt phủ kín mặt bánh.', '2026-02-10 08:00:00'),
-  (2, 1, 2, 'banh-kem-socola-ganache', 'Bánh kem socola ganache', 'Socola đen Bỉ 55%, ganache bóng mịn và vàng lá ăn được.', 'Ba lớp cốt socola ẩm xen kem ganache từ socola đen 55%, phủ mặt gương bóng và điểm vàng lá ăn được. Vị đậm, hậu đắng nhẹ, hợp người thích ít ngọt.', 460000, NULL, 1, 0, 1, 0.00, 0, 0, 'Bánh kem socola ganache | Tiệm Bánh Mây', 'Socola đen Bỉ 55%, ganache bóng mịn và vàng lá ăn được.', '2026-01-18 08:00:00'),
-  (3, 1, 8, 'banh-sinh-nhat-hoa-qua-nhiet-doi', 'Bánh hoa quả nhiệt đới', 'Kiwi, xoài, việt quất tươi trên nền kem sữa thanh mát.', 'Bánh nhẹ, thanh, phù hợp mùa nóng. Hoa quả được thay đổi theo mùa để luôn tươi và đúng vị.', 390000, NULL, 0, 1, 1, 0.00, 0, 0, 'Bánh hoa quả nhiệt đới | Tiệm Bánh Mây', 'Kiwi, xoài, việt quất tươi trên nền kem sữa thanh mát.', '2026-11-02 08:00:00'),
-  (4, 2, 1, 'banh-cuoi-ba-tang-hoa-tuoi', 'Bánh cưới ba tầng hoa tươi', 'Ba tầng trắng tinh khôi, trang trí hoa tươi theo tông váy cô dâu.', 'Mỗi tầng một hương vị (vani, chanh dây, socola) để khách mời đều có lựa chọn. Hoa tươi được cắm theo tông màu bạn chọn. Cần đặt trước tối thiểu 5 ngày.', 3200000, NULL, 0, 0, 1, 0.00, 0, 0, 'Bánh cưới ba tầng hoa tươi | Tiệm Bánh Mây', 'Ba tầng trắng tinh khôi, trang trí hoa tươi theo tông váy cô dâu.', '2025-12-05 08:00:00'),
-  (5, 2, 1, 'banh-cuoi-vang-trang-hai-tang', 'Bánh cưới trắng vàng hai tầng', 'Hai tầng tối giản, điểm ngọc trai đường và viền vàng.', 'Thiết kế tối giản sang trọng cho lễ cưới nhỏ hoặc kỷ niệm ngày cưới. Phủ kem bơ mịn, trang trí ngọc trai đường và viền vàng ăn được.', 2100000, 2400000, 0, 0, 1, 0.00, 0, 0, 'Bánh cưới trắng vàng hai tầng | Tiệm Bánh Mây', 'Hai tầng tối giản, điểm ngọc trai đường và viền vàng.', '2026-03-01 08:00:00'),
-  (6, 3, 6, 'tiramisu-cafe-y', 'Tiramisu cà phê Ý', 'Mascarpone mịn, ladyfinger thấm espresso, phủ bột cacao.', 'Công thức Ý truyền thống, không dùng rượu. Mỗi phần 140g, có thể đặt nguyên khay 20 cm.', 95000, NULL, 1, 0, 1, 0.00, 0, 0, 'Tiramisu cà phê Ý | Tiệm Bánh Mây', 'Mascarpone mịn, ladyfinger thấm espresso, phủ bột cacao.', '2025-10-12 08:00:00'),
-  (7, 3, 5, 'cheesecake-chanh-day', 'Cheesecake chanh dây', 'Phô mai mịn, đế bánh quy bơ và lớp sốt chanh dây chua thanh.', 'Cheesecake không nướng, kết cấu mịn tan. Sốt chanh dây nấu từ trái tươi, không chất tạo màu.', 380000, NULL, 1, 0, 1, 0.00, 0, 0, 'Cheesecake chanh dây | Tiệm Bánh Mây', 'Phô mai mịn, đế bánh quy bơ và lớp sốt chanh dây chua thanh.', '2025-11-20 08:00:00'),
-  (8, 3, 4, 'mousse-xoai-guong', 'Mousse xoài mặt gương', 'Xoài cát Hòa Lộc xay nhuyễn, phủ gương vàng óng.', 'Mousse xoài nhẹ như mây trên đế cookie giòn. Dùng lạnh để có vị ngon nhất.', 410000, NULL, 0, 1, 1, 0.00, 0, 0, 'Mousse xoài mặt gương | Tiệm Bánh Mây', 'Xoài cát Hòa Lộc xay nhuyễn, phủ gương vàng óng.', '2026-10-25 08:00:00'),
-  (9, 4, 7, 'croissant-bo-phap', 'Croissant bơ Pháp', 'Ba mươi hai lớp bơ, vỏ giòn rụm, ruột mềm thơm.', 'Dùng bơ lạt nhập khẩu, ủ bột 24 giờ. Nướng mới từ 6 giờ sáng mỗi ngày.', 38000, NULL, 1, 0, 1, 0.00, 0, 0, 'Croissant bơ Pháp | Tiệm Bánh Mây', 'Ba mươi hai lớp bơ, vỏ giòn rụm, ruột mềm thơm.', '2025-09-01 08:00:00'),
-  (10, 4, 7, 'brioche-sua-tuoi', 'Brioche sữa tươi', 'Ổ bánh mì mềm xốp, thơm sữa, hợp ăn sáng với mứt.', 'Bột nhào với sữa tươi và bơ, nướng ổ nhỏ 250g. Giữ mềm 2 ngày trong túi kín.', 65000, NULL, 0, 0, 1, 0.00, 0, 0, 'Brioche sữa tươi | Tiệm Bánh Mây', 'Ổ bánh mì mềm xốp, thơm sữa, hợp ăn sáng với mứt.', '2025-10-30 08:00:00'),
-  (11, 5, 1, 'cupcake-vani-hoa-hong', 'Cupcake vani hoa hồng', 'Bánh nhỏ xinh với hoa kem bơ bắt tay từng cánh.', 'Cốt vani mềm, kem bơ Thụy Sĩ ít ngọt, bắt hoa hồng thủ công. Đặt hộp 6 hoặc 12 cái làm quà.', 45000, NULL, 1, 0, 1, 0.00, 0, 0, 'Cupcake vani hoa hồng | Tiệm Bánh Mây', 'Bánh nhỏ xinh với hoa kem bơ bắt tay từng cánh.', '2026-01-05 08:00:00'),
-  (12, 5, 2, 'cupcake-socola-hat-phi', 'Cupcake socola hạt phỉ', 'Cốt socola ẩm, kem hạt phỉ và hạt rang giòn.', 'Nhân ganache chảy bên trong, phủ kem socola hạt phỉ, rắc hạt rang.', 48000, NULL, 0, 1, 1, 0.00, 0, 0, 'Cupcake socola hạt phỉ | Tiệm Bánh Mây', 'Cốt socola ẩm, kem hạt phỉ và hạt rang giòn.', '2026-11-15 08:00:00'),
-  (13, 6, 2, 'banh-giang-sinh-log-socola', 'Bánh khúc cây Giáng sinh', 'Bûche de Noël socola, điểm quả mọng và lá hương thảo.', 'Phiên bản giới hạn mùa Giáng sinh: bánh cuộn socola, kem hạt dẻ và quả mọng. Nhận đặt đến hết 24/12.', 520000, NULL, 0, 1, 1, 0.00, 0, 0, 'Bánh khúc cây Giáng sinh | Tiệm Bánh Mây', 'Bûche de Noël socola, điểm quả mọng và lá hương thảo.', '2026-11-20 08:00:00'),
-  (14, 6, 7, 'banh-tet-hoa-mai', 'Bánh kem Tết hoa mai', 'Bánh kem vị bơ sữa, trang trí hoa mai vàng và phong bao đỏ.', 'Bánh dành cho dịp Tết Nguyên đán, vị bơ sữa béo nhẹ, hoa mai làm từ kem bơ và đường. Nhận đặt từ giữa tháng Chạp.', 450000, NULL, 0, 0, 1, 0.00, 0, 0, 'Bánh kem Tết hoa mai | Tiệm Bánh Mây', 'Bánh kem vị bơ sữa, trang trí hoa mai vàng và phong bao đỏ.', '2026-01-02 08:00:00');
+INSERT INTO products (id, category_id, flavor_id, slug, name, short_description, description, base_price, original_price, is_bestseller, is_new, is_active, rating_avg, review_count, sold_count, track_stock, low_stock_threshold, seo_title, seo_description, created_at) VALUES
+  (1, 1, 3, 'banh-kem-dau-tay-tuoi', 'Bánh kem dâu tây tươi', 'Cốt bông lan mềm, kem tươi béo nhẹ và dâu tây Đà Lạt phủ kín mặt bánh.', 'Bánh được làm từ bông lan trứng gà, kem tươi ít ngọt và dâu tây Đà Lạt chọn lọc mỗi sáng. Phần nhân là mứt dâu tự nấu, chua nhẹ cân bằng vị béo. Bánh dùng ngon nhất trong 24 giờ, bảo quản ngăn mát 2–6°C.', 420000, 480000, 1, 0, 1, 0.00, 0, 0, 0, 5, 'Bánh kem dâu tây tươi | Tiệm Bánh Mây', 'Cốt bông lan mềm, kem tươi béo nhẹ và dâu tây Đà Lạt phủ kín mặt bánh.', '2026-02-10 08:00:00'),
+  (2, 1, 2, 'banh-kem-socola-ganache', 'Bánh kem socola ganache', 'Socola đen Bỉ 55%, ganache bóng mịn và vàng lá ăn được.', 'Ba lớp cốt socola ẩm xen kem ganache từ socola đen 55%, phủ mặt gương bóng và điểm vàng lá ăn được. Vị đậm, hậu đắng nhẹ, hợp người thích ít ngọt.', 460000, NULL, 1, 0, 1, 0.00, 0, 0, 0, 5, 'Bánh kem socola ganache | Tiệm Bánh Mây', 'Socola đen Bỉ 55%, ganache bóng mịn và vàng lá ăn được.', '2026-01-18 08:00:00'),
+  (3, 1, 8, 'banh-sinh-nhat-hoa-qua-nhiet-doi', 'Bánh hoa quả nhiệt đới', 'Kiwi, xoài, việt quất tươi trên nền kem sữa thanh mát.', 'Bánh nhẹ, thanh, phù hợp mùa nóng. Hoa quả được thay đổi theo mùa để luôn tươi và đúng vị.', 390000, NULL, 0, 1, 1, 0.00, 0, 0, 0, 5, 'Bánh hoa quả nhiệt đới | Tiệm Bánh Mây', 'Kiwi, xoài, việt quất tươi trên nền kem sữa thanh mát.', '2026-11-02 08:00:00'),
+  (4, 2, 1, 'banh-cuoi-ba-tang-hoa-tuoi', 'Bánh cưới ba tầng hoa tươi', 'Ba tầng trắng tinh khôi, trang trí hoa tươi theo tông váy cô dâu.', 'Mỗi tầng một hương vị (vani, chanh dây, socola) để khách mời đều có lựa chọn. Hoa tươi được cắm theo tông màu bạn chọn. Cần đặt trước tối thiểu 5 ngày.', 3200000, NULL, 0, 0, 1, 0.00, 0, 0, 0, 5, 'Bánh cưới ba tầng hoa tươi | Tiệm Bánh Mây', 'Ba tầng trắng tinh khôi, trang trí hoa tươi theo tông váy cô dâu.', '2025-12-05 08:00:00'),
+  (5, 2, 1, 'banh-cuoi-vang-trang-hai-tang', 'Bánh cưới trắng vàng hai tầng', 'Hai tầng tối giản, điểm ngọc trai đường và viền vàng.', 'Thiết kế tối giản sang trọng cho lễ cưới nhỏ hoặc kỷ niệm ngày cưới. Phủ kem bơ mịn, trang trí ngọc trai đường và viền vàng ăn được.', 2100000, 2400000, 0, 0, 1, 0.00, 0, 0, 0, 5, 'Bánh cưới trắng vàng hai tầng | Tiệm Bánh Mây', 'Hai tầng tối giản, điểm ngọc trai đường và viền vàng.', '2026-03-01 08:00:00'),
+  (6, 3, 6, 'tiramisu-cafe-y', 'Tiramisu cà phê Ý', 'Mascarpone mịn, ladyfinger thấm espresso, phủ bột cacao.', 'Công thức Ý truyền thống, không dùng rượu. Mỗi phần 140g, có thể đặt nguyên khay 20 cm.', 95000, NULL, 1, 0, 1, 0.00, 0, 0, 1, 5, 'Tiramisu cà phê Ý | Tiệm Bánh Mây', 'Mascarpone mịn, ladyfinger thấm espresso, phủ bột cacao.', '2025-10-12 08:00:00'),
+  (7, 3, 5, 'cheesecake-chanh-day', 'Cheesecake chanh dây', 'Phô mai mịn, đế bánh quy bơ và lớp sốt chanh dây chua thanh.', 'Cheesecake không nướng, kết cấu mịn tan. Sốt chanh dây nấu từ trái tươi, không chất tạo màu.', 380000, NULL, 1, 0, 1, 0.00, 0, 0, 1, 5, 'Cheesecake chanh dây | Tiệm Bánh Mây', 'Phô mai mịn, đế bánh quy bơ và lớp sốt chanh dây chua thanh.', '2025-11-20 08:00:00'),
+  (8, 3, 4, 'mousse-xoai-guong', 'Mousse xoài mặt gương', 'Xoài cát Hòa Lộc xay nhuyễn, phủ gương vàng óng.', 'Mousse xoài nhẹ như mây trên đế cookie giòn. Dùng lạnh để có vị ngon nhất.', 410000, NULL, 0, 1, 1, 0.00, 0, 0, 1, 5, 'Mousse xoài mặt gương | Tiệm Bánh Mây', 'Xoài cát Hòa Lộc xay nhuyễn, phủ gương vàng óng.', '2026-10-25 08:00:00'),
+  (9, 4, 7, 'croissant-bo-phap', 'Croissant bơ Pháp', 'Ba mươi hai lớp bơ, vỏ giòn rụm, ruột mềm thơm.', 'Dùng bơ lạt nhập khẩu, ủ bột 24 giờ. Nướng mới từ 6 giờ sáng mỗi ngày.', 38000, NULL, 1, 0, 1, 0.00, 0, 0, 1, 5, 'Croissant bơ Pháp | Tiệm Bánh Mây', 'Ba mươi hai lớp bơ, vỏ giòn rụm, ruột mềm thơm.', '2025-09-01 08:00:00'),
+  (10, 4, 7, 'brioche-sua-tuoi', 'Brioche sữa tươi', 'Ổ bánh mì mềm xốp, thơm sữa, hợp ăn sáng với mứt.', 'Bột nhào với sữa tươi và bơ, nướng ổ nhỏ 250g. Giữ mềm 2 ngày trong túi kín.', 65000, NULL, 0, 0, 1, 0.00, 0, 0, 1, 5, 'Brioche sữa tươi | Tiệm Bánh Mây', 'Ổ bánh mì mềm xốp, thơm sữa, hợp ăn sáng với mứt.', '2025-10-30 08:00:00'),
+  (11, 5, 1, 'cupcake-vani-hoa-hong', 'Cupcake vani hoa hồng', 'Bánh nhỏ xinh với hoa kem bơ bắt tay từng cánh.', 'Cốt vani mềm, kem bơ Thụy Sĩ ít ngọt, bắt hoa hồng thủ công. Đặt hộp 6 hoặc 12 cái làm quà.', 45000, NULL, 1, 0, 1, 0.00, 0, 0, 1, 5, 'Cupcake vani hoa hồng | Tiệm Bánh Mây', 'Bánh nhỏ xinh với hoa kem bơ bắt tay từng cánh.', '2026-01-05 08:00:00'),
+  (12, 5, 2, 'cupcake-socola-hat-phi', 'Cupcake socola hạt phỉ', 'Cốt socola ẩm, kem hạt phỉ và hạt rang giòn.', 'Nhân ganache chảy bên trong, phủ kem socola hạt phỉ, rắc hạt rang.', 48000, NULL, 0, 1, 1, 0.00, 0, 0, 1, 5, 'Cupcake socola hạt phỉ | Tiệm Bánh Mây', 'Cốt socola ẩm, kem hạt phỉ và hạt rang giòn.', '2026-11-15 08:00:00'),
+  (13, 6, 2, 'banh-giang-sinh-log-socola', 'Bánh khúc cây Giáng sinh', 'Bûche de Noël socola, điểm quả mọng và lá hương thảo.', 'Phiên bản giới hạn mùa Giáng sinh: bánh cuộn socola, kem hạt dẻ và quả mọng. Nhận đặt đến hết 24/12.', 520000, NULL, 0, 1, 1, 0.00, 0, 0, 0, 5, 'Bánh khúc cây Giáng sinh | Tiệm Bánh Mây', 'Bûche de Noël socola, điểm quả mọng và lá hương thảo.', '2026-11-20 08:00:00'),
+  (14, 6, 7, 'banh-tet-hoa-mai', 'Bánh kem Tết hoa mai', 'Bánh kem vị bơ sữa, trang trí hoa mai vàng và phong bao đỏ.', 'Bánh dành cho dịp Tết Nguyên đán, vị bơ sữa béo nhẹ, hoa mai làm từ kem bơ và đường. Nhận đặt từ giữa tháng Chạp.', 450000, NULL, 0, 0, 1, 0.00, 0, 0, 0, 5, 'Bánh kem Tết hoa mai | Tiệm Bánh Mây', 'Bánh kem vị bơ sữa, trang trí hoa mai vàng và phong bao đỏ.', '2026-01-02 08:00:00');
 
 -- 6. LIÊN KẾT SẢN PHẨM - DỊP TẶNG
 INSERT INTO product_occasions (product_id, occasion_id) VALUES
@@ -148,40 +148,40 @@ INSERT INTO product_images (product_id, image_url, alt_text, is_primary, sort_or
   (14, '/assets/images/banh-tet-hoa-mai-3.jpg', 'Bánh kem Tết hoa mai – góc chụp 3', 0, 3);
 
 -- 8. BIẾN THỂ KÍCH THƯỚC / QUY CÁCH HỘP
-INSERT INTO product_variants (id, product_id, variant_code, size_label, servings, price_delta, price, sort_order, is_active) VALUES
-  (1, 1, 's16', '16 cm (4–6 người)', '4–6 người', 0, 420000, 1, 1),
-  (2, 1, 's20', '20 cm (8–10 người)', '8–10 người', 231000, 651000, 2, 1),
-  (3, 1, 's24', '24 cm (12–15 người)', '12–15 người', 462000, 882000, 3, 1),
-  (4, 2, 's16', '16 cm (4–6 người)', '4–6 người', 0, 460000, 1, 1),
-  (5, 2, 's20', '20 cm (8–10 người)', '8–10 người', 253000, 713000, 2, 1),
-  (6, 2, 's24', '24 cm (12–15 người)', '12–15 người', 506000, 966000, 3, 1),
-  (7, 3, 's16', '16 cm (4–6 người)', '4–6 người', 0, 390000, 1, 1),
-  (8, 3, 's20', '20 cm (8–10 người)', '8–10 người', 215000, 605000, 2, 1),
-  (9, 3, 's24', '24 cm (12–15 người)', '12–15 người', 429000, 819000, 3, 1),
-  (10, 4, 's3', '3 tầng (50 khách)', '50 khách', 0, 3200000, 1, 1),
-  (11, 4, 's4', '4 tầng (80 khách)', '80 khách', 1800000, 5000000, 2, 1),
-  (12, 5, 's2', '2 tầng (25 khách)', '25 khách', 0, 2100000, 1, 1),
-  (13, 5, 's3', '3 tầng (50 khách)', '50 khách', 1100000, 3200000, 2, 1),
-  (14, 6, 'slice', 'Phần 140g', NULL, 0, 95000, 1, 1),
-  (15, 6, 'tray', 'Khay 20 cm (8 phần)', '8 phần', 640000, 735000, 2, 1),
-  (16, 7, 's16', '16 cm', NULL, 0, 380000, 1, 1),
-  (17, 7, 's20', '20 cm', NULL, 190000, 570000, 2, 1),
-  (18, 8, 's16', '16 cm (4–6 người)', '4–6 người', 0, 410000, 1, 1),
-  (19, 8, 's20', '20 cm (8–10 người)', '8–10 người', 226000, 636000, 2, 1),
-  (20, 8, 's24', '24 cm (12–15 người)', '12–15 người', 451000, 861000, 3, 1),
-  (21, 9, 'one', '1 cái', NULL, 0, 38000, 1, 1),
-  (22, 9, 'box4', 'Hộp 4 cái', NULL, 108000, 146000, 2, 1),
-  (23, 10, 'loaf', 'Ổ 250g', NULL, 0, 65000, 1, 1),
-  (24, 11, 'one', '1 cái', NULL, 0, 45000, 1, 1),
-  (25, 11, 'box6', 'Hộp 6 cái', NULL, 215000, 260000, 2, 1),
-  (26, 11, 'box12', 'Hộp 12 cái', NULL, 420000, 465000, 3, 1),
-  (27, 12, 'one', '1 cái', NULL, 0, 48000, 1, 1),
-  (28, 12, 'box6', 'Hộp 6 cái', NULL, 230000, 278000, 2, 1),
-  (29, 13, 'm', 'Cỡ vừa (6 người)', '6 người', 0, 520000, 1, 1),
-  (30, 13, 'l', 'Cỡ lớn (10 người)', '10 người', 280000, 800000, 2, 1),
-  (31, 14, 's16', '16 cm (4–6 người)', '4–6 người', 0, 450000, 1, 1),
-  (32, 14, 's20', '20 cm (8–10 người)', '8–10 người', 248000, 698000, 2, 1),
-  (33, 14, 's24', '24 cm (12–15 người)', '12–15 người', 495000, 945000, 3, 1);
+INSERT INTO product_variants (id, product_id, variant_code, size_label, servings, price_delta, price, stock, sort_order, is_active) VALUES
+  (1, 1, 's16', '16 cm (4–6 người)', '4–6 người', 0, 420000, 0, 1, 1),
+  (2, 1, 's20', '20 cm (8–10 người)', '8–10 người', 231000, 651000, 0, 2, 1),
+  (3, 1, 's24', '24 cm (12–15 người)', '12–15 người', 462000, 882000, 0, 3, 1),
+  (4, 2, 's16', '16 cm (4–6 người)', '4–6 người', 0, 460000, 0, 1, 1),
+  (5, 2, 's20', '20 cm (8–10 người)', '8–10 người', 253000, 713000, 0, 2, 1),
+  (6, 2, 's24', '24 cm (12–15 người)', '12–15 người', 506000, 966000, 0, 3, 1),
+  (7, 3, 's16', '16 cm (4–6 người)', '4–6 người', 0, 390000, 0, 1, 1),
+  (8, 3, 's20', '20 cm (8–10 người)', '8–10 người', 215000, 605000, 0, 2, 1),
+  (9, 3, 's24', '24 cm (12–15 người)', '12–15 người', 429000, 819000, 0, 3, 1),
+  (10, 4, 's3', '3 tầng (50 khách)', '50 khách', 0, 3200000, 0, 1, 1),
+  (11, 4, 's4', '4 tầng (80 khách)', '80 khách', 1800000, 5000000, 0, 2, 1),
+  (12, 5, 's2', '2 tầng (25 khách)', '25 khách', 0, 2100000, 0, 1, 1),
+  (13, 5, 's3', '3 tầng (50 khách)', '50 khách', 1100000, 3200000, 0, 2, 1),
+  (14, 6, 'slice', 'Phần 140g', NULL, 0, 95000, 14, 1, 1),
+  (15, 6, 'tray', 'Khay 20 cm (8 phần)', '8 phần', 640000, 735000, 3, 2, 1),
+  (16, 7, 's16', '16 cm', NULL, 0, 380000, 3, 1, 1),
+  (17, 7, 's20', '20 cm', NULL, 190000, 570000, 2, 2, 1),
+  (18, 8, 's16', '16 cm (4–6 người)', '4–6 người', 0, 410000, 0, 1, 1),
+  (19, 8, 's20', '20 cm (8–10 người)', '8–10 người', 226000, 636000, 0, 2, 1),
+  (20, 8, 's24', '24 cm (12–15 người)', '12–15 người', 451000, 861000, 0, 3, 1),
+  (21, 9, 'one', '1 cái', NULL, 0, 38000, 24, 1, 1),
+  (22, 9, 'box4', 'Hộp 4 cái', NULL, 108000, 146000, 8, 2, 1),
+  (23, 10, 'loaf', 'Ổ 250g', NULL, 0, 65000, 3, 1, 1),
+  (24, 11, 'one', '1 cái', NULL, 0, 45000, 18, 1, 1),
+  (25, 11, 'box6', 'Hộp 6 cái', NULL, 215000, 260000, 7, 2, 1),
+  (26, 11, 'box12', 'Hộp 12 cái', NULL, 420000, 465000, 4, 3, 1),
+  (27, 12, 'one', '1 cái', NULL, 0, 48000, 15, 1, 1),
+  (28, 12, 'box6', 'Hộp 6 cái', NULL, 230000, 278000, 6, 2, 1),
+  (29, 13, 'm', 'Cỡ vừa (6 người)', '6 người', 0, 520000, 0, 1, 1),
+  (30, 13, 'l', 'Cỡ lớn (10 người)', '10 người', 280000, 800000, 0, 2, 1),
+  (31, 14, 's16', '16 cm (4–6 người)', '4–6 người', 0, 450000, 0, 1, 1),
+  (32, 14, 's20', '20 cm (8–10 người)', '8–10 người', 248000, 698000, 0, 2, 1),
+  (33, 14, 's24', '24 cm (12–15 người)', '12–15 người', 495000, 945000, 0, 3, 1);
 
 -- 9. TUỲ CHỌN HƯƠNG VỊ RIÊNG THEO TỪNG SẢN PHẨM
 INSERT INTO product_flavors (product_id, flavor_code, flavor_label, sort_order) VALUES
@@ -318,28 +318,28 @@ INSERT INTO orders (id, order_code, user_id, coupon_id, coupon_code, customer_na
   (16, 'DH260016', 3, 3, 'FREESHIP', 'Trần Minh Khoa', '0933456789', 'khoa.tran@example.com', '45 Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh', '2026-11-24', '14:00 – 16:00', 'Giao trước 15h giúp mình để kịp tiệc bé.', 730000, 30000, 30000, 730000, 'vietqr', 'paid', 'completed', '2026-11-22 10:15:00');
 
 -- 15. CHI TIẾT DÒNG ĐƠN HÀNG (order_items)
-INSERT INTO order_items (order_id, item_type, product_id, variant_id, product_name, product_slug, product_image, size_label, flavor_label, cake_note, custom_options_json, unit_price, quantity, line_total) VALUES
-  (1, 'product', 1, 2, 'Bánh kem dâu tây tươi', 'banh-kem-dau-tay-tuoi', '/assets/images/banh-kem-dau-tay.jpg', '20 cm (8–10 người)', 'Dâu tây', NULL, NULL, 651000, 1, 651000),
-  (2, 'product', 6, 14, 'Tiramisu cà phê Ý', 'tiramisu-cafe-y', '/assets/images/tiramisu.jpg', 'Phần 140g', 'Cà phê', NULL, NULL, 95000, 4, 380000),
-  (2, 'product', 9, 22, 'Croissant bơ Pháp', 'croissant-bo-phap', '/assets/images/croissant-bo.jpg', 'Hộp 4 cái', 'Bơ nguyên bản', NULL, NULL, 146000, 2, 292000),
-  (3, 'product', 4, 10, 'Bánh cưới ba tầng hoa tươi', 'banh-cuoi-ba-tang-hoa-tuoi', '/assets/images/banh-cuoi-ba-tang.jpg', '3 tầng (50 khách)', 'Vani và dâu', NULL, NULL, 3200000, 1, 3200000),
-  (4, 'product', 2, 5, 'Bánh kem socola ganache', 'banh-kem-socola-ganache', '/assets/images/banh-kem-socola.jpg', '20 cm (8–10 người)', 'Socola đen', NULL, NULL, 713000, 1, 713000),
-  (5, 'product', 11, 26, 'Cupcake vani hoa hồng', 'cupcake-vani-hoa-hong', '/assets/images/cupcake-vani-hoa-hong.jpg', 'Hộp 12 cái', 'Vani hồng', NULL, NULL, 465000, 1, 465000),
-  (6, 'product', 7, 16, 'Cheesecake chanh dây', 'cheesecake-chanh-day', '/assets/images/cheesecake-chanh-day.jpg', '16 cm', 'Chanh dây', NULL, NULL, 380000, 1, 380000),
-  (7, 'product', 3, 8, 'Bánh hoa quả nhiệt đới', 'banh-sinh-nhat-hoa-qua-nhiet-doi', '/assets/images/banh-sinh-nhat-hoa-qua.jpg', '20 cm (8–10 người)', 'Hoa quả mix', NULL, NULL, 605000, 1, 605000),
-  (7, 'product', 12, 27, 'Cupcake socola hạt phỉ', 'cupcake-socola-hat-phi', '/assets/images/cupcake-socola-hat-phi.jpg', '1 cái', 'Socola hạt phỉ', NULL, NULL, 48000, 6, 288000),
-  (8, 'product', 8, 18, 'Mousse xoài mặt gương', 'mousse-xoai-guong', '/assets/images/mousse-xoai.jpg', '16 cm (4–6 người)', 'Xoài', NULL, NULL, 410000, 1, 410000),
-  (9, 'product', 5, 12, 'Bánh cưới trắng vàng hai tầng', 'banh-cuoi-vang-trang-hai-tang', '/assets/images/banh-cuoi-vang-trang.jpg', '2 tầng (25 khách)', 'Vani', NULL, NULL, 2100000, 1, 2100000),
-  (10, 'product', 1, 1, 'Bánh kem dâu tây tươi', 'banh-kem-dau-tay-tuoi', '/assets/images/banh-kem-dau-tay.jpg', '16 cm (4–6 người)', 'Dâu tây', NULL, NULL, 420000, 1, 420000),
-  (10, 'product', 10, 23, 'Brioche sữa tươi', 'brioche-sua-tuoi', '/assets/images/brioche-sua-tuoi.jpg', 'Ổ 250g', 'Sữa tươi', NULL, NULL, 65000, 2, 130000),
-  (11, 'product', 13, 30, 'Bánh khúc cây Giáng sinh', 'banh-giang-sinh-log-socola', '/assets/images/banh-giang-sinh-log.jpg', 'Cỡ lớn (10 người)', 'Socola hạt dẻ', NULL, NULL, 800000, 1, 800000),
-  (12, 'product', 2, 4, 'Bánh kem socola ganache', 'banh-kem-socola-ganache', '/assets/images/banh-kem-socola.jpg', '16 cm (4–6 người)', 'Socola đen', NULL, NULL, 460000, 1, 460000),
-  (12, 'product', 11, 24, 'Cupcake vani hoa hồng', 'cupcake-vani-hoa-hong', '/assets/images/cupcake-vani-hoa-hong.jpg', '1 cái', 'Vani hồng', NULL, NULL, 45000, 6, 270000),
-  (13, 'product', 14, 32, 'Bánh kem Tết hoa mai', 'banh-tet-hoa-mai', '/assets/images/banh-tet-hoa-mai.jpg', '20 cm (8–10 người)', 'Bơ sữa', NULL, NULL, 698000, 1, 698000),
-  (14, 'product', 6, 14, 'Tiramisu cà phê Ý', 'tiramisu-cafe-y', '/assets/images/tiramisu.jpg', 'Phần 140g', 'Cà phê', NULL, NULL, 95000, 2, 190000),
-  (14, 'product', 7, 16, 'Cheesecake chanh dây', 'cheesecake-chanh-day', '/assets/images/cheesecake-chanh-day.jpg', '16 cm', 'Chanh dây', NULL, NULL, 380000, 1, 380000),
-  (15, 'product', 4, 11, 'Bánh cưới ba tầng hoa tươi', 'banh-cuoi-ba-tang-hoa-tuoi', '/assets/images/banh-cuoi-ba-tang.jpg', '4 tầng (80 khách)', 'Vani và dâu', NULL, NULL, 5000000, 1, 5000000),
-  (16, 'custom', NULL, NULL, 'Bánh thiết kế riêng 20 cm – 1 tầng', NULL, '/assets/images/custom-cake.jpg', '20 cm – 1 tầng (8–10 người)', 'Socola Bỉ – Kem bơ Thụy Sĩ', 'Chúc mừng sinh nhật bé Bi', '{"sizeId":"20cm-1","sizeLabel":"20 cm – 1 tầng (8–10 người)","tiers":1,"spongeId":"socola","spongeLabel":"Socola Bỉ","creamId":"buttercream","creamLabel":"Kem bơ Thụy Sĩ","colorId":"xanh-may","colorLabel":"Xanh da trời nhạt","fillingId":"mut-dau","fillingLabel":"Mứt dâu Đà Lạt","toppings":["Dâu tây tươi","Bảng tên socola"],"message":"Chúc mừng sinh nhật bé Bi","referenceImageUrl":null}', 730000, 1, 730000);
+INSERT INTO order_items (order_id, item_type, product_id, variant_id, product_name, product_slug, product_image, size_label, flavor_label, cake_note, custom_options_json, is_made_to_order, unit_price, quantity, line_total) VALUES
+  (1, 'product', 1, 2, 'Bánh kem dâu tây tươi', 'banh-kem-dau-tay-tuoi', '/assets/images/banh-kem-dau-tay.jpg', '20 cm (8–10 người)', 'Dâu tây', NULL, NULL, 1, 651000, 1, 651000),
+  (2, 'product', 6, 14, 'Tiramisu cà phê Ý', 'tiramisu-cafe-y', '/assets/images/tiramisu.jpg', 'Phần 140g', 'Cà phê', NULL, NULL, 0, 95000, 4, 380000),
+  (2, 'product', 9, 22, 'Croissant bơ Pháp', 'croissant-bo-phap', '/assets/images/croissant-bo.jpg', 'Hộp 4 cái', 'Bơ nguyên bản', NULL, NULL, 0, 146000, 2, 292000),
+  (3, 'product', 4, 10, 'Bánh cưới ba tầng hoa tươi', 'banh-cuoi-ba-tang-hoa-tuoi', '/assets/images/banh-cuoi-ba-tang.jpg', '3 tầng (50 khách)', 'Vani và dâu', NULL, NULL, 1, 3200000, 1, 3200000),
+  (4, 'product', 2, 5, 'Bánh kem socola ganache', 'banh-kem-socola-ganache', '/assets/images/banh-kem-socola.jpg', '20 cm (8–10 người)', 'Socola đen', NULL, NULL, 1, 713000, 1, 713000),
+  (5, 'product', 11, 26, 'Cupcake vani hoa hồng', 'cupcake-vani-hoa-hong', '/assets/images/cupcake-vani-hoa-hong.jpg', 'Hộp 12 cái', 'Vani hồng', NULL, NULL, 0, 465000, 1, 465000),
+  (6, 'product', 7, 16, 'Cheesecake chanh dây', 'cheesecake-chanh-day', '/assets/images/cheesecake-chanh-day.jpg', '16 cm', 'Chanh dây', NULL, NULL, 0, 380000, 1, 380000),
+  (7, 'product', 3, 8, 'Bánh hoa quả nhiệt đới', 'banh-sinh-nhat-hoa-qua-nhiet-doi', '/assets/images/banh-sinh-nhat-hoa-qua.jpg', '20 cm (8–10 người)', 'Hoa quả mix', NULL, NULL, 1, 605000, 1, 605000),
+  (7, 'product', 12, 27, 'Cupcake socola hạt phỉ', 'cupcake-socola-hat-phi', '/assets/images/cupcake-socola-hat-phi.jpg', '1 cái', 'Socola hạt phỉ', NULL, NULL, 0, 48000, 6, 288000),
+  (8, 'product', 8, 18, 'Mousse xoài mặt gương', 'mousse-xoai-guong', '/assets/images/mousse-xoai.jpg', '16 cm (4–6 người)', 'Xoài', NULL, NULL, 0, 410000, 1, 410000),
+  (9, 'product', 5, 12, 'Bánh cưới trắng vàng hai tầng', 'banh-cuoi-vang-trang-hai-tang', '/assets/images/banh-cuoi-vang-trang.jpg', '2 tầng (25 khách)', 'Vani', NULL, NULL, 1, 2100000, 1, 2100000),
+  (10, 'product', 1, 1, 'Bánh kem dâu tây tươi', 'banh-kem-dau-tay-tuoi', '/assets/images/banh-kem-dau-tay.jpg', '16 cm (4–6 người)', 'Dâu tây', NULL, NULL, 1, 420000, 1, 420000),
+  (10, 'product', 10, 23, 'Brioche sữa tươi', 'brioche-sua-tuoi', '/assets/images/brioche-sua-tuoi.jpg', 'Ổ 250g', 'Sữa tươi', NULL, NULL, 0, 65000, 2, 130000),
+  (11, 'product', 13, 30, 'Bánh khúc cây Giáng sinh', 'banh-giang-sinh-log-socola', '/assets/images/banh-giang-sinh-log.jpg', 'Cỡ lớn (10 người)', 'Socola hạt dẻ', NULL, NULL, 1, 800000, 1, 800000),
+  (12, 'product', 2, 4, 'Bánh kem socola ganache', 'banh-kem-socola-ganache', '/assets/images/banh-kem-socola.jpg', '16 cm (4–6 người)', 'Socola đen', NULL, NULL, 1, 460000, 1, 460000),
+  (12, 'product', 11, 24, 'Cupcake vani hoa hồng', 'cupcake-vani-hoa-hong', '/assets/images/cupcake-vani-hoa-hong.jpg', '1 cái', 'Vani hồng', NULL, NULL, 0, 45000, 6, 270000),
+  (13, 'product', 14, 32, 'Bánh kem Tết hoa mai', 'banh-tet-hoa-mai', '/assets/images/banh-tet-hoa-mai.jpg', '20 cm (8–10 người)', 'Bơ sữa', NULL, NULL, 1, 698000, 1, 698000),
+  (14, 'product', 6, 14, 'Tiramisu cà phê Ý', 'tiramisu-cafe-y', '/assets/images/tiramisu.jpg', 'Phần 140g', 'Cà phê', NULL, NULL, 0, 95000, 2, 190000),
+  (14, 'product', 7, 16, 'Cheesecake chanh dây', 'cheesecake-chanh-day', '/assets/images/cheesecake-chanh-day.jpg', '16 cm', 'Chanh dây', NULL, NULL, 0, 380000, 1, 380000),
+  (15, 'product', 4, 11, 'Bánh cưới ba tầng hoa tươi', 'banh-cuoi-ba-tang-hoa-tuoi', '/assets/images/banh-cuoi-ba-tang.jpg', '4 tầng (80 khách)', 'Vani và dâu', NULL, NULL, 1, 5000000, 1, 5000000),
+  (16, 'custom', NULL, NULL, 'Bánh thiết kế riêng 20 cm – 1 tầng', NULL, '/assets/images/custom-cake.jpg', '20 cm – 1 tầng (8–10 người)', 'Socola Bỉ – Kem bơ Thụy Sĩ', 'Chúc mừng sinh nhật bé Bi', '{"sizeId":"20cm-1","sizeLabel":"20 cm – 1 tầng (8–10 người)","tiers":1,"spongeId":"socola","spongeLabel":"Socola Bỉ","creamId":"buttercream","creamLabel":"Kem bơ Thụy Sĩ","colorId":"xanh-may","colorLabel":"Xanh da trời nhạt","fillingId":"mut-dau","fillingLabel":"Mứt dâu Đà Lạt","toppings":["Dâu tây tươi","Bảng tên socola"],"message":"Chúc mừng sinh nhật bé Bi","referenceImageUrl":null}', 1, 730000, 1, 730000);
 
 -- 16. LỊCH SỬ TRẠNG THÁI ĐƠN HÀNG (order_status_history)
 INSERT INTO order_status_history (order_id, status, changed_by_user_id, note, created_at) VALUES
@@ -408,6 +408,38 @@ INSERT INTO payments (order_id, payment_method, amount, reference_code, bank_cod
   (15, 'bank', 5030000, 'TBM DH260015', 'VCB', '0123456789', 'pending', NULL, '2026-12-03 10:30:00'),
   (16, 'vietqr', 730000, 'TBM DH260016', 'VCB', '0123456789', 'paid', '2026-11-24 14:25:00', '2026-11-22 10:15:00');
 
+-- 17b. NHẬT KÝ TỒN KHO (inventory_movements): mỗi đơn có dòng sale, đơn huỷ có thêm cancel_restore;
+-- tồn hiện tại = tồn đầu kỳ + nhập - bán + hoàn (stock_after của dòng cuối = product_variants.stock)
+INSERT INTO inventory_movements (variant_id, change_qty, stock_after, reason, order_id, note, created_by, created_at) VALUES
+  (14, 20, 20, 'restock', NULL, 'Tồn đầu kỳ khi khởi tạo dữ liệu', 1, '2026-09-01 08:00:00'),
+  (15, 3, 3, 'restock', NULL, 'Tồn đầu kỳ khi khởi tạo dữ liệu', 1, '2026-09-01 08:00:00'),
+  (16, 4, 4, 'restock', NULL, 'Tồn đầu kỳ khi khởi tạo dữ liệu', 1, '2026-09-01 08:00:00'),
+  (17, 2, 2, 'restock', NULL, 'Tồn đầu kỳ khi khởi tạo dữ liệu', 1, '2026-09-01 08:00:00'),
+  (18, 3, 3, 'restock', NULL, 'Tồn đầu kỳ khi khởi tạo dữ liệu', 1, '2026-09-01 08:00:00'),
+  (21, 4, 4, 'restock', NULL, 'Tồn đầu kỳ khi khởi tạo dữ liệu', 1, '2026-09-01 08:00:00'),
+  (22, 4, 4, 'restock', NULL, 'Tồn đầu kỳ khi khởi tạo dữ liệu', 1, '2026-09-01 08:00:00'),
+  (23, 5, 5, 'restock', NULL, 'Tồn đầu kỳ khi khởi tạo dữ liệu', 1, '2026-09-01 08:00:00'),
+  (24, 24, 24, 'restock', NULL, 'Tồn đầu kỳ khi khởi tạo dữ liệu', 1, '2026-09-01 08:00:00'),
+  (25, 7, 7, 'restock', NULL, 'Tồn đầu kỳ khi khởi tạo dữ liệu', 1, '2026-09-01 08:00:00'),
+  (26, 5, 5, 'restock', NULL, 'Tồn đầu kỳ khi khởi tạo dữ liệu', 1, '2026-09-01 08:00:00'),
+  (27, 22, 22, 'restock', NULL, 'Tồn đầu kỳ khi khởi tạo dữ liệu', 1, '2026-09-01 08:00:00'),
+  (28, 6, 6, 'restock', NULL, 'Tồn đầu kỳ khi khởi tạo dữ liệu', 1, '2026-09-01 08:00:00'),
+  (14, -4, 16, 'sale', 2, 'Trừ tồn khi đặt đơn DH260002', 3, '2026-09-18 15:40:00'),
+  (22, -2, 2, 'sale', 2, 'Trừ tồn khi đặt đơn DH260002', 3, '2026-09-18 15:40:00'),
+  (26, -1, 4, 'sale', 5, 'Trừ tồn khi đặt đơn DH260005', 5, '2026-10-27 08:30:00'),
+  (16, -1, 3, 'sale', 6, 'Trừ tồn khi đặt đơn DH260006', 3, '2026-11-03 13:15:00'),
+  (16, 1, 4, 'cancel_restore', 6, 'Hoàn tồn do huỷ đơn DH260006', 3, '2026-11-03 16:15:00'),
+  (27, -6, 16, 'sale', 7, 'Trừ tồn khi đặt đơn DH260007', 4, '2026-11-10 10:00:00'),
+  (18, -1, 2, 'sale', 8, 'Trừ tồn khi đặt đơn DH260008', 2, '2026-11-19 17:45:00'),
+  (27, -1, 15, 'adjustment', NULL, 'Kiểm kê cuối ngày lệch 1 bánh', 1, '2026-11-30 19:00:00'),
+  (23, -2, 3, 'sale', 10, 'Trừ tồn khi đặt đơn DH260010', 3, '2026-12-01 14:25:00'),
+  (24, -6, 18, 'sale', 12, 'Trừ tồn khi đặt đơn DH260012', 2, '2026-12-02 08:40:00'),
+  (18, -2, 0, 'damaged', NULL, 'Lớp gương bị rạn khi vận chuyển nội bộ', 1, '2026-12-02 15:30:00'),
+  (21, 20, 24, 'restock', NULL, 'Mẻ nướng sáng 06:00', 1, '2026-12-03 06:15:00'),
+  (22, 6, 8, 'restock', NULL, 'Đóng hộp mẻ sáng', 1, '2026-12-03 06:20:00'),
+  (14, -2, 14, 'sale', 14, 'Trừ tồn khi đặt đơn DH260014', 3, '2026-12-03 07:55:00'),
+  (16, -1, 3, 'sale', 14, 'Trừ tồn khi đặt đơn DH260014', 3, '2026-12-03 07:55:00');
+
 -- 18. BANNER, LỜI KHEN TRANG CHỦ, CÀI ĐẶT CỬA HÀNG & BẢN TIN
 INSERT INTO banners (id, title, subtitle, image_url, link_url, sort_order, is_active) VALUES
   (1, 'Bánh kem tươi, làm mới mỗi sáng', 'Giao trong 2 giờ nội thành', '/assets/images/hero.jpg', '/banh-kem', 1, 1),
@@ -432,7 +464,9 @@ INSERT INTO settings (setting_key, setting_value, value_type, description) VALUE
   ('bank_account_no', '0123456789', 'string', 'Số tài khoản nhận thanh toán'),
   ('bank_account_name', 'TIEM BANH MAY', 'string', 'Tên chủ tài khoản không dấu'),
   ('seo_title', 'Tiệm Bánh Mây – Bánh kem tươi làm theo yêu cầu', 'string', 'Tiêu đề SEO mặc định toàn trang'),
-  ('seo_description', 'Bánh kem sinh nhật, bánh cưới, cupcake và bánh theo yêu cầu, giao nhanh trong ngày.', 'string', 'Mô tả SEO mặc định toàn trang');
+  ('seo_description', 'Bánh kem sinh nhật, bánh cưới, cupcake và bánh theo yêu cầu, giao nhanh trong ngày.', 'string', 'Mô tả SEO mặc định toàn trang'),
+  ('max_custom_cakes_per_day', '10', 'number', 'Số bánh làm theo đơn nhận tối đa mỗi ngày giao (bánh thiết kế riêng + sản phẩm track_stock = 0)'),
+  ('show_out_of_stock', '1', 'boolean', '1 = vẫn hiển thị sản phẩm hết hàng (xếp cuối); 0 = ẩn khỏi trang khách');
 
 INSERT INTO newsletter_subscribers (email, is_active, subscribed_at) VALUES
   ('khach@bakery.vn', 1, '2026-09-01 09:00:00'),

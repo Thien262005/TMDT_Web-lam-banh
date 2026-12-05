@@ -11,6 +11,8 @@ USE tiem_banh_may;
 SET FOREIGN_KEY_CHECKS = 0;
 
 -- Xoá các view thống kê / AI
+DROP VIEW IF EXISTS v_custom_cake_load_daily;
+DROP VIEW IF EXISTS v_low_stock;
 DROP VIEW IF EXISTS v_customer_summary;
 DROP VIEW IF EXISTS v_order_status_counts;
 DROP VIEW IF EXISTS v_top_products;
@@ -24,6 +26,7 @@ DROP TABLE IF EXISTS newsletter_subscribers;
 DROP TABLE IF EXISTS settings;
 DROP TABLE IF EXISTS testimonials;
 DROP TABLE IF EXISTS banners;
+DROP TABLE IF EXISTS inventory_movements;
 DROP TABLE IF EXISTS payments;
 DROP TABLE IF EXISTS order_status_history;
 DROP TABLE IF EXISTS order_items;

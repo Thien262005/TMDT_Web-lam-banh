@@ -1,11 +1,11 @@
 # Cơ sở dữ liệu MySQL 8.0 – Tiệm Bánh Mây
 
-Tài liệu thiết kế, cài đặt và tra cứu cơ sở dữ liệu quan hệ (`tiem_banh_may`) cho hệ thống thương mại điện tử bán bánh kem **Tiệm Bánh Mây** (chuẩn hoá 3NF, InnoDB, `utf8mb4_unicode_ci`, khớp 100% hợp đồng API và dữ liệu mẫu của Frontend).
+Tài liệu thiết kế, cài đặt và tra cứu cơ sở dữ liệu quan hệ (`tiem_banh_may`) cho hệ thống thương mại điện tử bán bánh kem **Tiệm Bánh Mây** (chuẩn hoá 3NF, InnoDB, `utf8mb4_unicode_ci`, 26 bảng & 7 view báo cáo, khớp 100% hợp đồng API và dữ liệu mẫu của Frontend).
 
 ## Mục lục
 1. [Cấu trúc thư mục & Hướng dẫn nạp file](#1-cấu-trúc-thư-mục--hướng-dẫn-nạp-file)
 2. [Sơ đồ thực thể liên kết (ERD)](#2-sơ-đồ-thực-thể-liên-kết-erd)
-3. [Từ điển dữ liệu (25 bảng & 5 view)](#3-từ-điển-dữ-liệu-25-bảng--5-view)
+3. [Từ điển dữ liệu (26 bảng & 7 view)](#3-từ-điển-dữ-liệu-26-bảng--7-view)
 4. [Ánh xạ API Contract sang Bảng và View](#4-ánh-xạ-api-contract-sang-bảng-và-view)
 5. [Bảng quy ước giá trị ENUM khớp Frontend](#5-bảng-quy-ước-giá-trị-enum-khớp-frontend)
 6. [Giải thích các quyết định thiết kế](#6-giải-thích-các-quyết-định-thiết-kế)
@@ -17,11 +17,11 @@ Tài liệu thiết kế, cài đặt và tra cứu cơ sở dữ liệu quan h�
 | Thứ tự | Tệp SQL | Mục đích | Bắt buộc |
 |---|---|---|---|
 | (Reset) | [`00_reset_dev.sql`](./00_reset_dev.sql) | Xoá toàn bộ bảng và view để nạp lại sạch (CHỈ dùng môi trường dev) | Khi cần reset |
-| 1 | [`01_schema.sql`](./01_schema.sql) | Tạo database `tiem_banh_may` và 25 bảng chuẩn 3NF kèm khoá ngoại, ràng buộc `CHECK`, chỉ mục | Bắt buộc |
-| 2 | [`02_seed.sql`](./02_seed.sql) | Nạp dữ liệu mẫu khớp FE (6 danh mục, 14 bánh, 42 ảnh, 38 tuỳ chọn bánh thiết kế, 6 tài khoản, 16 đơn hàng, 5 mã giảm giá, 29 đánh giá, banner, cài đặt, chat mẫu) | Bắt buộc (dev/demo) |
-| 3 | [`03_views.sql`](./03_views.sql) | Tạo 5 view báo cáo và tài khoản chỉ đọc `ai_readonly` cho trợ lý AI Admin | Bắt buộc |
-| 4 | [`04_demo_history.sql`](./04_demo_history.sql) | Nạp thêm 8 khách hàng và 300 đơn hàng lịch sử 12 tháng năm 2026 cho biểu đồ & AI phân tích | Tuỳ chọn (demo) |
-| Tham khảo | [`queries.sql`](./queries.sql) | Tập hợp câu lệnh SQL mẫu dùng `?` (prepared statement) cho nhóm Backend Node.js | Không chạy trực tiếp |
+| 1 | [`01_schema.sql`](./01_schema.sql) | Tạo database `tiem_banh_may` và 26 bảng chuẩn 3NF kèm khoá ngoại, ràng buộc `CHECK`, tồn kho và chỉ mục | Bắt buộc |
+| 2 | [`02_seed.sql`](./02_seed.sql) | Nạp dữ liệu mẫu khớp FE (6 danh mục, 14 bánh, tồn kho từng size, nhật ký tồn kho `inventory_movements`, 42 ảnh, 38 tuỳ chọn bánh thiết kế, 6 tài khoản, 16 đơn hàng, 5 mã giảm giá, 29 đánh giá, banner, cài đặt, chat mẫu) | Bắt buộc (dev/demo) |
+| 3 | [`03_views.sql`](./03_views.sql) | Tạo 7 view báo cáo (gồm `v_low_stock`, `v_custom_cake_load_daily`) và tài khoản chỉ đọc `ai_readonly` cho trợ lý AI Admin | Bắt buộc |
+| 4 | [`04_demo_history.sql`](./04_demo_history.sql) | Nạp thêm 8 khách hàng, 300 đơn hàng lịch sử 12 tháng năm 2026 và nhật ký tồn kho tương ứng cho biểu đồ & AI phân tích | Tuỳ chọn (demo) |
+| Tham khảo | [`queries.sql`](./queries.sql) | Tập hợp câu lệnh SQL mẫu dùng `?` (prepared statement), gồm transaction trừ tồn nguyên tử chống bán vượt tồn cho nhóm Backend Node.js | Không chạy trực tiếp |
 
 ### Tài khoản đăng nhập mẫu (sau khi nạp `02_seed.sql`)
 - **Quản trị (Admin):** `admin@bakery.vn` / `Admin@123`
@@ -53,7 +53,7 @@ cmd /c "mysql -u root -p --default-character-set=utf8mb4 < database\04_demo_hist
 1. Mở kết nối tới MySQL 8.0 bằng tài khoản có quyền tạo database và user (vd `root`).
 2. Vào **File > Open SQL Script** (Workbench) hoặc **SQL Editor > Open SQL Script** (DBeaver).
 3. Mở và nhấn **Execute All** lần lượt theo đúng thứ tự: `01_schema.sql` -> `02_seed.sql` -> `03_views.sql` -> (tuỳ chọn) `04_demo_history.sql`.
-4. Làm mới (Refresh) danh sách Schema để thấy `tiem_banh_may` gồm 25 bảng và 5 view.
+4. Làm mới (Refresh) danh sách Schema để thấy `tiem_banh_may` gồm 26 bảng và 7 view.
 5. Khi cần làm lại từ đầu ở môi trường dev, chạy `00_reset_dev.sql` rồi nạp lại từ bước `01_schema.sql`.
 
 ---
@@ -68,6 +68,7 @@ erDiagram
     users ||--o{ cart_items : "lưu giỏ hàng"
     users ||--o{ orders : "đặt đơn hàng"
     users ||--o{ order_status_history : "cập nhật trạng thái"
+    users ||--o{ inventory_movements : "thực hiện nhập/xuất kho"
     users ||--o{ chat_sessions : "hội thoại AI"
 
     categories ||--o{ products : "chứa sản phẩm"
@@ -82,11 +83,13 @@ erDiagram
     products ||--o{ order_items : "được đặt mua"
     product_variants ||--o{ cart_items : "chọn biến thể"
     product_variants ||--o{ order_items : "đặt biến thể"
+    product_variants ||--o{ inventory_movements : "biến động tồn kho"
 
     coupons ||--o{ orders : "áp mã giảm giá"
     orders ||--|{ order_items : "gồm các dòng món"
     orders ||--|{ order_status_history : "có timeline trạng thái"
     orders ||--o{ payments : "có giao dịch thanh toán"
+    orders ||--o{ inventory_movements : "gắn nhật ký tồn"
 
     chat_sessions ||--o{ chat_messages : "chứa tin nhắn"
 
@@ -158,6 +161,8 @@ erDiagram
         DECIMAL rating_avg
         INT review_count
         INT sold_count
+        TINYINT track_stock
+        INT low_stock_threshold
     }
 
     product_occasions {
@@ -181,6 +186,7 @@ erDiagram
         VARCHAR servings
         BIGINT price_delta
         BIGINT price
+        INT stock
     }
 
     product_flavors {
@@ -261,6 +267,7 @@ erDiagram
         BIGINT variant_id FK
         VARCHAR product_name
         JSON custom_options_json
+        TINYINT is_made_to_order
         BIGINT unit_price
         INT quantity
         BIGINT line_total
@@ -283,6 +290,18 @@ erDiagram
         VARCHAR reference_code
         ENUM status
         DATETIME confirmed_at
+    }
+
+    inventory_movements {
+        BIGINT id PK
+        BIGINT variant_id FK
+        INT change_qty
+        INT stock_after
+        ENUM reason
+        BIGINT order_id FK
+        VARCHAR note
+        BIGINT created_by FK
+        DATETIME created_at
     }
 
     banners {
@@ -332,7 +351,7 @@ erDiagram
 
 ---
 
-## 3. Từ điển dữ liệu (25 bảng & 5 view)
+## 3. Từ điển dữ liệu (26 bảng & 7 view)
 
 ### Nhóm 1: Tài khoản
 
@@ -422,6 +441,8 @@ erDiagram
 | `rating_avg` | `DECIMAL(3,2)` | NOT NULL, CHECK `0..5` | Điểm đánh giá trung bình |
 | `review_count` | `INT UNSIGNED` | NOT NULL, DEFAULT `0` | Số lượng đánh giá hiển thị |
 | `sold_count` | `INT UNSIGNED` | NOT NULL, DEFAULT `0` | Tổng số lượng đã bán |
+| `track_stock` | `TINYINT(1)` | NOT NULL, DEFAULT `0` | `1` = bánh làm sẵn (theo dõi tồn kho theo size); `0` = bánh làm theo đơn (không giới hạn tồn) |
+| `low_stock_threshold` | `INT UNSIGNED` | NOT NULL, DEFAULT `5` | Ngưỡng cảnh báo sắp hết hàng (`stock <= threshold`) |
 | `seo_title` | `VARCHAR(160)` | NULL | Tiêu đề SEO trang chi tiết |
 | `seo_description` | `VARCHAR(300)` | NULL | Mô tả SEO trang chi tiết |
 | `created_at` / `updated_at` | `DATETIME` | NOT NULL | Thời điểm thêm / sửa |
@@ -452,6 +473,7 @@ erDiagram
 | `servings` | `VARCHAR(40)` | NULL | Gợi ý số người ăn |
 | `price_delta` | `BIGINT` | NOT NULL, CHECK `>= 0` | Giá cộng thêm so với `base_price` (VND) |
 | `price` | `BIGINT` | NOT NULL, CHECK `>= 0` | Đơn giá cuối cùng của biến thể (VND) |
+| `stock` | `INT UNSIGNED` | NOT NULL, DEFAULT `0`, CHECK `>= 0` | Số lượng tồn kho hiện tại của biến thể (áp dụng khi `products.track_stock = 1`) |
 | `sort_order` | `SMALLINT UNSIGNED` | NOT NULL, DEFAULT `0` | Thứ tự hiển thị |
 | `is_active` | `TINYINT(1)` | NOT NULL, DEFAULT `1` | Trạng thái mở bán biến thể |
 
@@ -553,6 +575,7 @@ erDiagram
 | `product_name` / `product_slug` / `product_image` | `VARCHAR` | Snapshot | Tên, slug, ảnh bánh tại thời điểm đặt |
 | `size_label` / `flavor_label` / `cake_note` | `VARCHAR` | NULL | Kích thước, vị, lời chúc trên bánh |
 | `custom_options_json` | `JSON` | NULL | Snapshot cấu hình bánh thiết kế riêng |
+| `is_made_to_order` | `TINYINT(1)` | NOT NULL, DEFAULT `0` | `1` = bánh làm theo đơn (thiết kế riêng hoặc `products.track_stock = 0`), dùng để đếm sức chứa theo ngày giao |
 | `unit_price` / `quantity` / `line_total` | `BIGINT` / `INT UNSIGNED` | CHECK `line_total = unit_price * quantity` | Đơn giá, số lượng, thành tiền (VND) |
 
 #### 18. `order_status_history` – Timeline trạng thái đơn
@@ -577,29 +600,42 @@ erDiagram
 | `status` | `ENUM('pending','paid','failed','expired')` | NOT NULL, DEFAULT `'pending'` | Trạng thái giao dịch |
 | `confirmed_at` / `created_at` | `DATETIME` | NULL / NOT NULL | Thời điểm xác nhận / tạo giao dịch |
 
+#### 20. `inventory_movements` – Nhật ký biến động tồn kho
+| Cột | Kiểu dữ liệu | Ràng buộc | Ý nghĩa |
+|---|---|---|---|
+| `id` | `BIGINT UNSIGNED` | PK, AUTO_INCREMENT | Khoá chính dòng nhật ký tồn |
+| `variant_id` | `BIGINT UNSIGNED` | NOT NULL, FK -> `product_variants.id` (RESTRICT), INDEX `(variant_id, created_at)` | Biến thể (size) thay đổi tồn (`RESTRICT` chặn xoá biến thể còn lịch sử kho) |
+| `change_qty` | `INT` | NOT NULL, CHECK `change_qty <> 0` | Số lượng thay đổi (`+` tăng tồn, `-` giảm tồn) |
+| `stock_after` | `INT UNSIGNED` | NOT NULL | Tồn kho ngay sau biến động này |
+| `reason` | `ENUM('restock','sale','cancel_restore','adjustment','damaged')` | NOT NULL | Lý do: nhập hàng, bán, hoàn từ đơn huỷ, kiểm kê/điều chỉnh, hỏng/huỷ |
+| `order_id` | `BIGINT UNSIGNED` | NULL, FK -> `orders.id` (SET NULL) | Đơn hàng liên quan (`NULL` nếu nhập/kiểm kê thủ công) |
+| `note` | `VARCHAR(250)` | NULL | Ghi chú chi tiết |
+| `created_by` | `BIGINT UNSIGNED` | NULL, FK -> `users.id` (SET NULL) | Người thực hiện (`NULL` nếu hệ thống/khách vãng lai) |
+| `created_at` | `DATETIME` | NOT NULL, DEFAULT CURRENT_TIMESTAMP | Thời điểm ghi nhận |
+
 ### Nhóm 5: Marketing, Nội dung & Cài đặt
 
-#### 20. `banners` – Banner trang chủ
+#### 21. `banners` – Banner trang chủ
 `id` (PK), `title`, `subtitle`, `image_url`, `link_url`, `sort_order`, `is_active`, `created_at`, `updated_at`.
 
-#### 21. `testimonials` – Lời nhận xét nổi bật trên trang chủ
+#### 22. `testimonials` – Lời nhận xét nổi bật trên trang chủ
 `id` (PK), `customer_name`, `content`, `rating` (`CHECK 1..5`), `product_label`, `sort_order`, `is_active`.
 
-#### 22. `settings` – Cấu hình cửa hàng (key-value)
-`setting_key` (PK), `setting_value` (`TEXT`), `value_type` (`ENUM('string','number','boolean','json')`), `description`, `updated_at`.
+#### 23. `settings` – Cấu hình cửa hàng (key-value)
+`setting_key` (PK), `setting_value` (`TEXT`), `value_type` (`ENUM('string','number','boolean','json')`), `description`, `updated_at`. Bao gồm cả `max_custom_cakes_per_day` (mặc định `10`) và `show_out_of_stock` (mặc định `1`).
 
-#### 23. `newsletter_subscribers` – Đăng ký bản tin khuyến mãi
+#### 24. `newsletter_subscribers` – Đăng ký bản tin khuyến mãi
 `id` (PK), `email` (UNIQUE), `is_active`, `subscribed_at`.
 
 ### Nhóm 6: Trợ lý AI Chat
 
-#### 24. `chat_sessions` – Phiên hội thoại AI
+#### 25. `chat_sessions` – Phiên hội thoại AI
 `id` (PK), `user_id` (FK -> `users.id`, SET NULL), `scope` (`ENUM('customer','admin')`), `created_at`, `updated_at`.
 
-#### 25. `chat_messages` – Tin nhắn hội thoại AI
+#### 26. `chat_messages` – Tin nhắn hội thoại AI
 `id` (PK), `session_id` (FK -> `chat_sessions.id`, CASCADE), `sender` (`ENUM('user','assistant')`), `content` (`TEXT`), `metadata_json` (`JSON` – gợi ý bánh, bảng số liệu, biểu đồ), `created_at`.
 
-### Nhóm 7: 5 View báo cáo & phân tích (`03_views.sql`)
+### Nhóm 7: 7 View báo cáo & phân tích (`03_views.sql`)
 
 | View | Quy ước lọc dữ liệu | Cột chính | Mục đích |
 |---|---|---|---|
@@ -608,6 +644,8 @@ erDiagram
 | `v_top_products` | Cộng dồn đơn `completed` & `paid` | `product_id`, `slug`, `product_name`, `category_name`, `units_sold`, `gross_revenue`, `rating_avg` | Top bánh bán chạy ở Dashboard & AI Admin |
 | `v_order_status_counts` | Mọi đơn hàng trong `orders` | `status`, `order_count`, `total_value`, `paid_count`, `unpaid_count`, `refunded_count` | Biểu đồ donut trạng thái đơn & đếm đơn chờ |
 | `v_customer_summary` | `users.role = 'customer'` (ẩn `password_hash`) | `user_id`, `full_name`, `email`, `phone`, `status`, `total_orders`, `completed_orders`, `total_spent`, `last_order_at` | Quản lý khách hàng & xếp hạng khách VIP |
+| `v_low_stock` | `track_stock = 1 AND is_active = 1 AND stock <= low_stock_threshold` | `product_id`, `product_name`, `variant_id`, `size_label`, `stock`, `low_stock_threshold`, `stock_status` (`out_of_stock\|low_stock`) | Cảnh báo Dashboard, trang Kho hàng & AI Admin |
+| `v_custom_cake_load_daily` | `order_items.is_made_to_order = 1 AND orders.status <> 'cancelled'` | `delivery_date`, `cake_count`, `order_count`, `daily_limit`, `remaining`, `is_full` | Chặn ngày kín lịch ở Xưởng thiết kế bánh & AI Admin |
 
 ---
 
@@ -623,13 +661,15 @@ erDiagram
 | `POST /auth/forgot-password`, `POST /auth/reset-password` | `users`, `password_reset_tokens` |
 | `PUT /auth/addresses` | `addresses` |
 | `GET/POST/PATCH/DELETE /cart` (mở rộng server-side) | `cart_items`, `products`, `product_variants` |
-| `POST /orders`, `GET /orders/:id`, `/orders/my`, `/orders/lookup`, `POST /orders/:id/cancel` | `orders`, `order_items`, `order_status_history`, `payments`, `coupons`, `products`, `cart_items` |
+| `POST /orders`, `GET /orders/:id`, `/orders/my`, `/orders/lookup`, `POST /orders/:id/cancel` | `orders`, `order_items`, `order_status_history`, `payments`, `coupons`, `products`, `product_variants`, `inventory_movements`, `cart_items`, `settings` |
+| `POST /inventory/check-cart`, `GET /inventory/custom-capacity` | `products`, `product_variants`, `v_custom_cake_load_daily`, `settings` |
 | `GET /settings/public`, `GET /banners`, `GET /testimonials`, `GET /coupons/public`, `POST /coupons/validate`, `POST /newsletter` | `settings`, `banners`, `testimonials`, `coupons`, `newsletter_subscribers` |
-| `POST /chat/customer` | `chat_sessions`, `chat_messages`, `products`, `categories`, `occasions`, `flavors` |
-| `GET /admin/stats` | `v_revenue_daily`, `v_revenue_monthly`, `v_top_products`, `v_order_status_counts`, `orders`, `users` |
-| `CRUD /admin/products`, `/admin/categories`, `/admin/coupons`, `/admin/banners`, `/admin/settings` | `products` (+ bảng con), `categories`, `coupons`, `banners`, `settings` |
-| `GET/PATCH /admin/orders`, `GET/PATCH /admin/customers` | `orders`, `order_items`, `order_status_history`, `payments`, `users`, `addresses`, `v_customer_summary` |
-| `POST /chat/admin` | `chat_sessions`, `chat_messages` + truy vấn bằng user `ai_readonly` trên 5 view `v_*` |
+| `POST /chat/customer` | `chat_sessions`, `chat_messages`, `products`, `product_variants`, `categories`, `occasions`, `flavors` |
+| `GET /admin/stats` | `v_revenue_daily`, `v_revenue_monthly`, `v_top_products`, `v_order_status_counts`, `v_low_stock`, `orders`, `users` |
+| `GET /admin/inventory`, `POST /admin/inventory/adjust`, `GET /admin/inventory/logs` | `products`, `product_variants`, `inventory_movements`, `v_low_stock`, `orders`, `users` |
+| `CRUD /admin/products`, `/admin/categories`, `/admin/coupons`, `/admin/banners`, `/admin/settings` | `products` (+ bảng con), `categories`, `coupons`, `banners`, `settings`, `inventory_movements` |
+| `GET/PATCH /admin/orders`, `GET/PATCH /admin/customers` | `orders`, `order_items`, `order_status_history`, `payments`, `product_variants`, `inventory_movements`, `users`, `addresses`, `v_customer_summary` |
+| `POST /chat/admin` | `chat_sessions`, `chat_messages` + truy vấn bằng user `ai_readonly` trên 7 view `v_*` |
 
 ---
 
@@ -647,6 +687,7 @@ Toàn bộ giá trị `ENUM` được đặt trùng khớp với Frontend (`publ
 | `coupons.type` | `'percent'`, `'fixed'`, `'shipping'` | **Lưu ý:** FE dùng `'shipping'` (không dùng `'free_ship'`) để biểu diễn mã miễn phí giao hàng |
 | `custom_cake_options.option_type` | `'size'`, `'sponge'`, `'cream'`, `'color'`, `'filling'`, `'topping'`, `'time_slot'` | Khớp 7 mảng trong `CUSTOM_CAKE_OPTIONS` |
 | `payments.status` | `'pending'`, `'paid'`, `'failed'`, `'expired'` | Quản lý vòng đời giao dịch VietQR / chuyển khoản / COD |
+| `inventory_movements.reason` | `'restock'`, `'sale'`, `'cancel_restore'`, `'adjustment'`, `'damaged'` | Backend ánh xạ với FE mock (`import` -> `restock`, `audit` -> `adjustment`, `cancel_return` -> `cancel_restore`, `sale` -> `sale`, `damaged` -> `damaged`) |
 | `chat_sessions.scope` | `'customer'`, `'admin'` | Phân biệt trợ lý tư vấn khách và trợ lý phân tích admin |
 | `chat_messages.sender` | `'user'`, `'assistant'` | Khớp luồng hội thoại |
 
@@ -665,8 +706,12 @@ Toàn bộ giá trị `ENUM` được đặt trùng khớp với Frontend (`publ
    - Tách bảng `flavors` (hương vị chính để lọc danh mục), `product_flavors` (biến thể hương vị chọn trên trang chi tiết), `product_variants` (size & giá), `product_images` (gallery ảnh).
    - Bổ sung bảng `testimonials` (phục vụ endpoint `GET /testimonials` của FE) và bảng `newsletter_subscribers` (phục vụ `POST /newsletter`).
    - Sử dụng cột sinh `addresses.default_slot` + `UNIQUE (user_id, default_slot)` để cưỡng chế ở mức CSDL rằng mỗi khách hàng chỉ có tối đa 1 địa chỉ mặc định.
-4. **An toàn cho Trợ lý AI Admin (`ai_readonly` + 5 View):**
-   - Thay vì cấp quyền đọc trực tiếp các bảng gốc (có chứa `users.password_hash`, `password_reset_tokens`), trợ lý AI chỉ kết nối bằng tài khoản `ai_readonly` chỉ có quyền `SELECT` trên đúng 5 view tổng hợp (`v_revenue_daily`, `v_revenue_monthly`, `v_top_products`, `v_order_status_counts`, `v_customer_summary`).
+4. **An toàn cho Trợ lý AI Admin (`ai_readonly` + 7 View):**
+   - Thay vì cấp quyền đọc trực tiếp các bảng gốc (có chứa `users.password_hash`, `password_reset_tokens`, hay chi tiết vận hành), trợ lý AI chỉ kết nối bằng tài khoản `ai_readonly` chỉ có quyền `SELECT` trên đúng 7 view tổng hợp (`v_revenue_daily`, `v_revenue_monthly`, `v_top_products`, `v_order_status_counts`, `v_customer_summary`, `v_low_stock`, `v_custom_cake_load_daily`).
    - Nhờ đó, dù AI sinh câu SQL tự động (Text-to-SQL), hệ thống vẫn tuyệt đối không thể rò rỉ mật khẩu hay thực hiện `UPDATE`/`DELETE`/`DROP`.
-5. **Tiền tệ VND dùng `BIGINT`:**
+5. **Quản lý tồn kho nguyên tử & chống bán vượt tồn (`product_variants.stock`, `inventory_movements`):**
+   - Phân tách hai mô hình kinh doanh bằng `products.track_stock`: bánh làm sẵn (`1`) trừ tồn theo từng size; bánh làm theo đơn (`0`) và bánh thiết kế riêng đánh dấu `order_items.is_made_to_order = 1` để đếm sức chứa theo `orders.delivery_date` so với `settings.max_custom_cakes_per_day`.
+   - Khi đặt đơn, trừ tồn bằng một câu lệnh nguyên tử `UPDATE product_variants SET stock = stock - ? WHERE id = ? AND stock >= ?` trong transaction (InnoDB khoá dòng), kiểm tra `affectedRows = 0` thì `ROLLBACK` trả `OUT_OF_STOCK` — loại bỏ hoàn toàn race condition khi nhiều khách đặt cùng lúc và không bao giờ trừ nửa chừng.
+   - Mọi thay đổi tồn đều ghi vào sổ cái `inventory_movements` (với `ON DELETE RESTRICT` trên `variant_id`) đảm bảo tồn hiện tại luôn đối soát khớp tổng biến động (`SUM(change_qty) = stock`).
+6. **Tiền tệ VND dùng `BIGINT`:**
    - Mọi cột tiền tệ lưu số nguyên VND (`BIGINT`) thay vì `FLOAT`/`DOUBLE` để tránh sai số dấu phẩy động khi cộng tổng doanh thu và kiểm tra ràng buộc `total_amount = subtotal + shipping_fee - discount_amount`.

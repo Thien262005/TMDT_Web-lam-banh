@@ -110,6 +110,8 @@ CREATE TABLE products (
   rating_avg DECIMAL(3,2) NOT NULL DEFAULT 0.00 COMMENT 'Điểm đánh giá trung bình (0.00 - 5.00)',
   review_count INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Tổng số lượt đánh giá hiển thị',
   sold_count INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Tổng số sản phẩm đã bán',
+  track_stock TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 = bánh làm sẵn, theo dõi tồn kho theo size; 0 = bánh làm theo đơn, không giới hạn tồn',
+  low_stock_threshold INT UNSIGNED NOT NULL DEFAULT 5 COMMENT 'Ngưỡng cảnh báo sắp hết hàng (tồn <= ngưỡng thì sắp hết, chỉ áp dụng khi track_stock = 1)',
   seo_title VARCHAR(160) NULL COMMENT 'Tiêu đề SEO tuỳ chỉnh cho trang chi tiết',
   seo_description VARCHAR(300) NULL COMMENT 'Mô tả SEO tuỳ chỉnh cho trang chi tiết',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Thời điểm thêm sản phẩm',
@@ -156,10 +158,12 @@ CREATE TABLE product_variants (
   servings VARCHAR(40) NULL COMMENT 'Gợi ý số người ăn (vd 4–6 người)',
   price_delta BIGINT NOT NULL DEFAULT 0 COMMENT 'Giá cộng thêm so với base_price (VND)',
   price BIGINT NOT NULL COMMENT 'Đơn giá cuối cùng của biến thể (VND)',
+  stock INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Số lượng tồn kho hiện tại của biến thể (chỉ có ý nghĩa khi products.track_stock = 1)',
   sort_order SMALLINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Thứ tự hiển thị nút chọn size',
   is_active TINYINT(1) NOT NULL DEFAULT 1 COMMENT '1 = đang bán biến thể này',
   CONSTRAINT fk_pvar_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT chk_pvar_prices CHECK (price >= 0 AND price_delta >= 0),
+  CONSTRAINT chk_pvar_stock CHECK (stock >= 0),
   UNIQUE KEY uq_pvar_product_code (product_id, variant_code),
   KEY idx_pvar_product_order (product_id, sort_order)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Biến thể kích thước / quy cách hộp và giá theo từng bánh';
@@ -286,7 +290,8 @@ CREATE TABLE orders (
   KEY idx_orders_user_created (user_id, created_at DESC),
   KEY idx_orders_phone (customer_phone),
   KEY idx_orders_created (created_at DESC),
-  KEY idx_orders_delivery (delivery_date, delivery_slot)
+  KEY idx_orders_delivery (delivery_date, delivery_slot),
+  KEY idx_orders_delivery_status (delivery_date, status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Đơn đặt bánh kèm snapshot người nhận, địa chỉ và tổng tiền';
 
 CREATE TABLE order_items (
@@ -302,6 +307,7 @@ CREATE TABLE order_items (
   flavor_label VARCHAR(80) NULL COMMENT 'Snapshot hương vị',
   cake_note VARCHAR(120) NULL COMMENT 'Lời chúc viết trên bánh',
   custom_options_json JSON NULL COMMENT 'Snapshot cấu hình bánh thiết kế riêng (cốt, kem, màu, nhân, topping, ảnh tham khảo)',
+  is_made_to_order TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 = bánh làm theo đơn (thiết kế riêng hoặc sản phẩm track_stock = 0), tính vào giới hạn bánh mỗi ngày; snapshot lúc đặt',
   unit_price BIGINT NOT NULL COMMENT 'Snapshot đơn giá tại thời điểm đặt (VND)',
   quantity INT UNSIGNED NOT NULL COMMENT 'Số lượng đặt (> 0)',
   line_total BIGINT NOT NULL COMMENT 'Thành tiền dòng = unit_price * quantity (VND)',
@@ -310,7 +316,8 @@ CREATE TABLE order_items (
   CONSTRAINT fk_oitems_variant FOREIGN KEY (variant_id) REFERENCES product_variants(id) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT chk_oitems_money CHECK (unit_price >= 0 AND quantity > 0 AND line_total = unit_price * quantity),
   KEY idx_oitems_order (order_id),
-  KEY idx_oitems_product (product_id)
+  KEY idx_oitems_product (product_id),
+  KEY idx_oitems_mto (is_made_to_order, order_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Chi tiết từng sản phẩm hoặc bánh thiết kế riêng trong đơn hàng';
 
 CREATE TABLE order_status_history (
@@ -342,6 +349,25 @@ CREATE TABLE payments (
   KEY idx_payments_ref (reference_code),
   KEY idx_payments_status (status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Bản ghi thanh toán COD, chuyển khoản và mô phỏng VietQR';
+
+CREATE TABLE inventory_movements (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY COMMENT 'Khoá chính dòng nhật ký biến động tồn kho',
+  variant_id BIGINT UNSIGNED NOT NULL COMMENT 'Biến thể (size) bị thay đổi tồn (product_variants.id); RESTRICT để không xoá biến thể còn nhật ký',
+  change_qty INT NOT NULL COMMENT 'Số lượng thay đổi: dương = tăng tồn, âm = giảm tồn (khác 0)',
+  stock_after INT UNSIGNED NOT NULL COMMENT 'Tồn kho của biến thể ngay sau khi áp dụng thay đổi này',
+  reason ENUM('restock', 'sale', 'cancel_restore', 'adjustment', 'damaged') NOT NULL COMMENT 'Lý do: restock nhập hàng | sale bán (trừ khi đặt đơn) | cancel_restore hoàn từ đơn huỷ | adjustment kiểm kê/điều chỉnh | damaged hỏng/huỷ',
+  order_id BIGINT UNSIGNED NULL COMMENT 'Đơn hàng liên quan (NULL nếu nhập hàng/kiểm kê thủ công); SET NULL khi đơn bị xoá',
+  note VARCHAR(250) NULL COMMENT 'Ghi chú của người thực hiện',
+  created_by BIGINT UNSIGNED NULL COMMENT 'Người thực hiện (users.id); NULL nếu hệ thống hoặc khách vãng lai',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Thời điểm ghi nhận biến động',
+  CONSTRAINT fk_invmov_variant FOREIGN KEY (variant_id) REFERENCES product_variants(id) ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT fk_invmov_order FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT fk_invmov_user FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT chk_invmov_change CHECK (change_qty <> 0),
+  KEY idx_invmov_variant_time (variant_id, created_at),
+  KEY idx_invmov_order (order_id),
+  KEY idx_invmov_reason_time (reason, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Nhật ký biến động tồn kho theo từng biến thể (nhập, bán, hoàn, kiểm kê, hỏng)';
 
 -- ----------------------------------------------------------------------------
 -- 5. MARKETING, NỘI DUNG & CÀI ĐẶT: banners, testimonials, settings, newsletter_subscribers

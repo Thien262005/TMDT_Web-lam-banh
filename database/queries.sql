@@ -213,17 +213,26 @@ INSERT INTO orders (
 -- Lấy @new_order_id = LAST_INSERT_ID();
 
 -- Bước 4d. Chèn từng dòng order_items (lặp theo giỏ hàng)
+--   is_made_to_order = 1 nếu là bánh thiết kế riêng hoặc sản phẩm có products.track_stock = 0
 INSERT INTO order_items (
   order_id, item_type, product_id, variant_id,
   product_name, product_slug, product_image,
   size_label, flavor_label, cake_note, custom_options_json,
-  unit_price, quantity, line_total
+  is_made_to_order, unit_price, quantity, line_total
 ) VALUES (
   LAST_INSERT_ID(), ?, ?, ?,
   ?, ?, ?,
   ?, ?, ?, ?,
-  ?, ?, ?
+  ?, ?, ?, ?
 );
+
+-- Bước 4d2. TRỪ TỒN KHO NGUYÊN TỬ cho từng dòng có variant_id của sản phẩm track_stock = 1
+--   (xem giải thích chi tiết ở mục 8a bên dưới). Nếu 1 dòng không đủ tồn -> ROLLBACK toàn bộ đơn.
+UPDATE product_variants SET stock = stock - ? WHERE id = ? AND stock >= ?;
+-- Kiểm tra ROW_COUNT(): = 0 thì ROLLBACK và trả lỗi 409 OUT_OF_STOCK.
+INSERT INTO inventory_movements (variant_id, change_qty, stock_after, reason, order_id, note, created_by)
+SELECT v.id, -?, v.stock, 'sale', LAST_INSERT_ID(), CONCAT('Trừ tồn khi đặt đơn ', ?), ?
+FROM product_variants v WHERE v.id = ?;
 
 -- Bước 4e. Cập nhật số lượng bán (sold_count) cho từng sản phẩm thường trong đơn
 UPDATE products
@@ -266,7 +275,7 @@ WHERE id = ?;
 INSERT INTO order_status_history (order_id, status, changed_by_user_id, note)
 VALUES (?, ?, ?, ?);
 
--- Bước 5d. Nếu chuyển sang 'cancelled': hoàn lại lượt dùng mã giảm giá và sold_count
+-- Bước 5d. Nếu chuyển sang 'cancelled': hoàn lại lượt dùng mã giảm giá, sold_count VÀ TỒN KHO (xem mục 8b)
 -- UPDATE coupons SET used_count = GREATEST(used_count - 1, 0) WHERE id = ?;
 -- UPDATE products p INNER JOIN order_items oi ON oi.product_id = p.id
 --   SET p.sold_count = GREATEST(p.sold_count - oi.quantity, 0)
@@ -328,3 +337,181 @@ SELECT user_id, full_name, email, phone, completed_orders, total_spent, last_ord
 FROM v_customer_summary
 ORDER BY total_spent DESC
 LIMIT 10;
+
+
+-- ============================================================================
+-- 8. QUẢN LÝ TỒN KHO (products.track_stock, product_variants.stock, inventory_movements)
+--    Quy ước: chỉ bánh làm sẵn (products.track_stock = 1) mới theo dõi tồn theo từng
+--    biến thể (size). Bánh làm theo đơn (track_stock = 0 hoặc bánh thiết kế riêng)
+--    không giới hạn tồn nhưng bị giới hạn số bánh mỗi ngày giao (xem 8d).
+-- ============================================================================
+
+-- ----------------------------------------------------------------------------
+-- 8a. TẠO ĐƠN + TRỪ TỒN NGUYÊN TỬ (chống bán quá số lượng khi nhiều người đặt cùng lúc)
+--
+-- VÌ SAO KHÔNG "SELECT stock rồi UPDATE stock = <số đã tính>"?
+--   Hai khách cùng đọc stock = 1 rồi cùng ghi stock = 0 -> bán 2 cái trong khi chỉ còn 1.
+-- CÁCH ĐÚNG: gộp kiểm tra và trừ vào MỘT câu UPDATE có điều kiện:
+--       UPDATE product_variants SET stock = stock - ? WHERE id = ? AND stock >= ?
+--   InnoDB khoá dòng (row lock) khi UPDATE, nên các transaction cùng trừ 1 biến thể sẽ
+--   xếp hàng. Transaction đến sau thấy stock mới đã bị trừ, điều kiện stock >= ? sai
+--   -> ROW_COUNT() = 0 -> backend ROLLBACK và trả 409 OUT_OF_STOCK. Không bao giờ âm.
+-- LƯU Ý CHỐNG DEADLOCK: luôn trừ theo thứ tự variant_id tăng dần trong mọi đơn.
+-- Nếu 1 dòng thiếu tồn thì ROLLBACK toàn bộ (kể cả các dòng đã trừ trước đó trong đơn),
+-- không bao giờ trừ nửa chừng. Gợi ý trả về danh sách mục thiếu cho FE (details.shortages).
+-- ----------------------------------------------------------------------------
+START TRANSACTION;
+
+-- (1) Nếu đơn có bánh làm theo đơn: dùng hàng settings làm "ổ khoá" để tuần tự hoá việc
+--     kiểm tra sức chứa ngày giao (tránh 2 đơn cùng chiếm chỗ cuối cùng của 1 ngày).
+SELECT CAST(setting_value AS UNSIGNED) AS max_per_day
+FROM settings WHERE setting_key = 'max_custom_cakes_per_day' FOR UPDATE;
+
+-- (2) Kiểm tra sức chứa ngày giao (xem 8d). Nếu đã đủ -> ROLLBACK, trả 409 DAILY_CAPACITY_FULL.
+
+-- (3) Tạo đơn + order_items như mục 4 (4c, 4d), có is_made_to_order cho từng dòng.
+
+-- (4) Với MỖI dòng thuộc sản phẩm track_stock = 1 (sắp theo variant_id tăng dần):
+UPDATE product_variants
+SET stock = stock - ?        -- số lượng khách đặt
+WHERE id = ?                 -- variant_id
+  AND stock >= ?;            -- chỉ trừ khi đủ tồn (cùng số lượng khách đặt)
+-- Kiểm tra số dòng bị ảnh hưởng (mysql2: result.affectedRows):
+--   affectedRows = 0 -> ROLLBACK; trả 409 { code: 'OUT_OF_STOCK', details: { shortages: [...] } }
+--   affectedRows = 1 -> ghi nhật ký (dòng khoá đang do transaction này giữ nên stock đọc lại là chính xác):
+INSERT INTO inventory_movements (variant_id, change_qty, stock_after, reason, order_id, note, created_by)
+SELECT v.id, -?, v.stock, 'sale', ?, CONCAT('Trừ tồn khi đặt đơn ', ?), ?   -- (số lượng, orders.id, order_code, users.id hoặc NULL)
+FROM product_variants v
+WHERE v.id = ?;
+
+COMMIT;
+
+-- ----------------------------------------------------------------------------
+-- 8b. HUỶ ĐƠN VÀ HOÀN TỒN (khách huỷ hoặc admin đổi sang 'cancelled')
+--     Chỉ hoàn khi đơn đang KHÁC 'cancelled' (khoá đơn FOR UPDATE để không hoàn 2 lần).
+-- ----------------------------------------------------------------------------
+START TRANSACTION;
+
+SELECT id, status FROM orders WHERE order_code = ? FOR UPDATE;
+-- Nếu status đã là 'cancelled' -> ROLLBACK (không hoàn lần nữa).
+
+UPDATE orders SET status = 'cancelled' WHERE id = ?;
+INSERT INTO order_status_history (order_id, status, changed_by_user_id, note) VALUES (?, 'cancelled', ?, ?);
+
+-- Cộng trả tồn cho các dòng của sản phẩm theo dõi tồn (variant còn tồn tại)
+UPDATE product_variants v
+JOIN order_items oi ON oi.variant_id = v.id
+JOIN products p ON p.id = oi.product_id AND p.track_stock = 1
+SET v.stock = v.stock + oi.quantity
+WHERE oi.order_id = ?;
+
+-- Ghi nhật ký hoàn tồn (chạy ngay sau lệnh UPDATE trên, cùng transaction nên stock_after chính xác)
+INSERT INTO inventory_movements (variant_id, change_qty, stock_after, reason, order_id, note, created_by)
+SELECT v.id, oi.quantity, v.stock, 'cancel_restore', oi.order_id, CONCAT('Hoàn tồn do huỷ đơn ', ?), ?
+FROM order_items oi
+JOIN product_variants v ON v.id = oi.variant_id
+JOIN products p ON p.id = oi.product_id AND p.track_stock = 1
+WHERE oi.order_id = ?;
+
+COMMIT;
+
+-- ----------------------------------------------------------------------------
+-- 8c. NHẬP HÀNG / ĐIỀU CHỈNH / HỎNG HUỶ CÓ GHI NHẬT KÝ (admin: POST /admin/inventory/adjust)
+--     delta dương = nhập thêm, âm = trừ. Không cho tồn âm nhờ điều kiện (stock + delta) >= 0.
+--     Backend ánh xạ lý do FE -> enum DB: import -> restock, audit -> adjustment,
+--     damaged -> damaged, sale -> sale, cancel_return -> cancel_restore.
+-- ----------------------------------------------------------------------------
+START TRANSACTION;
+
+UPDATE product_variants
+SET stock = stock + ?                 -- delta (có thể âm)
+WHERE id = ?
+  AND CAST(stock AS SIGNED) + ? >= 0; -- delta lần nữa; thiếu tồn -> affectedRows = 0
+-- affectedRows = 0 -> ROLLBACK, trả 400 NEGATIVE_STOCK. Lý do bắt buộc: kiểm tra reason ở backend
+-- (hoặc dựa vào cột reason NOT NULL + ENUM).
+
+INSERT INTO inventory_movements (variant_id, change_qty, stock_after, reason, note, created_by)
+SELECT v.id, ?, v.stock, ?, ?, ?      -- (delta, reason enum, note, admin users.id)
+FROM product_variants v
+WHERE v.id = ?;
+
+COMMIT;
+
+-- Nhật ký tồn kho có lọc + phân trang (GET /admin/inventory/logs)
+SELECT m.id, m.created_at, p.name AS product_name, v.size_label, m.change_qty, m.stock_after,
+       m.reason, o.order_code, m.note, u.full_name AS actor
+FROM inventory_movements m
+JOIN product_variants v ON v.id = m.variant_id
+JOIN products p ON p.id = v.product_id
+LEFT JOIN orders o ON o.id = m.order_id
+LEFT JOIN users u ON u.id = m.created_by
+WHERE (? IS NULL OR p.id = ?)
+  AND (? IS NULL OR m.reason = ?)
+  AND (? IS NULL OR m.created_at >= ?)
+  AND (? IS NULL OR m.created_at < DATE_ADD(?, INTERVAL 1 DAY))
+ORDER BY m.created_at DESC, m.id DESC
+LIMIT ? OFFSET ?;
+
+-- ----------------------------------------------------------------------------
+-- 8d. ĐẾM SỐ BÁNH LÀM THEO ĐƠN THEO NGÀY GIAO (chặn ngày kín lịch)
+--     GET /inventory/custom-capacity?date=YYYY-MM-DD ; chỉ tính đơn chưa huỷ.
+-- ----------------------------------------------------------------------------
+-- Một ngày cụ thể: cake_count = số bánh đã nhận; so với max_custom_cakes_per_day
+SELECT COALESCE(SUM(oi.quantity), 0) AS cake_count
+FROM orders o
+JOIN order_items oi ON oi.order_id = o.id
+WHERE o.delivery_date = ?
+  AND o.status <> 'cancelled'
+  AND oi.is_made_to_order = 1;
+
+-- Kiểm tra trước khi đặt: isFull khi cake_count + số bánh khách đặt thêm > giới hạn
+SELECT CAST(setting_value AS UNSIGNED) AS daily_limit
+FROM settings WHERE setting_key = 'max_custom_cakes_per_day';
+
+-- Danh sách các ngày sắp tới (FE tô "Đã kín lịch"), đọc từ view
+SELECT delivery_date, cake_count, daily_limit, remaining, is_full
+FROM v_custom_cake_load_daily
+WHERE delivery_date >= CURDATE()
+ORDER BY delivery_date ASC;
+
+-- ----------------------------------------------------------------------------
+-- 8e. DANH SÁCH SẮP HẾT / HẾT HÀNG (dashboard, trang Kho hàng, trợ lý AI)
+-- ----------------------------------------------------------------------------
+SELECT product_id, product_name, category_name, variant_id, size_label,
+       stock, low_stock_threshold, stock_status
+FROM v_low_stock
+ORDER BY stock ASC, product_name ASC
+LIMIT ?;
+
+-- Số lượng cảnh báo cho thẻ KPI "Sắp hết / hết hàng"
+SELECT COUNT(*) AS alert_count FROM v_low_stock;
+
+-- Bảng tồn đầy đủ theo size (GET /admin/inventory) kèm trạng thái, sắp tăng dần theo tồn
+SELECT p.id AS product_id, p.name AS product_name, v.id AS variant_id, v.size_label,
+       v.stock, p.low_stock_threshold AS threshold,
+       CASE WHEN v.stock = 0 THEN 'out_of_stock'
+            WHEN v.stock <= p.low_stock_threshold THEN 'low_stock'
+            ELSE 'in_stock' END AS status
+FROM product_variants v
+JOIN products p ON p.id = v.product_id
+WHERE p.track_stock = 1
+ORDER BY v.stock ASC, p.name ASC;
+
+-- ----------------------------------------------------------------------------
+-- 8f. KIỂM TRA TỒN GIỎ HÀNG TRƯỚC KHI THANH TOÁN (POST /inventory/check-cart)
+--     Gộp số lượng theo variant_id ở backend rồi truy vấn danh sách các biến thể thiếu hàng.
+-- ----------------------------------------------------------------------------
+SELECT v.id AS variant_id, p.name AS product_name, v.size_label, v.stock AS available
+FROM product_variants v
+JOIN products p ON p.id = v.product_id
+WHERE p.track_stock = 1
+  AND v.id IN (?)            -- danh sách variant_id trong giỏ
+  AND v.stock < ?;           -- áp dụng so khớp số lượng đặt ở tầng ứng dụng (mỗi variant 1 lần)
+
+-- Đối soát nhanh: tồn hiện tại phải bằng tổng biến động (dùng khi kiểm tra dữ liệu)
+SELECT v.id, v.stock, COALESCE(SUM(m.change_qty), 0) AS ledger_sum
+FROM product_variants v
+JOIN products p ON p.id = v.product_id AND p.track_stock = 1
+LEFT JOIN inventory_movements m ON m.variant_id = v.id
+GROUP BY v.id, v.stock
+HAVING v.stock <> ledger_sum;   -- phải trả về 0 dòng
