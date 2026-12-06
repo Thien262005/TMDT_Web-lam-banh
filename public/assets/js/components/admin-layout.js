@@ -3,6 +3,7 @@ import { SHOP_NAME } from '../config.js';
 import { getCurrentUser, logout } from '../services/auth.js';
 import {
   ADMIN_NAV,
+  ADMIN_NAV_GROUPS,
   isStaffRole,
   getRoleByCode,
   getVisibleAdminNav,
@@ -52,11 +53,23 @@ function isNavCurrent(href) {
 }
 
 function navLinksHtml(user) {
-  return getVisibleAdminNav(user)
-    .map((item) => {
-      const current = isNavCurrent(item.href) ? ' aria-current="page"' : '';
-      return `<a href="${item.href}" title="${escapeHtml(item.label)}"${current}>${icon(item.icon)}<span class="admin-nav-text">${escapeHtml(item.label)}</span></a>`;
+  const visible = getVisibleAdminNav(user);
+  return ADMIN_NAV_GROUPS
+    .map((group) => {
+      const items = visible.filter((item) => item.group === group.id);
+      if (items.length === 0) return '';
+      const links = items
+        .map((item) => {
+          const current = isNavCurrent(item.href) ? ' aria-current="page"' : '';
+          return `<a href="${item.href}" title="${escapeHtml(item.label)}"${current}>${icon(item.icon)}<span class="admin-nav-text">${escapeHtml(item.label)}</span></a>`;
+        })
+        .join('');
+      return `<div class="admin-nav-group" data-group="${escapeHtml(group.id)}">
+        <div class="admin-nav-group-label" aria-hidden="true">${escapeHtml(group.label)}</div>
+        ${links}
+      </div>`;
     })
+    .filter(Boolean)
     .join('');
 }
 
@@ -133,15 +146,15 @@ export function initAdminLayout(pageTitle = 'Quản trị') {
     </div>
 
     <dialog class="admin-mobile-drawer" id="admin-mobile-dialog" aria-label="Menu quản trị">
-      <div class="mobile-menu-inner" style="padding:1rem">
+      <div class="mobile-menu-inner admin-mobile-inner">
         <div class="mobile-menu-head">
           <strong>${escapeHtml(SHOP_NAME)} – Admin</strong>
           <button type="button" class="icon-btn" id="admin-mobile-close" aria-label="Đóng menu">${icon('close')}</button>
         </div>
-        <nav class="admin-nav" style="padding:0">${navLinksHtml(user)}</nav>
-        <div class="admin-sidebar-foot" style="padding:.5rem 0 0">
-          <a href="/">${icon('storefront')}<span>Xem cửa hàng</span></a>
-          <button type="button" data-admin-logout>${icon('logout')}<span>Đăng xuất</span></button>
+        <nav class="admin-nav" aria-label="Điều hướng quản trị di động">${isForcePasswordMode ? '' : navLinksHtml(user)}</nav>
+        <div class="admin-sidebar-foot">
+          <a href="/" title="Xem cửa hàng">${icon('storefront')}<span>Xem cửa hàng</span></a>
+          <button type="button" data-admin-logout title="Đăng xuất">${icon('logout')}<span>Đăng xuất</span></button>
         </div>
       </div>
     </dialog>`;

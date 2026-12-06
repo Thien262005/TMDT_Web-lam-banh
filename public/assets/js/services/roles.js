@@ -127,19 +127,26 @@ export function hasAnyPermission(user, permKeys = []) {
   return permKeys.some((k) => hasPermission(user, k));
 }
 
+export const ADMIN_NAV_GROUPS = [
+  { id: 'overview', label: 'Tổng quan' },
+  { id: 'operations', label: 'Vận hành' },
+  { id: 'marketing', label: 'Marketing' },
+  { id: 'system', label: 'Hệ thống' },
+];
+
 export const ADMIN_NAV = [
-  { href: '/admin', label: 'Tổng quan', icon: 'dashboard', perms: ['dashboard.view'] },
-  { href: '/admin/san-pham', label: 'Sản phẩm', icon: 'cake', perms: ['products.manage'] },
-  { href: '/admin/kho-hang', label: 'Kho hàng', icon: 'inventory_2', perms: ['inventory.view', 'inventory.adjust'] },
-  { href: '/admin/danh-muc', label: 'Danh mục', icon: 'category', perms: ['products.manage'] },
-  { href: '/admin/don-hang', label: 'Đơn hàng', icon: 'receipt_long', perms: ['orders.view', 'orders.update'] },
-  { href: '/admin/khach-hang', label: 'Khách hàng', icon: 'group', perms: ['customers.manage'] },
-  { href: '/admin/ma-giam-gia', label: 'Mã giảm giá', icon: 'local_offer', perms: ['marketing.manage'] },
-  { href: '/admin/banner', label: 'Banner trang chủ', icon: 'view_carousel', perms: ['marketing.manage'] },
-  { href: '/admin/cai-dat', label: 'Cài đặt', icon: 'settings', perms: ['settings.manage'] },
-  { href: '/admin/phan-quyen', label: 'Phân quyền', icon: 'admin_panel_settings', perms: ['roles.manage'] },
-  { href: '/admin/nhat-ky', label: 'Nhật ký', icon: 'fact_check', perms: ['audit.view'] },
-  { href: '/admin/tro-ly-ai', label: 'Trợ lý AI', icon: 'smart_toy', perms: ['ai.use'] },
+  { href: '/admin', label: 'Tổng quan', icon: 'dashboard', group: 'overview', perms: ['dashboard.view'] },
+  { href: '/admin/san-pham', label: 'Sản phẩm', icon: 'cake', group: 'operations', perms: ['products.manage'] },
+  { href: '/admin/kho-hang', label: 'Kho hàng', icon: 'inventory_2', group: 'operations', perms: ['inventory.view', 'inventory.adjust'] },
+  { href: '/admin/danh-muc', label: 'Danh mục', icon: 'category', group: 'operations', perms: ['products.manage'] },
+  { href: '/admin/don-hang', label: 'Đơn hàng', icon: 'receipt_long', group: 'operations', perms: ['orders.view', 'orders.update'] },
+  { href: '/admin/khach-hang', label: 'Khách hàng', icon: 'group', group: 'operations', perms: ['customers.manage'] },
+  { href: '/admin/ma-giam-gia', label: 'Mã giảm giá', icon: 'local_offer', group: 'marketing', perms: ['marketing.manage'] },
+  { href: '/admin/banner', label: 'Banner trang chủ', icon: 'view_carousel', group: 'marketing', perms: ['marketing.manage'] },
+  { href: '/admin/cai-dat', label: 'Cài đặt', icon: 'settings', group: 'system', perms: ['settings.manage'] },
+  { href: '/admin/phan-quyen', label: 'Phân quyền', icon: 'admin_panel_settings', group: 'system', perms: ['roles.manage'] },
+  { href: '/admin/nhat-ky', label: 'Nhật ký', icon: 'fact_check', group: 'system', perms: ['audit.view'] },
+  { href: '/admin/tro-ly-ai', label: 'Trợ lý AI', icon: 'smart_toy', group: 'system', perms: ['ai.use'] },
 ];
 
 export function getVisibleAdminNav(user) {
