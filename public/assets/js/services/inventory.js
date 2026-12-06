@@ -6,6 +6,7 @@ import { getCurrentUser } from './auth.js';
 import { removeAccents } from '../utils/format.js';
 import { INVENTORY_REASONS } from '../mocks/inventory.js';
 import { recordAuditLog } from './audit.js';
+import { requirePermission, requireAnyPermission } from './roles.js';
 
 export { INVENTORY_REASONS };
 
@@ -94,6 +95,7 @@ export function isMadeToOrderItem(item, productMap = null) {
 // Lấy danh sách tồn kho phẳng theo từng biến thể size (chỉ sản phẩm bật trackStock)
 export async function listInventory({ q = '', status = 'all', sort = 'stock-asc' } = {}) {
   if (!USE_MOCK) return http.get('/admin/inventory', { q, status, sort });
+  requireAnyPermission(['inventory.view', 'inventory.adjust']);
   await wait(100);
   const products = db.getTable('products').filter((p) => p.trackStock);
   const allRows = [];
@@ -142,6 +144,7 @@ export async function listInventory({ q = '', status = 'all', sort = 'stock-asc'
 
 // Điều chỉnh tồn kho thủ công (nhập hàng / kiểm kê / hỏng huỷ) — bắt buộc có lý do, không cho âm
 export async function adjustStock({ productId, sizeId, delta, reason, note = '', orderId = null, actor = '' }) {
+  if (USE_MOCK) requirePermission('inventory.adjust');
   const numDelta = Number(delta);
   if (!Number.isInteger(numDelta) || numDelta === 0) {
     throw new ApiError(400, 'Số lượng thay đổi phải là số nguyên khác 0.', 'INVALID_DELTA');
@@ -212,6 +215,7 @@ export async function adjustStock({ productId, sizeId, delta, reason, note = '',
 // Lấy nhật ký biến động tồn kho (có lọc và phân trang)
 export async function listInventoryLogs({ productId = '', reason = '', dateFrom = '', dateTo = '', page = 1, pageSize = 10 } = {}) {
   if (!USE_MOCK) return http.get('/admin/inventory/logs', { productId, reason, dateFrom, dateTo, page, pageSize });
+  requireAnyPermission(['inventory.view', 'inventory.adjust']);
   await wait(100);
   let logs = db.getTable('inventoryLogs').sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   if (productId) logs = logs.filter((l) => l.productId === productId);

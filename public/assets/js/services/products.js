@@ -6,6 +6,7 @@ import { removeAccents, slugify } from '../utils/format.js';
 import { getProductStockSummary, STOCK_STATUS } from './inventory.js';
 import { getCurrentUser } from './auth.js';
 import { recordAuditLog } from './audit.js';
+import { requirePermission, requireAnyPermission } from './roles.js';
 
 const SORTERS = {
   popular: (a, b) => b.sold - a.sold,
@@ -122,6 +123,7 @@ export async function createProductReview(productId, payload) {
 /* ---------- Quản trị (Admin CRUD) ---------- */
 export async function adminListProducts({ q = '', category = '', status = 'all', stockStatus = 'all', page = 1, pageSize = 8 } = {}) {
   if (!USE_MOCK) return http.get('/admin/products', { q, category, status, stockStatus, page, pageSize });
+  requireAnyPermission(['products.manage', 'inventory.view']);
   await wait(120);
   let items = db.getTable('products');
   if (category) items = items.filter((p) => p.categorySlug === category);
@@ -140,6 +142,7 @@ export async function adminListProducts({ q = '', category = '', status = 'all',
 }
 
 export async function adminSaveProduct(data) {
+  if (USE_MOCK) requirePermission('products.manage');
   const cleanName = String(data.name || '').trim();
   const basePrice = Number(data.price);
   if (!cleanName) throw new ApiError(400, 'Vui lòng nhập tên bánh.', 'INVALID_NAME');
@@ -297,6 +300,7 @@ export async function adminSaveProduct(data) {
 
 export async function adminToggleProduct(id) {
   if (!USE_MOCK) return http.patch('/admin/products/' + id + '/toggle');
+  requirePermission('products.manage');
   await wait(120);
   const list = db.getTable('products');
   const idx = list.findIndex((p) => p.id === id);
@@ -308,6 +312,7 @@ export async function adminToggleProduct(id) {
 
 export async function adminDeleteProduct(id) {
   if (!USE_MOCK) return http.delete('/admin/products/' + id);
+  requirePermission('products.manage');
   await wait(120);
   const list = db.getTable('products');
   const idx = list.findIndex((p) => p.id === id);
@@ -341,6 +346,7 @@ export async function adminDeleteProduct(id) {
 
 export async function adminListCategories() {
   if (!USE_MOCK) return http.get('/admin/categories');
+  requirePermission('products.manage');
   await wait(100);
   const cats = db.getTable('categories');
   const prods = db.getTable('products');
@@ -348,6 +354,7 @@ export async function adminListCategories() {
 }
 
 export async function adminSaveCategory(data) {
+  if (USE_MOCK) requirePermission('products.manage');
   const cleanName = String(data.name || '').trim();
   if (!cleanName) throw new ApiError(400, 'Vui lòng nhập tên danh mục.', 'INVALID_NAME');
   if (!USE_MOCK) {
@@ -387,6 +394,7 @@ export async function adminSaveCategory(data) {
 
 export async function adminToggleCategory(id) {
   if (!USE_MOCK) return http.patch('/admin/categories/' + id + '/toggle');
+  requirePermission('products.manage');
   await wait(100);
   const list = db.getTable('categories');
   const idx = list.findIndex((c) => c.id === id);
@@ -398,6 +406,7 @@ export async function adminToggleCategory(id) {
 
 export async function adminDeleteCategory(id) {
   if (!USE_MOCK) return http.delete('/admin/categories/' + id);
+  requirePermission('products.manage');
   await wait(150);
   const cats = db.getTable('categories');
   const target = cats.find((c) => c.id === id);

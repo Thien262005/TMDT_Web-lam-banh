@@ -3,9 +3,11 @@ import { USE_MOCK } from '../config.js';
 import { http } from './http.js';
 import { db, wait } from '../mocks/db.js';
 import { STOCK_STATUS } from './inventory.js';
+import { requirePermission } from './roles.js';
 
 export async function getDashboardStats({ range = '12m', groupBy = 'month' } = {}) {
   if (!USE_MOCK) return http.get('/admin/stats', { range, groupBy });
+  requirePermission('dashboard.view');
   await wait(120);
 
   const orders = db.getTable('orders');

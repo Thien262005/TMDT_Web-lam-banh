@@ -6,6 +6,7 @@ import { getCurrentUser } from './auth.js';
 import { removeAccents } from '../utils/format.js';
 import { validateAndDeductOrderStock, restoreOrderStock } from './inventory.js';
 import { recordAuditLog } from './audit.js';
+import { requirePermission, requireAnyPermission } from './roles.js';
 
 function nextOrderId(orders) {
   const maxNum = orders.reduce((max, o) => {
@@ -143,6 +144,7 @@ export function previewNextOrderCode() {
 /* ---------- Quản trị đơn hàng (Admin) ---------- */
 export async function adminListOrders({ q = '', status = 'all', dateFrom = '', dateTo = '', page = 1, pageSize = 10 } = {}) {
   if (!USE_MOCK) return http.get('/admin/orders', { q, status, dateFrom, dateTo, page, pageSize });
+  requireAnyPermission(['orders.view', 'orders.update']);
   await wait(120);
   let items = db.getTable('orders').sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   if (status && status !== 'all') items = items.filter((o) => o.status === status);
@@ -161,6 +163,7 @@ export async function adminListOrders({ q = '', status = 'all', dateFrom = '', d
 
 export async function adminUpdateOrder(id, { status, paymentStatus, note = '' }) {
   if (!USE_MOCK) return http.patch('/admin/orders/' + encodeURIComponent(id), { status, paymentStatus, note });
+  requirePermission('orders.update');
   await wait(200);
   const orders = db.getTable('orders');
   const idx = orders.findIndex((o) => o.id === id);

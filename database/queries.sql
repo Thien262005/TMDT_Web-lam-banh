@@ -596,14 +596,22 @@ WHERE r.is_staff = 1
   AND (? IS NULL OR u.full_name LIKE CONCAT('%', ?, '%') OR u.email LIKE CONCAT('%', ?, '%'))
 ORDER BY u.id ASC;
 
--- 9g. Đổi vai trò hoặc khoá nhân sự trong TRANSACTION (chống khoá/hạ quyền Admin hoạt động cuối cùng)
+-- 9g. Đổi vai trò hoặc khoá nhân sự trong TRANSACTION
+--     Chặn 2 rủi ro: (1) tự khoá / tự hạ quyền của chính mình (target_id = actor_id -> 400 CANNOT_CHANGE_SELF / CANNOT_LOCK_SELF)
+--                    (2) khoá hoặc hạ quyền Quản trị viên hoạt động cuối cùng (active_admin_count <= 1 -> 400 LAST_ADMIN)
 START TRANSACTION;
 SELECT COUNT(*) AS active_admin_count
 FROM users
 WHERE role = 'admin' AND status = 'active'
 FOR UPDATE;
--- Nếu đối tượng là admin đang hoạt động và active_admin_count <= 1 -> ROLLBACK, trả 400 LAST_ADMIN.
-UPDATE users SET role = ? WHERE id = ?;
+-- Đổi vai trò: chặn tự đổi (id <> :actor_id) và nếu user đích là admin active cuối cùng thì ROLLBACK
+UPDATE users
+SET role = ?
+WHERE id = ? AND id <> ?;
+-- Khoá tài khoản: chặn tự khoá (id <> :actor_id) và nếu user đích là admin active cuối cùng thì ROLLBACK
+UPDATE users
+SET status = 'locked'
+WHERE id = ? AND id <> ?;
 COMMIT;
 
 -- 9h. Tạo nhân sự nội bộ với mật khẩu tạm (must_change_password = 1) & đặt lại / đổi mật khẩu

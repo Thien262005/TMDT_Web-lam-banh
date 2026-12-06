@@ -1,11 +1,11 @@
 # Cơ sở dữ liệu MySQL 8.0 – Tiệm Bánh Mây
 
-Tài liệu thiết kế, cài đặt và tra cứu cơ sở dữ liệu quan hệ (`tiem_banh_may`) cho hệ thống thương mại điện tử bán bánh kem **Tiệm Bánh Mây** (chuẩn hoá 3NF, InnoDB, `utf8mb4_unicode_ci`, 29 bảng & 7 view báo cáo, khớp 100% hợp đồng API và dữ liệu mẫu của Frontend).
+Tài liệu thiết kế, cài đặt và tra cứu cơ sở dữ liệu quan hệ (`tiem_banh_may`) cho hệ thống thương mại điện tử bán bánh kem **Tiệm Bánh Mây** (chuẩn hoá 3NF, InnoDB, `utf8mb4_unicode_ci`, 31 bảng & 7 view báo cáo, khớp 100% hợp đồng API và dữ liệu mẫu của Frontend).
 
 ## Mục lục
 1. [Cấu trúc thư mục & Hướng dẫn nạp file](#1-cấu-trúc-thư-mục--hướng-dẫn-nạp-file)
 2. [Sơ đồ thực thể liên kết (ERD)](#2-sơ-đồ-thực-thể-liên-kết-erd)
-3. [Từ điển dữ liệu (29 bảng & 7 view)](#3-từ-điển-dữ-liệu-29-bảng--7-view)
+3. [Từ điển dữ liệu (31 bảng & 7 view)](#3-từ-điển-dữ-liệu-31-bảng--7-view)
 4. [Ánh xạ API Contract sang Bảng và View](#4-ánh-xạ-api-contract-sang-bảng-và-view)
 5. [Bảng quy ước giá trị ENUM khớp Frontend](#5-bảng-quy-ước-giá-trị-enum-khớp-frontend)
 6. [Giải thích các quyết định thiết kế](#6-giải-thích-các-quyết-định-thiết-kế)
@@ -17,8 +17,8 @@ Tài liệu thiết kế, cài đặt và tra cứu cơ sở dữ liệu quan h�
 | Thứ tự | Tệp SQL | Mục đích | Bắt buộc |
 |---|---|---|---|
 | (Reset) | [`00_reset_dev.sql`](./00_reset_dev.sql) | Xoá toàn bộ bảng và view để nạp lại sạch (CHỈ dùng môi trường dev) | Khi cần reset |
-| 1 | [`01_schema.sql`](./01_schema.sql) | Tạo database `tiem_banh_may` và 29 bảng chuẩn 3NF kèm khoá ngoại, RBAC (`roles`, `permissions`, `role_permissions`), ràng buộc `CHECK`, tồn kho và chỉ mục | Bắt buộc |
-| 2 | [`02_seed.sql`](./02_seed.sql) | Nạp dữ liệu mẫu khớp FE (5 vai trò, 11 quyền, 9 tài khoản gồm 4 nội bộ + 5 khách, 6 danh mục, 14 bánh, tồn kho từng size, nhật ký kho, 42 ảnh, 38 tuỳ chọn bánh thiết kế, 16 đơn hàng, 5 mã giảm giá, 29 đánh giá, banner, cài đặt, chat mẫu) | Bắt buộc (dev/demo) |
+| 1 | [`01_schema.sql`](./01_schema.sql) | Tạo database `tiem_banh_may` và 31 bảng chuẩn 3NF kèm khoá ngoại, RBAC (`roles`, `permissions`, `permission_dependencies`, `role_permissions`), `audit_logs`, ràng buộc `CHECK`, tồn kho và chỉ mục | Bắt buộc |
+| 2 | [`02_seed.sql`](./02_seed.sql) | Nạp dữ liệu mẫu khớp FE (5 vai trò, 12 quyền, 4 phụ thuộc quyền, 9 tài khoản gồm 4 nội bộ + 5 khách, 24 dòng nhật ký hoạt động, 6 danh mục, 14 bánh, tồn kho từng size, nhật ký kho, 42 ảnh, 38 tuỳ chọn bánh thiết kế, 16 đơn hàng, 5 mã giảm giá, 29 đánh giá, banner, cài đặt, chat mẫu) | Bắt buộc (dev/demo) |
 | 3 | [`03_views.sql`](./03_views.sql) | Tạo 7 view báo cáo (gồm `v_low_stock`, `v_custom_cake_load_daily`) và tài khoản chỉ đọc `ai_readonly` cho trợ lý AI Admin | Bắt buộc |
 | 4 | [`04_demo_history.sql`](./04_demo_history.sql) | Nạp thêm 8 khách hàng, 300 đơn hàng lịch sử 12 tháng năm 2026 và nhật ký tồn kho tương ứng cho biểu đồ & AI phân tích | Tuỳ chọn (demo) |
 | Tham khảo | [`queries.sql`](./queries.sql) | Tập hợp câu lệnh SQL mẫu dùng `?` (prepared statement), gồm transaction trừ tồn nguyên tử và truy vấn RBAC cho nhóm Backend Node.js | Không chạy trực tiếp |
@@ -54,7 +54,7 @@ cmd /c "mysql -u root -p --default-character-set=utf8mb4 < database\04_demo_hist
 1. Mở kết nối tới MySQL 8.0 bằng tài khoản có quyền tạo database và user (vd `root`).
 2. Vào **File > Open SQL Script** (Workbench) hoặc **SQL Editor > Open SQL Script** (DBeaver).
 3. Mở và nhấn **Execute All** lần lượt theo đúng thứ tự: `01_schema.sql` -> `02_seed.sql` -> `03_views.sql` -> (tuỳ chọn) `04_demo_history.sql`.
-4. Làm mới (Refresh) danh sách Schema để thấy `tiem_banh_may` gồm 29 bảng và 7 view.
+4. Làm mới (Refresh) danh sách Schema để thấy `tiem_banh_may` gồm 31 bảng và 7 view.
 5. Khi cần làm lại từ đầu ở môi trường dev, chạy `00_reset_dev.sql` rồi nạp lại từ bước `01_schema.sql`.
 
 ---
@@ -76,6 +76,7 @@ erDiagram
     users ||--o{ orders : "đặt đơn hàng"
     users ||--o{ order_status_history : "cập nhật trạng thái"
     users ||--o{ inventory_movements : "thực hiện nhập/xuất kho"
+    users ||--o{ audit_logs : "ghi nhật ký hoạt động"
     users ||--o{ chat_sessions : "hội thoại AI"
 
     categories ||--o{ products : "chứa sản phẩm"
@@ -366,6 +367,18 @@ erDiagram
         TINYINT is_active
     }
 
+    audit_logs {
+        BIGINT id PK
+        BIGINT user_id FK
+        VARCHAR action
+        VARCHAR target_type
+        VARCHAR target_id
+        JSON detail
+        ENUM result
+        VARCHAR ip
+        DATETIME created_at
+    }
+
     chat_sessions {
         BIGINT id PK
         BIGINT user_id FK
@@ -384,7 +397,7 @@ erDiagram
 
 ---
 
-## 3. Từ điển dữ liệu (29 bảng & 7 view)
+## 3. Từ điển dữ liệu (31 bảng & 7 view)
 
 ### Nhóm 1: Phân quyền RBAC & Tài khoản
 
@@ -700,6 +713,19 @@ erDiagram
 #### 26. `chat_messages` – Tin nhắn hội thoại AI
 `id` (PK), `session_id` (FK -> `chat_sessions.id`, CASCADE), `sender` (`ENUM('user','assistant')`), `content` (`TEXT`), `metadata_json` (`JSON` – gợi ý bánh, bảng số liệu, biểu đồ), `created_at`.
 
+#### 27. `audit_logs` – Nhật ký hoạt động quản trị (bảng thứ 31)
+| Cột | Kiểu dữ liệu | Ràng buộc | Ý nghĩa |
+|---|---|---|---|
+| `id` | `BIGINT UNSIGNED` | PK, AUTO_INCREMENT | Khoá chính dòng nhật ký |
+| `user_id` | `BIGINT UNSIGNED` | NULL, FK -> `users.id` (SET NULL), INDEX `(user_id, created_at)` | Nhân sự thực hiện (`NULL` nếu hệ thống hoặc chưa xác định) |
+| `action` | `VARCHAR(60)` | NOT NULL, INDEX `(action, created_at)` | Mã hành động (`auth.login_success`, `auth.login_failed`, `role.create`, `staff.password_reset`, `order.cancel`, `inventory.adjust`, `settings.update`, `product.delete`...) |
+| `target_type` | `VARCHAR(40)` | NOT NULL | Loại đối tượng (`user`, `role`, `order`, `product_variant`, `settings`, `product`, `category`...) |
+| `target_id` | `VARCHAR(64)` | NULL | Định danh đối tượng tác động |
+| `detail` | `JSON` | NULL | Chi tiết trước/sau rút gọn (**tuyệt đối không lưu mật khẩu, token, hash hay dữ liệu bí mật**) |
+| `result` | `ENUM('success','failed')` | NOT NULL, DEFAULT `'success'` | Kết quả thao tác |
+| `ip` | `VARCHAR(45)` | NULL | Địa chỉ IPv4/IPv6 của người thực hiện |
+| `created_at` | `DATETIME` | NOT NULL, DEFAULT CURRENT_TIMESTAMP, INDEX `created_at` | Thời điểm ghi nhận |
+
 ### Nhóm 7: 7 View báo cáo & phân tích (`03_views.sql`)
 
 | View | Quy ước lọc dữ liệu | Cột chính | Mục đích |
@@ -732,7 +758,8 @@ erDiagram
 | `POST /chat/customer` | `chat_sessions`, `chat_messages`, `products`, `product_variants`, `categories`, `occasions`, `flavors` |
 | `GET /admin/stats` | `v_revenue_daily`, `v_revenue_monthly`, `v_top_products`, `v_order_status_counts`, `v_low_stock`, `orders`, `users` |
 | `GET /admin/inventory`, `POST /admin/inventory/adjust`, `GET /admin/inventory/logs` | `products`, `product_variants`, `inventory_movements`, `v_low_stock`, `orders`, `users` |
-| `CRUD /admin/roles`, `PATCH /admin/roles/:code/permissions`, `GET/POST /admin/staff`, `PATCH /admin/staff/:id/role`, `toggle-lock` | `roles`, `permissions`, `role_permissions`, `users` |
+| `CRUD /admin/roles`, `PATCH /admin/roles/:code/permissions`, `GET/POST /admin/staff`, `POST /admin/staff/:id/reset-password`, `PATCH /admin/staff/:id/role`, `toggle-lock` | `roles`, `permissions`, `permission_dependencies`, `role_permissions`, `users`, `audit_logs` |
+| `GET /admin/audit-logs` | `audit_logs`, `users` |
 | `CRUD /admin/products`, `/admin/categories`, `/admin/coupons`, `/admin/banners`, `/admin/settings` | `products` (+ bảng con), `categories`, `coupons`, `banners`, `settings`, `inventory_movements` |
 | `GET/PATCH /admin/orders`, `GET/PATCH /admin/customers` | `orders`, `order_items`, `order_status_history`, `payments`, `product_variants`, `inventory_movements`, `users`, `addresses`, `v_customer_summary` |
 | `POST /chat/admin` | `chat_sessions`, `chat_messages` + truy vấn bằng user `ai_readonly` trên 7 view `v_*` |
@@ -756,6 +783,7 @@ Toàn bộ giá trị `ENUM` được đặt trùng khớp với Frontend (`publ
 | `inventory_movements.reason` | `'restock'`, `'sale'`, `'cancel_restore'`, `'adjustment'`, `'damaged'` | Backend ánh xạ với FE mock (`import` -> `restock`, `audit` -> `adjustment`, `cancel_return` -> `cancel_restore`, `sale` -> `sale`, `damaged` -> `damaged`) |
 | `chat_sessions.scope` | `'customer'`, `'admin'` | Phân biệt trợ lý tư vấn khách và trợ lý phân tích admin |
 | `chat_messages.sender` | `'user'`, `'assistant'` | Khớp luồng hội thoại |
+| `audit_logs.result` | `'success'`, `'failed'` | Kết quả thao tác ghi trong Nhật ký hoạt động |
 
 ---
 

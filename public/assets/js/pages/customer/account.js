@@ -3,6 +3,7 @@ import { initLayout } from '../../components/layout.js';
 import { confirmDialog } from '../../components/dialog.js';
 import { showToast } from '../../components/toast.js';
 import { requireAuth, getCurrentUser, updateProfile, changePassword, saveAddresses, logout } from '../../services/auth.js';
+import { isStaffRole, getDefaultAdminPath } from '../../services/roles.js';
 import { newId } from '../../mocks/db.js';
 import { escapeHtml, icon, qs, qsa } from '../../utils/dom.js';
 import { validateName, validatePhone, validatePassword, validateRequired, validateForm, attachLiveValidation } from '../../utils/validate.js';
@@ -12,10 +13,10 @@ initLayout();
 let user = requireAuth();
 if (user) {
   qs('#account-welcome').textContent = `Xin chào, ${user.fullName} (${user.email})`;
-  if (user.role !== 'customer') {
+  if (isStaffRole(user.role)) {
     const logoutBtn = qs('#account-logout');
     if (logoutBtn) {
-      logoutBtn.insertAdjacentHTML('beforebegin', `<a href="/admin">${icon('dashboard', 'icon-sm')}Trang quản trị</a>`);
+      logoutBtn.insertAdjacentHTML('beforebegin', `<a href="${escapeHtml(getDefaultAdminPath(user))}">${icon('dashboard', 'icon-sm')}Trang quản trị</a>`);
     }
   }
 

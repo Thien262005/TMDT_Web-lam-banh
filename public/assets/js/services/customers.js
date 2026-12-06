@@ -3,6 +3,7 @@ import { USE_MOCK } from '../config.js';
 import { http, ApiError } from './http.js';
 import { db, wait } from '../mocks/db.js';
 import { removeAccents } from '../utils/format.js';
+import { requirePermission } from './roles.js';
 
 function sanitize(user) {
   const copy = Object.assign({}, user);
@@ -12,6 +13,7 @@ function sanitize(user) {
 
 export async function adminListCustomers({ q = '', status = 'all' } = {}) {
   if (!USE_MOCK) return http.get('/admin/customers', { q, status });
+  requirePermission('customers.manage');
   await wait(120);
   const orders = db.getTable('orders');
   let users = db.getTable('users').filter((u) => u.role === 'customer').map(sanitize);
@@ -32,6 +34,7 @@ export async function adminListCustomers({ q = '', status = 'all' } = {}) {
 
 export async function adminGetCustomer(id) {
   if (!USE_MOCK) return http.get('/admin/customers/' + encodeURIComponent(id));
+  requirePermission('customers.manage');
   await wait(120);
   const user = db.getTable('users').find((u) => u.id === id && u.role === 'customer');
   if (!user) throw new ApiError(404, 'Không tìm thấy khách hàng.', 'CUSTOMER_NOT_FOUND');
@@ -41,6 +44,7 @@ export async function adminGetCustomer(id) {
 
 export async function adminToggleCustomerLock(id) {
   if (!USE_MOCK) return http.patch('/admin/customers/' + encodeURIComponent(id) + '/toggle-lock');
+  requirePermission('customers.manage');
   await wait(180);
   const users = db.getTable('users');
   const idx = users.findIndex((u) => u.id === id && u.role === 'customer');

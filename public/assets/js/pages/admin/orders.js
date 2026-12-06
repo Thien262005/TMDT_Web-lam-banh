@@ -3,6 +3,7 @@ import { initAdminLayout } from '../../components/admin-layout.js';
 import { renderPagination } from '../../components/pagination.js';
 import { showToast } from '../../components/toast.js';
 import { adminListOrders, adminUpdateOrder, getOrderById } from '../../services/orders.js';
+import { hasPermission } from '../../services/roles.js';
 import { escapeHtml, icon, qs, getPathSegment } from '../../utils/dom.js';
 import { formatVND, formatDate, formatDateTime } from '../../utils/format.js';
 
@@ -19,6 +20,7 @@ const orderId = getPathSegment(2); // /admin/don-hang/<id>
 const admin = initAdminLayout(orderId ? `Đơn #${orderId}` : 'Đơn hàng');
 
 if (admin) {
+  const canUpdateOrder = hasPermission(admin, 'orders.update');
   const root = qs('#admin-orders-root');
   const state = { q: '', status: 'all', dateFrom: '', dateTo: '', page: 1, pageSize: 8 };
 
@@ -183,49 +185,60 @@ if (admin) {
             </div>
           </div>
 
-          <form class="card no-print" id="order-status-form">
-            <h2 style="font-size:1.25rem">Cập nhật xử lý đơn</h2>
-            <div class="form-row cols-3">
-              <div class="field">
-                <label for="st-select">Trạng thái đơn</label>
-                <select class="select" id="st-select" name="status">
-                  <option value="pending">Chờ xác nhận</option>
-                  <option value="making">Đang làm bánh</option>
-                  <option value="shipping">Đang giao</option>
-                  <option value="completed">Hoàn thành</option>
-                  <option value="cancelled">Đã huỷ</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="pay-select">Thanh toán</label>
-                <select class="select" id="pay-select" name="paymentStatus">
-                  <option value="unpaid">Chưa thanh toán</option>
-                  <option value="paid">Đã thanh toán</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="st-note">Ghi chú cập nhật</label>
-                <input class="input" id="st-note" name="note" type="text" maxlength="120" placeholder="Ví dụ: Đã giao shipper">
-              </div>
-            </div>
-            <button type="submit" class="btn btn-berry">Lưu trạng thái</button>
-          </form>
+          ${canUpdateOrder
+            ? `<form class="card no-print" id="order-status-form">
+                <h2 style="font-size:1.25rem">Cập nhật xử lý đơn</h2>
+                <div class="form-row cols-3">
+                  <div class="field">
+                    <label for="st-select">Trạng thái đơn</label>
+                    <select class="select" id="st-select" name="status">
+                      <option value="pending">Chờ xác nhận</option>
+                      <option value="making">Đang làm bánh</option>
+                      <option value="shipping">Đang giao</option>
+                      <option value="completed">Hoàn thành</option>
+                      <option value="cancelled">Đã huỷ</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="pay-select">Thanh toán</label>
+                    <select class="select" id="pay-select" name="paymentStatus">
+                      <option value="unpaid">Chưa thanh toán</option>
+                      <option value="paid">Đã thanh toán</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="st-note">Ghi chú cập nhật</label>
+                    <input class="input" id="st-note" name="note" type="text" maxlength="120" placeholder="Ví dụ: Đã giao shipper">
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-berry">Lưu trạng thái</button>
+              </form>`
+            : `<div class="card no-print row" style="gap:.5rem;font-size:.9375rem">
+                ${icon('visibility', 'icon-sm')}
+                <span class="muted">Vai trò của bạn chỉ có quyền xem đơn hàng, không có quyền cập nhật trạng thái xử lý.</span>
+              </div>`}
         </div>`;
 
-      qs('#st-select').value = o.status;
-      qs('#pay-select').value = o.paymentStatus;
       qs('#print-order-btn').addEventListener('click', () => window.print());
-      qs('#order-status-form').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const f = e.target;
-        await adminUpdateOrder(o.id, {
-          status: f.elements.status.value,
-          paymentStatus: f.elements.paymentStatus.value,
-          note: f.elements.note.value.trim(),
+      if (canUpdateOrder) {
+        qs('#st-select').value = o.status;
+        qs('#pay-select').value = o.paymentStatus;
+        qs('#order-status-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const f = e.target;
+          try {
+            await adminUpdateOrder(o.id, {
+              status: f.elements.status.value,
+              paymentStatus: f.elements.paymentStatus.value,
+              note: f.elements.note.value.trim(),
+            });
+            showToast('Đã cập nhật đơn hàng.');
+            renderDetail(o.id);
+          } catch (err) {
+            showToast(err.message || 'Không thể cập nhật đơn hàng.', 'error');
+          }
         });
-        showToast('Đã cập nhật đơn hàng.');
-        renderDetail(o.id);
-      });
+      }
     } catch (error) {
       root.innerHTML = `<div class="state-box">${icon('search_off')}<h2>Không tìm thấy đơn #${escapeHtml(id)}</h2><a class="btn" href="/admin/don-hang">Quay lại</a></div>`;
     }

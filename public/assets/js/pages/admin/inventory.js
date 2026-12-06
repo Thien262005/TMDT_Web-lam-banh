@@ -26,6 +26,8 @@ const REASON_BADGE = {
 const admin = initAdminLayout('Kho hàng');
 if (admin) {
   const canAdjust = hasPermission(admin, 'inventory.adjust');
+  const configLink = qs('#inv-config-link');
+  if (configLink && !hasPermission(admin, 'products.manage')) configLink.hidden = true;
   const stockState = { q: '', status: 'all', sort: 'stock-asc' };
   const logState = { productId: '', reason: 'all', dateFrom: '', dateTo: '', page: 1, pageSize: 10 };
   let currentRows = [];

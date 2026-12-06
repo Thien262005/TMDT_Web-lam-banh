@@ -2,8 +2,10 @@
 import { SHOP_NAME } from '../config.js';
 import { getCurrentUser, logout } from '../services/auth.js';
 import {
+  ADMIN_NAV,
   isStaffRole,
   getRoleByCode,
+  getVisibleAdminNav,
   hasAnyPermission,
   getDefaultAdminPath,
   getImpersonationOrigin,
@@ -14,21 +16,6 @@ import { installImageFallback } from '../utils/image-fallback.js';
 
 const THEME_KEY = 'tbm_admin_theme';
 const COLLAPSE_KEY = 'tbm_admin_sidebar_collapsed';
-
-const ADMIN_NAV = [
-  { href: '/admin', label: 'Tổng quan', icon: 'dashboard', perms: ['dashboard.view'] },
-  { href: '/admin/san-pham', label: 'Sản phẩm', icon: 'cake', perms: ['products.manage'] },
-  { href: '/admin/kho-hang', label: 'Kho hàng', icon: 'inventory_2', perms: ['inventory.view', 'inventory.adjust'] },
-  { href: '/admin/danh-muc', label: 'Danh mục', icon: 'category', perms: ['products.manage'] },
-  { href: '/admin/don-hang', label: 'Đơn hàng', icon: 'receipt_long', perms: ['orders.view', 'orders.update'] },
-  { href: '/admin/khach-hang', label: 'Khách hàng', icon: 'group', perms: ['customers.manage'] },
-  { href: '/admin/ma-giam-gia', label: 'Mã giảm giá', icon: 'local_offer', perms: ['marketing.manage'] },
-  { href: '/admin/banner', label: 'Banner trang chủ', icon: 'view_carousel', perms: ['marketing.manage'] },
-  { href: '/admin/cai-dat', label: 'Cài đặt', icon: 'settings', perms: ['settings.manage'] },
-  { href: '/admin/phan-quyen', label: 'Phân quyền', icon: 'admin_panel_settings', perms: ['roles.manage'] },
-  { href: '/admin/nhat-ky', label: 'Nhật ký', icon: 'fact_check', perms: ['audit.view'] },
-  { href: '/admin/tro-ly-ai', label: 'Trợ lý AI', icon: 'smart_toy', perms: ['ai.use'] },
-];
 
 // Kiểm tra quyền trước khi hiển thị bất kỳ nội dung quản trị nào
 export function requireAdmin() {
@@ -65,8 +52,7 @@ function isNavCurrent(href) {
 }
 
 function navLinksHtml(user) {
-  return ADMIN_NAV
-    .filter((item) => hasAnyPermission(user, item.perms))
+  return getVisibleAdminNav(user)
     .map((item) => {
       const current = isNavCurrent(item.href) ? ' aria-current="page"' : '';
       return `<a href="${item.href}" title="${escapeHtml(item.label)}"${current}>${icon(item.icon)}<span class="admin-nav-text">${escapeHtml(item.label)}</span></a>`;
@@ -166,8 +152,9 @@ export function initAdminLayout(pageTitle = 'Quản trị') {
   } else {
     const fallbackHref = getDefaultAdminPath(user);
     mainEl.innerHTML = `
-      <div class="card state-box" style="margin-top:1rem">
+      <div class="card state-box" style="margin-top:1rem" data-forbidden-page="403">
         ${icon('lock')}
+        <span class="badge badge-red" style="margin-bottom:.25rem">Lỗi 403</span>
         <h1 style="font-size:1.5rem;margin:.25rem 0 0">Không có quyền truy cập</h1>
         <p class="muted" style="max-width:30rem;margin:.25rem 0 1rem">Vai trò <strong>${escapeHtml(roleLabel)}</strong> chưa được cấp quyền mở mục <strong>${escapeHtml(pageTitle)}</strong>. Liên hệ Quản trị viên để được cấp thêm quyền.</p>
         <div class="row" style="justify-content:center">

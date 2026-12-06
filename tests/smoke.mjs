@@ -42,7 +42,7 @@ async function expectError(fn, expectedCode) {
     caught = err;
   }
   assert.ok(caught, `Mong đợi lỗi ${expectedCode} nhưng không có lỗi`);
-  assert.equal(caught.code, expectedCode, `Mã lỗi thực tế ${caught.code} != ${expectedCode}`);
+  assert.equal(caught.code, expectedCode, `Mã lỗi thực tế ${caught.code} != ${expectedCode} (${caught.message})`);
 }
 
 const productsSvc = await import('../public/assets/js/services/products.js');
@@ -53,8 +53,28 @@ const customersSvc = await import('../public/assets/js/services/customers.js');
 const authSvc = await import('../public/assets/js/services/auth.js');
 const settingsSvc = await import('../public/assets/js/services/settings.js');
 const invSvc = await import('../public/assets/js/services/inventory.js');
+const statsSvc = await import('../public/assets/js/services/stats.js');
 const chatSvc = await import('../public/assets/js/services/chat.js');
 const rolesSvc = await import('../public/assets/js/services/roles.js');
+const auditSvc = await import('../public/assets/js/services/audit.js');
+
+// 0. Khi chưa đăng nhập, mọi service quản trị đều phải từ chối 401 UNAUTHORIZED
+await test('Chặn truy cập service quản trị khi chưa đăng nhập (401 UNAUTHORIZED)', async () => {
+  await authSvc.logout();
+  await expectError(() => statsSvc.getDashboardStats(), 'UNAUTHORIZED');
+  await expectError(() => productsSvc.adminListProducts(), 'UNAUTHORIZED');
+  await expectError(() => invSvc.listInventory(), 'UNAUTHORIZED');
+  await expectError(() => ordersSvc.adminListOrders(), 'UNAUTHORIZED');
+  await expectError(() => customersSvc.adminListCustomers(), 'UNAUTHORIZED');
+  await expectError(() => couponsSvc.adminListCoupons(), 'UNAUTHORIZED');
+  await expectError(() => settingsSvc.adminGetSettings(), 'UNAUTHORIZED');
+  await expectError(() => rolesSvc.adminListRoles(), 'UNAUTHORIZED');
+  await expectError(() => auditSvc.adminListAuditLogs(), 'UNAUTHORIZED');
+  await expectError(() => chatSvc.askAdminAssistant('Doanh thu'), 'UNAUTHORIZED');
+});
+
+// Đăng nhập tài khoản Quản trị viên cho nhóm kiểm thử chức năng cốt lõi
+await authSvc.login('admin@bakery.vn', 'Admin@123');
 
 // 1. CRUD sản phẩm + tìm kiếm + lọc + phân trang
 let tempProductId = '';
@@ -109,8 +129,7 @@ await test('Xoá sản phẩm: xoá hẳn khi chưa có đơn, ẩn khi đã có
 
   const resUsed = await productsSvc.adminDeleteProduct('p1');
   assert.equal(resUsed.hiddenInstead, true);
-  // Bật lại p1 để các test sau dùng
-  await productsSvc.adminToggleProduct('p1');
+  await productsSvc.adminToggleProduct('p1'); // bật lại p1
 });
 
 // 4. CRUD danh mục & chặn xoá khi còn sản phẩm
@@ -128,7 +147,7 @@ await test('Giỏ hàng, đồng bộ giá sau khi admin sửa và áp mã giả
   cartSvc.clearCart();
   cartSvc.addToCart({ key: 'p2__s16', productId: 'p2', slug: 'banh-kem-socola-ganache', name: 'Cũ', sizeLabel: '16 cm (4–6 người)', unitPrice: 100000, quantity: 2 });
   const synced = cartSvc.getCartItems();
-  assert.equal(synced[0].unitPrice, 460000); // tự đồng bộ giá từ db
+  assert.equal(synced[0].unitPrice, 460000);
   const cp = await couponsSvc.validateCoupon('CHAOBAN10', 920000);
   const totals = cartSvc.calculateCartTotals(synced, cp);
   assert.equal(totals.discount, 60000);
@@ -160,6 +179,8 @@ await test('Khách hàng: khoá/mở tài khoản và kiểm tra chặn đăng n
   assert.equal(unlocked.isLocked, false);
   const user = await authSvc.login('khach@bakery.vn', 'Khach@123');
   assert.equal(user.role, 'customer');
+  // Đăng nhập lại admin cho các kiểm thử kế tiếp
+  await authSvc.login('admin@bakery.vn', 'Admin@123');
 });
 
 // 8. Mã giảm giá & Cài đặt cửa hàng
@@ -180,7 +201,7 @@ await test('CRUD mã giảm giá và lưu cài đặt', async () => {
   assert.equal((await settingsSvc.getPublicSettings()).shipping.baseFee, 35000);
 });
 
-// 9. Quản lý tồn kho: trừ tồn khi đặt đơn, chặn thiếu tồn (không trừ nửa chừng), hoàn tồn khi huỷ, điều chỉnh không âm, giới hạn ngày giao
+// 9. Quản lý tồn kho
 await test('Tồn kho: đặt đơn đủ tồn trừ đúng và ghi nhật ký sale', async () => {
   const before = (await invSvc.listInventory()).items.find((r) => r.productId === 'p9' && r.sizeId === 'one');
   assert.ok(before && before.stock >= 5);
@@ -196,12 +217,10 @@ await test('Tồn kho: đặt đơn đủ tồn trừ đúng và ghi nhật ký 
   const logs = await invSvc.listInventoryLogs({ productId: 'p9', reason: 'sale' });
   assert.ok(logs.items.some((l) => l.orderId === order.id && l.delta === -3 && l.stockAfter === after.stock));
 
-  // Đổi trạng thái sang making không làm thay đổi tồn
   await ordersSvc.adminUpdateOrder(order.id, { status: 'making' });
   const afterMaking = (await invSvc.listInventory()).items.find((r) => r.productId === 'p9' && r.sizeId === 'one');
   assert.equal(afterMaking.stock, after.stock);
 
-  // Huỷ đơn -> hoàn tồn đúng + ghi nhật ký cancel_return
   await ordersSvc.adminUpdateOrder(order.id, { status: 'cancelled', note: 'Khách đổi ý' });
   const afterCancel = (await invSvc.listInventory()).items.find((r) => r.productId === 'p9' && r.sizeId === 'one');
   assert.equal(afterCancel.stock, before.stock);
@@ -229,7 +248,6 @@ await test('Tồn kho: thiếu tồn bị chặn OUT_OF_STOCK và không trừ n
   }
   assert.ok(caught && caught.code === 'OUT_OF_STOCK');
   assert.ok(caught.details?.shortages?.some((s) => s.productId === 'p7' && s.sizeId === 's16'));
-  // Đảm bảo p9 không bị trừ nửa chừng
   const p9After = (await invSvc.listInventory()).items.find((r) => r.productId === 'p9' && r.sizeId === 'one').stock;
   assert.equal(p9After, p9Before);
 });
@@ -247,11 +265,8 @@ await test('Tồn kho: khách huỷ đơn hoàn tồn, điều chỉnh không ch
   const after = (await invSvc.listInventory()).items.find((r) => r.productId === 'p10' && r.sizeId === 'loaf').stock;
   assert.equal(after, before);
 
-  // Điều chỉnh thiếu lý do -> lỗi REASON_REQUIRED
   await expectError(() => invSvc.adjustStock({ productId: 'p10', sizeId: 'loaf', delta: 5, reason: '' }), 'REASON_REQUIRED');
-  // Điều chỉnh vượt tồn -> lỗi NEGATIVE_STOCK
   await expectError(() => invSvc.adjustStock({ productId: 'p10', sizeId: 'loaf', delta: -(after + 1), reason: 'damaged' }), 'NEGATIVE_STOCK');
-  // Nhập thêm hợp lệ -> cộng đúng và lưu vết
   const adj = await invSvc.adjustStock({ productId: 'p10', sizeId: 'loaf', delta: 4, reason: 'import', note: 'Mẻ nướng chiều' });
   assert.equal(adj.size.stock, after + 4);
 });
@@ -263,7 +278,6 @@ await test('Giới hạn bánh làm theo đơn mỗi ngày: chặn ngày đã k�
   await settingsSvc.adminSaveSettings(s);
 
   const testDate = '2026-12-28';
-  // Đặt 2 bánh làm theo đơn vào cùng ngày -> thành công
   await ordersSvc.createOrder({
     items: [{ type: 'custom', productId: 'custom', name: 'Bánh thiết kế riêng', unitPrice: 520000, quantity: 2 }],
     subtotal: 1040000, discount: 0, shippingFee: 0, total: 1040000,
@@ -275,7 +289,6 @@ await test('Giới hạn bánh làm theo đơn mỗi ngày: chặn ngày đã k�
   assert.equal(cap.isFull, true);
   assert.equal(cap.count, 2);
 
-  // Đặt thêm 1 bánh vào ngày đã kín -> bị chặn DAILY_CAPACITY_FULL
   await expectError(() => ordersSvc.createOrder({
     items: [{ type: 'custom', productId: 'custom', name: 'Bánh thiết kế 3', unitPrice: 520000, quantity: 1 }],
     subtotal: 520000, discount: 0, shippingFee: 0, total: 520000,
@@ -284,60 +297,308 @@ await test('Giới hạn bánh làm theo đơn mỗi ngày: chặn ngày đã k�
     shippingAddress: '12 Lê Lợi, Q1', deliveryDate: testDate, deliverySlot: '16:00 – 18:00',
   }), 'DAILY_CAPACITY_FULL');
 
-  // Trợ lý AI admin và khách trả lời theo tồn kho thật
   const aiAdmin = await chatSvc.askAdminAssistant('Tồn kho croissant còn bao nhiêu?');
   assert.ok(aiAdmin.reply.includes('Croissant') && aiAdmin.table?.rows?.length >= 2);
   const aiCust = await chatSvc.askCustomerAssistant('Mousse xoài còn hàng không?');
   assert.ok(aiCust.reply.toLowerCase().includes('hết hàng'));
 });
 
-// 10. Phân quyền & Vai trò (RBAC)
-await test('Phân quyền RBAC: vai trò mặc định, CRUD vai trò, ma trận quyền và nhân sự', async () => {
-  // Đăng nhập bằng admin để kiểm tra guard chống tự sửa/khoá chính mình
+// 10. Ràng buộc phụ thuộc quyền + CRUD vai trò + bảo vệ chính mình & Admin cuối cùng
+await test('RBAC phụ thuộc quyền: từ chối tổ hợp sai, tự thêm cha / tự bỏ con, chống tự khoá & Admin cuối cùng', async () => {
   await authSvc.login('admin@bakery.vn', 'Admin@123');
   const roles = await rolesSvc.adminListRoles();
   assert.ok(roles.length >= 4);
-  assert.equal(rolesSvc.hasPermission({ role: 'baker' }, 'inventory.adjust'), true);
-  assert.equal(rolesSvc.hasPermission({ role: 'staff' }, 'inventory.adjust'), false);
-  assert.equal(rolesSvc.hasPermission({ role: 'baker' }, 'roles.manage'), false);
-  assert.equal(rolesSvc.getDefaultAdminPath({ role: 'baker' }), '/admin/don-hang');
+
+  // Từ chối tổ hợp quyền sai (thiếu quyền cha)
+  await expectError(() => rolesSvc.adminSaveRole({
+    name: 'Vai trò lỗi 1', permissions: ['orders.update'],
+  }), 'INVALID_PERMISSION_DEPENDENCY');
+  await expectError(() => rolesSvc.adminSaveRole({
+    name: 'Vai trò lỗi 2', permissions: ['inventory.adjust'],
+  }), 'INVALID_PERMISSION_DEPENDENCY');
+  await expectError(() => rolesSvc.adminSaveRole({
+    name: 'Vai trò lỗi 3', permissions: ['customers.manage'],
+  }), 'INVALID_PERMISSION_DEPENDENCY');
+  await expectError(() => rolesSvc.adminSaveRole({
+    name: 'Vai trò lỗi 4', permissions: ['ai.use'],
+  }), 'INVALID_PERMISSION_DEPENDENCY');
 
   // Chặn xoá vai trò hệ thống hoặc đang có nhân sự
   await expectError(() => rolesSvc.adminDeleteRole('admin'), 'SYSTEM_ROLE');
   await expectError(() => rolesSvc.adminDeleteRole('staff'), 'ROLE_IN_USE');
 
-  // Tạo vai trò mới, bật/tắt quyền, gán cho nhân sự mới, rồi dọn sạch
+  // Tạo vai trò hợp lệ, tick quyền con tự thêm cha, bỏ cha tự bỏ con
   const created = await rolesSvc.adminSaveRole({
     name: 'Thu ngân',
     description: 'Kiểm soát đơn và thanh toán.',
     badge: 'badge-green',
-    permissions: ['dashboard.view', 'orders.view'],
+    permissions: ['dashboard.view'],
   });
   assert.equal(created.code, 'thu_ngan');
 
-  const toggled = await rolesSvc.adminToggleRolePermission('thu_ngan', 'orders.update');
-  assert.ok(toggled.permissions.includes('orders.update'));
+  const resAddChild = await rolesSvc.adminToggleRolePermission('thu_ngan', 'orders.update');
+  assert.ok(resAddChild.role.permissions.includes('orders.update'));
+  assert.ok(resAddChild.role.permissions.includes('orders.view'));
+  assert.deepEqual(resAddChild.addedParents, ['orders.view']);
 
-  const newStaff = await rolesSvc.adminCreateStaff({
-    fullName: 'Lê Thu Ngân',
-    email: 'thungan.smoke@bakery.vn',
-    phone: '0909998877',
-    password: 'Staff@123',
-    role: 'thu_ngan',
-  });
-  await expectError(() => rolesSvc.adminDeleteRole('thu_ngan'), 'ROLE_IN_USE');
+  const resRemoveParent = await rolesSvc.adminToggleRolePermission('thu_ngan', 'orders.view');
+  assert.ok(!resRemoveParent.role.permissions.includes('orders.view'));
+  assert.ok(!resRemoveParent.role.permissions.includes('orders.update'));
+  assert.ok(resRemoveParent.removedChildren.includes('orders.update'));
 
-  // Đổi vai trò nhân sự sang staff rồi xoá vai trò thu_ngan
-  await rolesSvc.adminAssignUserRole(newStaff.id, 'staff');
   await rolesSvc.adminDeleteRole('thu_ngan');
 
-  // Chặn tự khoá hoặc tự đổi vai trò chính mình (u1)
+  // Chặn tự khoá / tự đổi vai trò chính mình (u1)
   await expectError(() => rolesSvc.adminAssignUserRole('u1', 'manager'), 'CANNOT_CHANGE_SELF');
   await expectError(() => rolesSvc.adminToggleStaffLock('u1'), 'CANNOT_LOCK_SELF');
+
+  // Chặn hạ quyền hoặc khoá Quản trị viên hoạt động cuối cùng (thực hiện bởi 1 tài khoản có roles.manage khác u1)
+  const hrRole = await rolesSvc.adminSaveRole({
+    name: 'Phụ trách phân quyền',
+    permissions: ['roles.manage'],
+  });
+  const hrPass = rolesSvc.generateTemporaryPassword(12);
+  const hrUser = await rolesSvc.adminCreateStaff({
+    fullName: 'Trần Nhân Sự',
+    email: 'hr.smoke@bakery.vn',
+    phone: '0909887766',
+    password: hrPass,
+    role: hrRole.code,
+  });
+  await authSvc.login('hr.smoke@bakery.vn', hrPass);
+  await expectError(() => rolesSvc.adminAssignUserRole('u1', 'manager'), 'LAST_ADMIN');
+  await expectError(() => rolesSvc.adminToggleStaffLock('u1'), 'LAST_ADMIN');
+
+  // Dọn sạch tài khoản & vai trò phụ
+  await authSvc.login('admin@bakery.vn', 'Admin@123');
+  await rolesSvc.adminAssignUserRole(hrUser.id, 'staff');
+  await rolesSvc.adminToggleStaffLock(hrUser.id);
+  await rolesSvc.adminDeleteRole(hrRole.code);
 });
 
-// 11. Giả lập F5 (nạp lại module với cùng localStorage)
+// 11. Ma trận kiểm tra thực thi quyền cho đủ 5 vai trò (admin, manager, staff, baker, customer)
+await test('Ma trận thực thi quyền 5 vai trò: sidebar, route guard, service FORBIDDEN đúng chuẩn', async () => {
+  const matrix = [
+    {
+      email: 'admin@bakery.vn', pass: 'Admin@123', role: 'admin', isStaff: true,
+      nav: ['/admin', '/admin/san-pham', '/admin/kho-hang', '/admin/danh-muc', '/admin/don-hang', '/admin/khach-hang', '/admin/ma-giam-gia', '/admin/banner', '/admin/cai-dat', '/admin/phan-quyen', '/admin/nhat-ky', '/admin/tro-ly-ai'],
+      allow: { dash: true, prodList: true, prodEdit: true, invList: true, invAdj: true, ordList: true, ordUpd: true, cust: true, mkt: true, set: true, roles: true, audit: true, ai: true },
+    },
+    {
+      email: 'quanly@bakery.vn', pass: 'Staff@123', role: 'manager', isStaff: true,
+      nav: ['/admin', '/admin/san-pham', '/admin/kho-hang', '/admin/danh-muc', '/admin/don-hang', '/admin/khach-hang', '/admin/ma-giam-gia', '/admin/banner', '/admin/tro-ly-ai'],
+      allow: { dash: true, prodList: true, prodEdit: true, invList: true, invAdj: true, ordList: true, ordUpd: true, cust: true, mkt: true, set: false, roles: false, audit: false, ai: true },
+    },
+    {
+      email: 'nhanvien@bakery.vn', pass: 'Staff@123', role: 'staff', isStaff: true,
+      nav: ['/admin', '/admin/kho-hang', '/admin/don-hang'],
+      allow: { dash: true, prodList: true, prodEdit: false, invList: true, invAdj: false, ordList: true, ordUpd: true, cust: false, mkt: false, set: false, roles: false, audit: false, ai: false },
+    },
+    {
+      email: 'tho@bakery.vn', pass: 'Staff@123', role: 'baker', isStaff: true,
+      nav: ['/admin/kho-hang', '/admin/don-hang'],
+      allow: { dash: false, prodList: true, prodEdit: false, invList: true, invAdj: true, ordList: true, ordUpd: true, cust: false, mkt: false, set: false, roles: false, audit: false, ai: false },
+    },
+    {
+      email: 'khach@bakery.vn', pass: 'Khach@123', role: 'customer', isStaff: false,
+      nav: [],
+      allow: { dash: false, prodList: false, prodEdit: false, invList: false, invAdj: false, ordList: false, ordUpd: false, cust: false, mkt: false, set: false, roles: false, audit: false, ai: false },
+    },
+  ];
+
+  async function checkService(shouldAllow, fn, label) {
+    if (shouldAllow) {
+      await fn();
+    } else {
+      await expectError(fn, 'FORBIDDEN');
+    }
+  }
+
+  for (const row of matrix) {
+    const u = await authSvc.login(row.email, row.pass);
+    assert.equal(u.role, row.role);
+    assert.equal(Boolean(u.mustChangePassword), false, `Tài khoản demo ${row.email} phải có mustChangePassword=false`);
+    assert.equal(rolesSvc.isStaffRole(u.role), row.isStaff, `isStaffRole sai cho ${row.role}`);
+
+    // Kiểm tra mục sidebar hiển thị đúng ma trận
+    const navHrefs = rolesSvc.getVisibleAdminNav(u).map((n) => n.href);
+    assert.deepEqual(navHrefs, row.nav, `Sidebar sai cho vai trò ${row.role}`);
+
+    // Kiểm tra route guard cho từng trang admin
+    for (const item of rolesSvc.ADMIN_NAV) {
+      const expectedAccess = row.nav.includes(item.href);
+      assert.equal(rolesSvc.canAccessAdminPath(u, item.href), expectedAccess, `Route guard ${item.href} sai cho ${row.role}`);
+    }
+
+    // Kiểm tra thực thi quyền ở tầng services
+    await checkService(row.allow.dash, () => statsSvc.getDashboardStats(), `${row.role}:dash`);
+    await checkService(row.allow.prodList, () => productsSvc.adminListProducts({ pageSize: 2 }), `${row.role}:prodList`);
+    await checkService(row.allow.prodEdit, () => productsSvc.adminToggleProduct('p1').then(() => productsSvc.adminToggleProduct('p1')), `${row.role}:prodEdit`);
+    await checkService(row.allow.invList, () => invSvc.listInventory(), `${row.role}:invList`);
+    await checkService(row.allow.invAdj, async () => {
+      await invSvc.adjustStock({ productId: 'p9', sizeId: 'one', delta: 1, reason: 'audit', note: 'smoke' });
+      await invSvc.adjustStock({ productId: 'p9', sizeId: 'one', delta: -1, reason: 'audit', note: 'smoke revert' });
+    }, `${row.role}:invAdj`);
+    await checkService(row.allow.ordList, () => ordersSvc.adminListOrders({ pageSize: 2 }), `${row.role}:ordList`);
+    await checkService(row.allow.ordUpd, () => ordersSvc.adminUpdateOrder('DH260004', { note: 'smoke check' }), `${row.role}:ordUpd`);
+    await checkService(row.allow.cust, () => customersSvc.adminListCustomers(), `${row.role}:cust`);
+    await checkService(row.allow.mkt, () => couponsSvc.adminListCoupons(), `${row.role}:mkt`);
+    await checkService(row.allow.set, () => settingsSvc.adminGetSettings(), `${row.role}:set`);
+    await checkService(row.allow.roles, () => rolesSvc.adminListRoles(), `${row.role}:roles`);
+    await checkService(row.allow.audit, () => auditSvc.adminListAuditLogs({ pageSize: 2 }), `${row.role}:audit`);
+    await checkService(row.allow.ai, () => chatSvc.askAdminAssistant('Tổng quan doanh thu'), `${row.role}:ai`);
+  }
+});
+
+// 12. Trợ lý AI admin không lộ dữ liệu khi thiếu quyền theo chủ đề
+await test('Trợ lý AI admin: chỉ trả lời chủ đề được cấp quyền, tuyệt đối không lộ số liệu khi thiếu quyền', async () => {
+  await authSvc.login('admin@bakery.vn', 'Admin@123');
+  const limitedRole = await rolesSvc.adminSaveRole({
+    name: 'Phân tích tổng quan',
+    permissions: ['dashboard.view', 'ai.use'],
+  });
+  const pass = rolesSvc.generateTemporaryPassword(12);
+  const limitedUser = await rolesSvc.adminCreateStaff({
+    fullName: 'Nguyễn Phân Tích',
+    email: 'analyst.smoke@bakery.vn',
+    phone: '0901122334',
+    password: pass,
+    role: limitedRole.code,
+  });
+
+  await authSvc.login('analyst.smoke@bakery.vn', pass);
+
+  // Chủ đề doanh thu (có dashboard.view) -> được trả lời
+  const rev = await chatSvc.askAdminAssistant('Doanh thu tháng này bao nhiêu?');
+  assert.ok(!rev.denied && rev.reply.includes('doanh thu'));
+
+  // Chủ đề tồn kho (thiếu inventory.view) -> từ chối, không lộ tên bánh/số lượng
+  const invAns = await chatSvc.askAdminAssistant('Tồn kho croissant sắp hết hàng thế nào?');
+  assert.equal(invAns.denied, true);
+  assert.ok(invAns.reply.includes('chưa có quyền'));
+  assert.ok(!invAns.reply.includes('Croissant') && !invAns.table);
+
+  // Chủ đề đơn hàng (thiếu orders.view) -> từ chối
+  const ordAns = await chatSvc.askAdminAssistant('Có bao nhiêu đơn hàng chờ xác nhận?');
+  assert.equal(ordAns.denied, true);
+  assert.ok(ordAns.reply.includes('chưa có quyền'));
+
+  // Chủ đề khách hàng (thiếu customers.manage) -> từ chối
+  const custAns = await chatSvc.askAdminAssistant('Khách hàng VIP chi tiêu nhiều nhất?');
+  assert.equal(custAns.denied, true);
+  assert.ok(custAns.reply.includes('chưa có quyền'));
+
+  // Chủ đề mã giảm giá (thiếu marketing.manage) -> từ chối
+  const cpAns = await chatSvc.askAdminAssistant('Thống kê mã giảm giá khuyến mãi');
+  assert.equal(cpAns.denied, true);
+  assert.ok(cpAns.reply.includes('chưa có quyền') && !cpAns.reply.includes('CHAOBAN10'));
+
+  // Dọn sạch
+  await authSvc.login('admin@bakery.vn', 'Admin@123');
+  await rolesSvc.adminAssignUserRole(limitedUser.id, 'staff');
+  await rolesSvc.adminToggleStaffLock(limitedUser.id);
+  await rolesSvc.adminDeleteRole(limitedRole.code);
+});
+
+// 13. Mật khẩu tạm an toàn & cờ mustChangePassword
+await test('Mật khẩu tạm an toàn: validate độ mạnh, sinh 12 ký tự, bắt đổi lần đầu và đặt lại mật khẩu', async () => {
+  await authSvc.login('admin@bakery.vn', 'Admin@123');
+
+  // Kiểm tra sinh mật khẩu ngẫu nhiên 12 ký tự đủ 4 nhóm ký tự
+  const gen = rolesSvc.generateTemporaryPassword(12);
+  assert.equal(gen.length, 12);
+  assert.ok(/[A-Z]/.test(gen) && /[a-z]/.test(gen) && /\d/.test(gen) && /[^A-Za-z0-9]/.test(gen));
+
+  // Chặn mật khẩu yếu khi tạo nhân sự
+  await expectError(() => rolesSvc.adminCreateStaff({
+    fullName: 'Test Yếu', email: 'weak1@bakery.vn', phone: '0900000001', password: 'abc123', role: 'staff',
+  }), 'WEAK_PASSWORD');
+  await expectError(() => rolesSvc.adminCreateStaff({
+    fullName: 'Test Yếu 2', email: 'weak2@bakery.vn', phone: '0900000002', password: 'onlyletters', role: 'staff',
+  }), 'WEAK_PASSWORD');
+
+  // Tạo nhân sự hợp lệ -> mustChangePassword = true
+  const staff = await rolesSvc.adminCreateStaff({
+    fullName: 'Nhân Viên Mới',
+    email: 'newstaff.smoke@bakery.vn',
+    phone: '0908112233',
+    password: gen,
+    role: 'staff',
+  });
+  assert.equal(staff.mustChangePassword, true);
+
+  // Đăng nhập lần đầu -> mustChangePassword = true
+  const loggedIn = await authSvc.login('newstaff.smoke@bakery.vn', gen);
+  assert.equal(loggedIn.mustChangePassword, true);
+
+  // Đổi sang mật khẩu yếu bị chặn
+  await expectError(() => authSvc.changePassword({ currentPassword: gen, newPassword: '12345678' }), 'WEAK_PASSWORD');
+
+  // Đổi sang mật khẩu mạnh thành công -> mustChangePassword = false
+  const newPass = 'MatKhauMoi@2026';
+  const changed = await authSvc.changePassword({ currentPassword: gen, newPassword: newPass });
+  assert.equal(changed.user.mustChangePassword, false);
+
+  const relogin = await authSvc.login('newstaff.smoke@bakery.vn', newPass);
+  assert.equal(relogin.mustChangePassword, false);
+
+  // Admin đặt lại mật khẩu tạm -> mustChangePassword quay lại true
+  await authSvc.login('admin@bakery.vn', 'Admin@123');
+  const resetRes = await rolesSvc.adminResetStaffPassword(staff.id);
+  assert.equal(resetRes.user.mustChangePassword, true);
+  assert.equal(resetRes.temporaryPassword.length, 12);
+
+  const afterReset = await authSvc.login('newstaff.smoke@bakery.vn', resetRes.temporaryPassword);
+  assert.equal(afterReset.mustChangePassword, true);
+});
+
+// 14. Nhật ký hoạt động (audit_logs): ghi đủ sự kiện nhạy cảm, lọc/phân trang, không lộ mật khẩu
+await test('Nhật ký hoạt động: ghi log nhạy cảm (kể cả đăng nhập lỗi), lọc/phân trang và không ghi mật khẩu', async () => {
+  // Gây 1 lần đăng nhập thất bại của nhân sự để kiểm tra log auth.login_failed
+  await expectError(() => authSvc.login('quanly@bakery.vn', 'SaiMatKhau999!'), 'INVALID_CREDENTIALS');
+
+  await authSvc.login('admin@bakery.vn', 'Admin@123');
+  const res = await auditSvc.adminListAuditLogs({ page: 1, pageSize: 200 });
+  const actions = new Set(res.items.map((l) => l.action));
+
+  for (const expectedAction of [
+    'auth.login_success',
+    'auth.login_failed',
+    'role.create',
+    'role.permission_toggle',
+    'role.delete',
+    'staff.create',
+    'staff.role_change',
+    'staff.password_reset',
+    'staff.lock',
+    'order.status_change',
+    'order.cancel',
+    'inventory.adjust',
+    'settings.update',
+    'product.delete',
+    'category.delete',
+  ]) {
+    assert.ok(actions.has(expectedAction), `Thiếu nhật ký cho hành động ${expectedAction}`);
+  }
+
+  // Kiểm tra tuyệt đối không lưu mật khẩu hay chuỗi nhạy cảm nào trong nhật ký
+  const serialized = JSON.stringify(res.items);
+  for (const secret of ['Admin@123', 'SaiMatKhau999!', 'MatKhauMoi@2026', 'Manager@123']) {
+    assert.ok(!serialized.includes(secret), `CẢNH BÁO BẢO MẬT: mật khẩu "${secret}" bị lộ trong nhật ký!`);
+  }
+
+  // Kiểm tra lọc theo hành động & phân trang
+  const onlyFailed = await auditSvc.adminListAuditLogs({ action: 'auth.login_failed', page: 1, pageSize: 5 });
+  assert.ok(onlyFailed.total >= 1 && onlyFailed.items.every((l) => l.action === 'auth.login_failed' && l.result === 'failed'));
+
+  // Kiểm tra vai trò không có quyền audit.view bị chặn 403
+  await authSvc.login('quanly@bakery.vn', 'Staff@123');
+  await expectError(() => auditSvc.adminListAuditLogs(), 'FORBIDDEN');
+});
+
+// 15. Giả lập F5 (nạp lại module với cùng localStorage)
 await test('Dữ liệu tồn kho và cài đặt lưu bền trong localStorage sau khi nạp lại (F5)', async () => {
+  await authSvc.login('admin@bakery.vn', 'Admin@123');
   const reloadedSettings = await import('../public/assets/js/services/settings.js?reload=1');
   const reloadedInv = await import('../public/assets/js/services/inventory.js?reload=1');
   const pub = await reloadedSettings.getPublicSettings();
@@ -349,4 +610,3 @@ await test('Dữ liệu tồn kho và cài đặt lưu bền trong localStorage 
 
 console.log(`\nKết quả: ${passed} PASS, ${failed} FAIL`);
 if (failed > 0) process.exit(1);
-

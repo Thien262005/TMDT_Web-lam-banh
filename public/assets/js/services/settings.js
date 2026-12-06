@@ -3,6 +3,7 @@ import { USE_MOCK } from '../config.js';
 import { http, ApiError } from './http.js';
 import { db, wait, newId } from '../mocks/db.js';
 import { recordAuditLog } from './audit.js';
+import { requirePermission } from './roles.js';
 
 export async function getPublicSettings() {
   if (!USE_MOCK) return http.get('/settings/public');
@@ -47,6 +48,7 @@ export async function subscribeNewsletter(email) {
 /* ---------- Quản trị Banner & Cài đặt (Admin) ---------- */
 export async function adminListBanners() {
   if (!USE_MOCK) return http.get('/admin/banners');
+  requirePermission('marketing.manage');
   await wait(100);
   return db.getTable('banners').sort((a, b) => a.order - b.order);
 }
@@ -55,6 +57,7 @@ export async function adminSaveBanner(data) {
   if (!USE_MOCK) {
     return data.id ? http.put('/admin/banners/' + data.id, data) : http.post('/admin/banners', data);
   }
+  requirePermission('marketing.manage');
   await wait(180);
   const list = db.getTable('banners');
   const item = {
@@ -79,6 +82,7 @@ export async function adminSaveBanner(data) {
 
 export async function adminToggleBanner(id) {
   if (!USE_MOCK) return http.patch('/admin/banners/' + id + '/toggle');
+  requirePermission('marketing.manage');
   await wait(100);
   const list = db.getTable('banners');
   const idx = list.findIndex((b) => b.id === id);
@@ -90,6 +94,7 @@ export async function adminToggleBanner(id) {
 
 export async function adminDeleteBanner(id) {
   if (!USE_MOCK) return http.delete('/admin/banners/' + id);
+  requirePermission('marketing.manage');
   await wait(120);
   db.saveTable('banners', db.getTable('banners').filter((b) => b.id !== id));
   return { ok: true };
@@ -97,12 +102,14 @@ export async function adminDeleteBanner(id) {
 
 export async function adminGetSettings() {
   if (!USE_MOCK) return http.get('/admin/settings');
+  requirePermission('settings.manage');
   await wait(100);
   return db.getObject('settings');
 }
 
 export async function adminSaveSettings(data) {
   if (!USE_MOCK) return http.put('/admin/settings', data);
+  requirePermission('settings.manage');
   await wait(200);
   const prev = db.getObject('settings');
   db.saveTable('settings', data);

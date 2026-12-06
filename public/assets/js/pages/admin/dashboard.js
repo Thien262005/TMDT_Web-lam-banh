@@ -3,6 +3,7 @@ import { initAdminLayout } from '../../components/admin-layout.js';
 import { drawBarChart, drawDonutChart } from '../../components/charts.js';
 import { getDashboardStats } from '../../services/stats.js';
 import { getStockBadgeMeta } from '../../services/inventory.js';
+import { hasPermission, hasAnyPermission } from '../../services/roles.js';
 import { escapeHtml, icon, qs } from '../../utils/dom.js';
 import { formatVND, formatDateTime } from '../../utils/format.js';
 
@@ -41,7 +42,7 @@ if (admin) {
           </select>
         </div>
       </div>
-      <a href="/admin/tro-ly-ai" class="btn btn-berry">${icon('smart_toy')}Hỏi trợ lý phân tích</a>
+      ${hasPermission(admin, 'ai.use') ? `<a href="/admin/tro-ly-ai" class="btn btn-berry">${icon('smart_toy')}Hỏi trợ lý phân tích</a>` : ''}
     </div>
 
     <div class="kpi-grid is-five" id="kpi-grid"></div>
@@ -63,7 +64,7 @@ if (admin) {
       <section class="card" aria-labelledby="recent-orders-title">
         <div class="row" style="justify-content:space-between;margin-bottom:.75rem">
           <h2 id="recent-orders-title" style="font-size:1.25rem;margin:0">Đơn hàng gần đây</h2>
-          <a href="/admin/don-hang" class="btn btn-ghost btn-sm">Xem tất cả</a>
+          ${hasAnyPermission(admin, ['orders.view', 'orders.update']) ? '<a href="/admin/don-hang" class="btn btn-ghost btn-sm">Xem tất cả</a>' : ''}
         </div>
         <div class="table-wrap" id="recent-orders-table"></div>
       </section>
@@ -71,7 +72,7 @@ if (admin) {
       <section class="card" aria-labelledby="top-products-title">
         <div class="row" style="justify-content:space-between;margin-bottom:.75rem">
           <h2 id="top-products-title" style="font-size:1.25rem;margin:0">Top bánh bán chạy</h2>
-          <a href="/admin/san-pham" class="btn btn-ghost btn-sm">Quản lý</a>
+          ${hasPermission(admin, 'products.manage') ? '<a href="/admin/san-pham" class="btn btn-ghost btn-sm">Quản lý</a>' : ''}
         </div>
         <ul class="stack" style="gap:.75rem" id="top-products-list"></ul>
       </section>
@@ -83,7 +84,7 @@ if (admin) {
           <h2 id="low-stock-title" style="font-size:1.25rem;margin:0">Cảnh báo tồn kho – Cần nhập thêm</h2>
           <p class="muted" style="margin:.125rem 0 0;font-size:.875rem">Các kích thước bánh làm sẵn đang hết hàng hoặc thấp hơn ngưỡng cảnh báo.</p>
         </div>
-        <a href="/admin/kho-hang" class="btn btn-secondary btn-sm">${icon('inventory_2', 'icon-sm')}Đi tới Kho hàng</a>
+        ${hasAnyPermission(admin, ['inventory.view', 'inventory.adjust']) ? `<a href="/admin/kho-hang" class="btn btn-secondary btn-sm">${icon('inventory_2', 'icon-sm')}Đi tới Kho hàng</a>` : ''}
       </div>
       <div class="table-wrap" id="low-stock-list"></div>
     </section>`;

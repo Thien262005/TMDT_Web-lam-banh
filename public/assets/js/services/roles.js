@@ -127,21 +127,64 @@ export function hasAnyPermission(user, permKeys = []) {
   return permKeys.some((k) => hasPermission(user, k));
 }
 
+export const ADMIN_NAV = [
+  { href: '/admin', label: 'Tổng quan', icon: 'dashboard', perms: ['dashboard.view'] },
+  { href: '/admin/san-pham', label: 'Sản phẩm', icon: 'cake', perms: ['products.manage'] },
+  { href: '/admin/kho-hang', label: 'Kho hàng', icon: 'inventory_2', perms: ['inventory.view', 'inventory.adjust'] },
+  { href: '/admin/danh-muc', label: 'Danh mục', icon: 'category', perms: ['products.manage'] },
+  { href: '/admin/don-hang', label: 'Đơn hàng', icon: 'receipt_long', perms: ['orders.view', 'orders.update'] },
+  { href: '/admin/khach-hang', label: 'Khách hàng', icon: 'group', perms: ['customers.manage'] },
+  { href: '/admin/ma-giam-gia', label: 'Mã giảm giá', icon: 'local_offer', perms: ['marketing.manage'] },
+  { href: '/admin/banner', label: 'Banner trang chủ', icon: 'view_carousel', perms: ['marketing.manage'] },
+  { href: '/admin/cai-dat', label: 'Cài đặt', icon: 'settings', perms: ['settings.manage'] },
+  { href: '/admin/phan-quyen', label: 'Phân quyền', icon: 'admin_panel_settings', perms: ['roles.manage'] },
+  { href: '/admin/nhat-ky', label: 'Nhật ký', icon: 'fact_check', perms: ['audit.view'] },
+  { href: '/admin/tro-ly-ai', label: 'Trợ lý AI', icon: 'smart_toy', perms: ['ai.use'] },
+];
+
+export function getVisibleAdminNav(user) {
+  if (!user || !isStaffRole(user.role)) return [];
+  return ADMIN_NAV.filter((item) => hasAnyPermission(user, item.perms));
+}
+
+export function canAccessAdminPath(user, pathname) {
+  if (!user || !isStaffRole(user.role)) return false;
+  const path = String(pathname || '/admin').replace(/\/$/, '') || '/admin';
+  if (path === '/admin/doi-mat-khau') return true;
+  const nav = ADMIN_NAV.find((item) => (
+    item.href === '/admin' ? path === '/admin' : (path === item.href || path.startsWith(item.href + '/'))
+  ));
+  if (!nav) return true;
+  return hasAnyPermission(user, nav.perms);
+}
+
+// Kiểm tra quyền ở tầng service (mô phỏng middleware requirePermission của backend)
+export function requirePermission(permKey) {
+  const user = getCurrentUser();
+  if (!user) {
+    throw new ApiError(401, 'Vui lòng đăng nhập để tiếp tục.', 'UNAUTHORIZED');
+  }
+  if (!hasPermission(user, permKey)) {
+    throw new ApiError(403, 'Bạn không có quyền thực hiện thao tác này.', 'FORBIDDEN', { required: [permKey] });
+  }
+  return user;
+}
+
+export function requireAnyPermission(permKeys = []) {
+  const user = getCurrentUser();
+  if (!user) {
+    throw new ApiError(401, 'Vui lòng đăng nhập để tiếp tục.', 'UNAUTHORIZED');
+  }
+  if (!hasAnyPermission(user, permKeys)) {
+    throw new ApiError(403, 'Bạn không có quyền thực hiện thao tác này.', 'FORBIDDEN', { required: permKeys });
+  }
+  return user;
+}
+
 // Trả về trang quản trị đầu tiên mà người dùng có quyền truy cập
 export function getDefaultAdminPath(user) {
   if (!user || !isStaffRole(user.role)) return '/';
-  const candidates = [
-    { href: '/admin', perms: ['dashboard.view'] },
-    { href: '/admin/don-hang', perms: ['orders.view', 'orders.update'] },
-    { href: '/admin/kho-hang', perms: ['inventory.view', 'inventory.adjust'] },
-    { href: '/admin/san-pham', perms: ['products.manage'] },
-    { href: '/admin/khach-hang', perms: ['customers.manage'] },
-    { href: '/admin/ma-giam-gia', perms: ['marketing.manage'] },
-    { href: '/admin/cai-dat', perms: ['settings.manage'] },
-    { href: '/admin/phan-quyen', perms: ['roles.manage'] },
-    { href: '/admin/tro-ly-ai', perms: ['ai.use'] },
-  ];
-  const hit = candidates.find((c) => hasAnyPermission(user, c.perms));
+  const hit = ADMIN_NAV.find((c) => hasAnyPermission(user, c.perms));
   return hit ? hit.href : '/admin';
 }
 
@@ -149,6 +192,7 @@ export function getDefaultAdminPath(user) {
 
 export async function adminListRoles() {
   if (!USE_MOCK) return http.get('/admin/roles');
+  requirePermission('roles.manage');
   await wait(100);
   const roles = db.getTable('roles');
   const users = db.getTable('users');
@@ -158,6 +202,7 @@ export async function adminListRoles() {
 }
 
 export async function adminSaveRole(data) {
+  if (USE_MOCK) requirePermission('roles.manage');
   const cleanName = String(data.name || '').trim();
   if (!cleanName) throw new ApiError(400, 'Vui lòng nhập tên vai trò.', 'INVALID_NAME');
   const cleanCode = slugify(data.code || cleanName).replace(/-/g, '_');
@@ -235,6 +280,7 @@ export async function adminSaveRole(data) {
 }
 
 export async function adminToggleRolePermission(roleCode, permKey) {
+  if (USE_MOCK) requirePermission('roles.manage');
   if (!ALL_PERMISSION_KEYS.includes(permKey)) {
     throw new ApiError(400, 'Quyền không hợp lệ.', 'INVALID_PERMISSION');
   }
@@ -266,6 +312,7 @@ export async function adminToggleRolePermission(roleCode, permKey) {
 
 export async function adminDeleteRole(roleCode) {
   if (!USE_MOCK) return http.delete('/admin/roles/' + encodeURIComponent(roleCode));
+  requirePermission('roles.manage');
   await wait(120);
   const list = db.getTable('roles');
   const target = list.find((r) => r.code === roleCode);
@@ -292,6 +339,7 @@ export async function adminDeleteRole(roleCode) {
 
 export async function adminListStaff({ q = '', role = 'all', status = 'all' } = {}) {
   if (!USE_MOCK) return http.get('/admin/staff', { q, role, status });
+  requirePermission('roles.manage');
   await wait(100);
   const roles = db.getTable('roles');
   const roleMap = Object.fromEntries(roles.map((r) => [r.code, r]));
@@ -352,6 +400,7 @@ export function generateTemporaryPassword(length = 12) {
 }
 
 export async function adminCreateStaff({ fullName, email, phone, password, role }) {
+  if (USE_MOCK) requirePermission('roles.manage');
   const cleanName = String(fullName || '').trim();
   const cleanEmail = String(email || '').trim().toLowerCase();
   const cleanPhone = String(phone || '').trim();
@@ -397,6 +446,7 @@ export async function adminCreateStaff({ fullName, email, phone, password, role 
 
 // Đặt lại mật khẩu tạm mới cho nhân sự (bắt buộc đổi ở lần đăng nhập kế tiếp)
 export async function adminResetStaffPassword(userId, newTempPassword = '') {
+  if (USE_MOCK) requirePermission('roles.manage');
   const tempPassword = newTempPassword ? String(newTempPassword) : generateTemporaryPassword(12);
   const pwErr = validateStrongPassword(tempPassword);
   if (pwErr) throw new ApiError(400, pwErr, 'WEAK_PASSWORD');
@@ -427,6 +477,7 @@ export async function adminResetStaffPassword(userId, newTempPassword = '') {
 }
 
 export async function adminAssignUserRole(userId, newRole) {
+  if (USE_MOCK) requirePermission('roles.manage');
   if (!isStaffRole(newRole)) throw new ApiError(400, 'Vai trò không hợp lệ.', 'INVALID_ROLE');
   if (!USE_MOCK) return http.patch(`/admin/staff/${encodeURIComponent(userId)}/role`, { role: newRole });
   await wait(100);
@@ -464,6 +515,7 @@ export async function adminAssignUserRole(userId, newRole) {
 
 export async function adminToggleStaffLock(userId) {
   if (!USE_MOCK) return http.patch(`/admin/staff/${encodeURIComponent(userId)}/toggle-lock`);
+  requirePermission('roles.manage');
   await wait(100);
 
   const me = getCurrentUser();
@@ -506,6 +558,7 @@ export function getImpersonationOrigin() {
 }
 
 export function previewAsStaff(userId) {
+  requirePermission('roles.manage');
   const me = getCurrentUser();
   const target = db.getTable('users').find((u) => u.id === userId && isStaffRole(u.role));
   if (!target) throw new ApiError(404, 'Không tìm thấy tài khoản nhân sự.', 'USER_NOT_FOUND');

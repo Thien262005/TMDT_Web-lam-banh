@@ -3,6 +3,7 @@ import { USE_MOCK } from '../config.js';
 import { http, ApiError } from './http.js';
 import { db, wait, newId } from '../mocks/db.js';
 import { formatVND } from '../utils/format.js';
+import { requirePermission } from './roles.js';
 
 // Mã đang áp dụng, hiển thị công khai ở trang chủ / giỏ hàng
 export async function listPublicCoupons() {
@@ -38,6 +39,7 @@ export async function validateCoupon(code, subtotal) {
 /* ---------- Quản trị mã giảm giá (Admin) ---------- */
 export async function adminListCoupons() {
   if (!USE_MOCK) return http.get('/admin/coupons');
+  requirePermission('marketing.manage');
   await wait(100);
   return db.getTable('coupons');
 }
@@ -46,6 +48,7 @@ export async function adminSaveCoupon(data) {
   if (!USE_MOCK) {
     return data.id ? http.put('/admin/coupons/' + data.id, data) : http.post('/admin/coupons', data);
   }
+  requirePermission('marketing.manage');
   await wait(180);
   const list = db.getTable('coupons');
   const cleanCode = String(data.code || '').trim().toUpperCase();
@@ -80,6 +83,7 @@ export async function adminSaveCoupon(data) {
 
 export async function adminToggleCoupon(id) {
   if (!USE_MOCK) return http.patch('/admin/coupons/' + id + '/toggle');
+  requirePermission('marketing.manage');
   await wait(100);
   const list = db.getTable('coupons');
   const idx = list.findIndex((c) => c.id === id);
@@ -93,6 +97,7 @@ export async function adminToggleCoupon(id) {
 
 export async function adminDeleteCoupon(id) {
   if (!USE_MOCK) return http.delete('/admin/coupons/' + id);
+  requirePermission('marketing.manage');
   await wait(120);
   db.saveTable('coupons', db.getTable('coupons').filter((c) => c.id !== id));
   return { ok: true };

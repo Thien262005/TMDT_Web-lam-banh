@@ -15,8 +15,11 @@ node server.js
 
 | Vai trò | Email | Mật khẩu | Trang đích |
 |---|---|---|---|
-| Quản trị (Admin) | `admin@bakery.vn` | `Admin@123` | `/admin` |
-| Khách hàng | `khach@bakery.vn` | `Khach@123` | `/tai-khoan` |
+| Quản trị viên (`admin`) | `admin@bakery.vn` | `Admin@123` | `/admin` |
+| Quản lý cửa hàng (`manager`) | `quanly@bakery.vn` | `Staff@123` | `/admin` |
+| Nhân viên bán hàng (`staff`) | `nhanvien@bakery.vn` | `Staff@123` | `/admin` |
+| Thợ làm bánh / Kho (`baker`) | `tho@bakery.vn` | `Staff@123` | `/admin/kho-hang` |
+| Khách hàng (`customer`) | `khach@bakery.vn` | `Khach@123` | `/tai-khoan` |
 
 Dữ liệu mock được khởi tạo vào `localStorage` của trình duyệt (các khoá `tbm_*`) để F5 không mất thay đổi. Muốn đặt lại dữ liệu ban đầu: vào **Admin > Cài đặt > Khôi phục dữ liệu mẫu**, hoặc xoá khoá `tbm_*` trong DevTools > Application > Local Storage.
 
@@ -33,12 +36,14 @@ Dữ liệu mock được khởi tạo vào `localStorage` của trình duyệt 
 - **Đơn hàng (`/don-hang`, `/don-hang/:id`)**: Lịch sử đơn, tra cứu theo mã đơn / SĐT, timeline trạng thái trực quan, huỷ đơn khi còn chờ xác nhận.
 - **Trợ lý AI khách hàng**: Khung chat nổi trên mọi trang khách, gợi ý bánh theo ngân sách/dịp kèm thẻ sản phẩm và hiệu ứng đang gõ.
 
-### Quản trị (`/admin` – có guard chặn tài khoản khách)
-- **Layout & Tổng quan (`/admin`)**: Sidebar thu gọn được, topbar, breadcrumb, chế độ Sáng/Tối, thẻ KPI, biểu đồ doanh thu theo ngày/tháng (Canvas thuần), biểu đồ tỷ lệ trạng thái đơn, top bánh bán chạy, đơn gần đây.
-- **Sản phẩm & Danh mục (`/admin/san-pham`, `/admin/danh-muc`)**: Tìm kiếm, lọc, phân trang, thêm/sửa có upload ảnh, bật/tắt hiển thị, xác nhận trước khi xoá.
-- **Đơn hàng & Khách hàng (`/admin/don-hang`, `/admin/khach-hang`)**: Lọc đơn theo trạng thái/ngày, cập nhật trạng thái xử lý & thanh toán, in phiếu giao bánh (`window.print()`), xem chi tiết và khoá/mở tài khoản khách hàng.
-- **Marketing & Cài đặt (`/admin/ma-giam-gia`, `/admin/banner`, `/admin/cai-dat`)**: CRUD mã giảm giá, banner trang chủ, thông tin cửa hàng, tài khoản ngân hàng VietQR, phí giao hàng, SEO mặc định.
-- **Trợ lý AI Admin (`/admin/tro-ly-ai`)**: Hỏi đáp phân tích doanh thu, sản phẩm bán chạy, đơn chờ, khách hàng chi tiêu cao kèm bảng số liệu và biểu đồ nhỏ.
+### Quản trị (`/admin` – phân quyền RBAC theo vai trò & quyền hạn)
+- **Layout & Tổng quan (`/admin`)**: Sidebar thu gọn được (ẩn tự động các mục ngoài quyền), guard chặn truy cập 403 thân thiện, topbar, breadcrumb, chế độ Sáng/Tối, thẻ KPI, biểu đồ doanh thu theo ngày/tháng (Canvas thuần), biểu đồ tỷ lệ trạng thái đơn, top bánh bán chạy, cảnh báo tồn kho, đơn gần đây.
+- **Sản phẩm, Kho hàng & Danh mục (`/admin/san-pham`, `/admin/kho-hang`, `/admin/danh-muc`)**: Tìm kiếm, lọc, phân trang, thêm/sửa có upload ảnh, theo dõi tồn kho theo kích thước (`trackStock`), nhập hàng/kiểm kê/hỏng huỷ không cho âm và lưu lịch sử biến động.
+- **Đơn hàng & Khách hàng (`/admin/don-hang`, `/admin/khach-hang`)**: Lọc đơn theo trạng thái/ngày, cập nhật trạng thái xử lý & thanh toán (tự hoàn tồn khi huỷ), in phiếu giao bánh (`window.print()`), xem chi tiết và khoá/mở tài khoản khách hàng.
+- **Marketing & Cài đặt (`/admin/ma-giam-gia`, `/admin/banner`, `/admin/cai-dat`)**: CRUD mã giảm giá, banner trang chủ, thông tin cửa hàng, tài khoản ngân hàng VietQR, phí giao hàng, giới hạn bánh làm theo đơn mỗi ngày, SEO mặc định.
+- **Phân quyền & Nhân sự (`/admin/phan-quyen`, `/admin/doi-mat-khau`)**: CRUD vai trò tuỳ chỉnh, ma trận phân quyền với ràng buộc phụ thuộc cha/con tự động, tạo nhân sự với mật khẩu tạm ngẫu nhiên 12 ký tự (hiện 1 lần, bắt buộc đổi mật khẩu ở lần đăng nhập đầu `mustChangePassword`), đặt lại mật khẩu, chống tự khoá/tự hạ quyền và bảo vệ Quản trị viên cuối cùng.
+- **Nhật ký hoạt động (`/admin/nhat-ky`)**: Ghi nhận thao tác nhạy cảm (đăng nhập nội bộ thành công/thất bại, phân quyền, đổi trạng thái/huỷ đơn, điều chỉnh kho, sửa cài đặt/VietQR, xoá bánh/danh mục), lọc theo nhân sự/hành động/khoảng ngày và phân trang, tuyệt đối không lưu mật khẩu hay dữ liệu bí mật.
+- **Trợ lý AI Admin (`/admin/tro-ly-ai`)**: Hỏi đáp phân tích doanh thu, sản phẩm bán chạy, tồn kho, đơn chờ, khách hàng VIP kèm bảng số liệu & biểu đồ — giới hạn chặt chẽ theo quyền của người hỏi, không lộ số liệu ngoài phạm vi quyền.
 
 ## Cấu trúc thư mục và lý do
 
@@ -72,11 +77,11 @@ Lý do: tách bạch rõ tầng **Giao diện (`pages/`, `components/`)** với 
 ## Cơ sở dữ liệu (MySQL 8.0)
 
 Thư mục [`database/`](./database/README.md) chứa toàn bộ thiết kế CSDL MySQL 8.0 chuẩn 3NF cho nhóm Backend:
-- `database/01_schema.sql` — 29 bảng InnoDB `utf8mb4_unicode_ci` kèm khoá ngoại, phân quyền RBAC (`roles`, `permissions`, `role_permissions`), `CHECK`, tồn kho (`inventory_movements`) và chỉ mục.
-- `database/02_seed.sql` — dữ liệu mẫu khớp Frontend (5 vai trò, 11 quyền, 9 tài khoản gồm 4 nội bộ + 5 khách có hash bcrypt, 6 danh mục, 14 bánh, tồn kho theo size, nhật ký kho, 38 tuỳ chọn thiết kế bánh, 16 đơn hàng, 5 mã giảm giá, 29 đánh giá, banner, cài đặt).
+- `database/01_schema.sql` — 31 bảng InnoDB `utf8mb4_unicode_ci` kèm khoá ngoại, phân quyền RBAC (`roles`, `permissions`, `permission_dependencies`, `role_permissions`), cờ `users.must_change_password`, nhật ký hoạt động (`audit_logs`), `CHECK`, tồn kho (`inventory_movements`) và chỉ mục.
+- `database/02_seed.sql` — dữ liệu mẫu khớp Frontend (5 vai trò, 12 quyền, 4 ràng buộc phụ thuộc, 9 tài khoản gồm 4 nội bộ + 5 khách có hash bcrypt, 24 dòng nhật ký hoạt động, 6 danh mục, 14 bánh, tồn kho theo size, nhật ký kho, 38 tuỳ chọn thiết kế bánh, 16 đơn hàng, 5 mã giảm giá, 29 đánh giá, banner, cài đặt).
 - `database/03_views.sql` — 7 view báo cáo (gồm `v_low_stock`, `v_custom_cake_load_daily`) và tài khoản chỉ đọc `ai_readonly` cho trợ lý AI Admin.
 - `database/04_demo_history.sql` — (tuỳ chọn) 300 đơn hàng lịch sử 12 tháng cho biểu đồ và AI phân tích.
-- `database/queries.sql` — bộ câu truy vấn mẫu dùng prepared statement (`?`) cho Backend Node.js.
+- `database/queries.sql` — bộ câu truy vấn mẫu dùng prepared statement (`?`) cho Backend Node.js (gồm trừ tồn nguyên tử, kiểm tra phụ thuộc quyền, bảo vệ Admin cuối cùng, nhật ký hoạt động).
 - Xem hướng dẫn nạp file, sơ đồ ERD và từ điển dữ liệu đầy đủ tại [`database/README.md`](./database/README.md).
 
 ## Quy ước kỹ thuật

@@ -2,6 +2,7 @@
 import { SHOP_NAME, HOTLINE, SHOP_EMAIL, SHOP_ADDRESS } from '../config.js';
 import { icon, escapeHtml, qs } from '../utils/dom.js';
 import { getCurrentUser, logout } from '../services/auth.js';
+import { isStaffRole, getDefaultAdminPath } from '../services/roles.js';
 import { getCartCount } from '../services/cart.js';
 import { initCustomerChat } from './chat-widget.js';
 import { initCarousels } from './carousel.js';
@@ -37,7 +38,11 @@ function searchFormHtml(id) {
 
 function accountLink(user) {
   if (!user) return { href: '/dang-nhap', label: 'Đăng nhập', icon: 'person' };
-  return { href: user.role !== 'customer' ? '/admin' : '/tai-khoan', label: 'Tài khoản của ' + user.fullName, icon: 'account_circle' };
+  return {
+    href: isStaffRole(user.role) ? getDefaultAdminPath(user) : '/tai-khoan',
+    label: isStaffRole(user.role) ? 'Trang quản trị – ' + user.fullName : 'Tài khoản của ' + user.fullName,
+    icon: 'account_circle',
+  };
 }
 
 function headerHtml() {
@@ -51,7 +56,7 @@ function headerHtml() {
   const mobileNav = ['<a href="/"' + (isCurrent('') ? ' aria-current="page"' : '') + '>' + icon('home') + 'Trang chủ</a>']
     .concat(NAV_LINKS.map((link) => `<a href="${link.href}"${link.highlight ? ' class="nav-highlight"' : ''}${isCurrent(link.href) ? ' aria-current="page"' : ''}>${icon(link.highlight ? 'brush' : 'cake')}${link.label}</a>`))
     .concat(['<a href="/don-hang">' + icon('receipt_long') + 'Đơn hàng của tôi</a>'])
-    .concat(user && user.role !== 'customer' ? ['<a href="/admin">' + icon('dashboard') + 'Trang quản trị</a>'] : [])
+    .concat(user && isStaffRole(user.role) ? [`<a href="${escapeHtml(getDefaultAdminPath(user))}">` + icon('dashboard') + 'Trang quản trị</a>'] : [])
     .concat([user ? '<a href="#" data-logout>' + icon('logout') + 'Đăng xuất</a>' : '<a href="/dang-nhap">' + icon('login') + 'Đăng nhập / Đăng ký</a>'])
     .join('');
 
