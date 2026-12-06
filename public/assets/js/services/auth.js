@@ -2,6 +2,7 @@
 import { USE_MOCK } from '../config.js';
 import { http, ApiError, tokenStore } from './http.js';
 import { db, wait, newId } from '../mocks/db.js';
+import { recordAuditLog } from './audit.js';
 
 const SESSION_KEY = 'tbm_session';
 
@@ -49,13 +50,48 @@ export async function login(email, password) {
   }
   await wait(350);
   const user = db.getTable('users').find((u) => u.email.toLowerCase() === String(email).trim().toLowerCase());
+  const isStaffAttempt = Boolean(user && user.role !== 'customer');
   if (!user || user.password !== password) {
+    if (isStaffAttempt) {
+      recordAuditLog({
+        action: 'auth.login_failed',
+        targetType: 'user',
+        targetId: user.id,
+        targetLabel: user.email,
+        detail: { reason: 'INVALID_CREDENTIALS' },
+        result: 'failed',
+        actor: user,
+      });
+    }
     throw new ApiError(401, 'Email hoặc mật khẩu không đúng.', 'INVALID_CREDENTIALS');
   }
   if (user.isLocked) {
+    if (isStaffAttempt) {
+      recordAuditLog({
+        action: 'auth.login_failed',
+        targetType: 'user',
+        targetId: user.id,
+        targetLabel: user.email,
+        detail: { reason: 'ACCOUNT_LOCKED' },
+        result: 'failed',
+        actor: user,
+      });
+    }
     throw new ApiError(403, 'Tài khoản đã bị khoá. Vui lòng liên hệ cửa hàng.', 'ACCOUNT_LOCKED');
   }
-  return saveSession(user);
+  const pub = saveSession(user);
+  if (isStaffAttempt) {
+    recordAuditLog({
+      action: 'auth.login_success',
+      targetType: 'user',
+      targetId: user.id,
+      targetLabel: user.email,
+      detail: { channel: 'web' },
+      result: 'success',
+      actor: pub,
+    });
+  }
+  return pub;
 }
 
 export async function register({ fullName, email, phone, password }) {
@@ -157,10 +193,22 @@ export async function changePassword({ currentPassword, newPassword }) {
   if (users[idx].password !== currentPassword) {
     throw new ApiError(400, 'Mật khẩu hiện tại chưa chính xác.', 'WRONG_PASSWORD');
   }
+  const wasForced = Boolean(users[idx].mustChangePassword);
   users[idx].password = cleanNew;
   users[idx].mustChangePassword = false;
   db.saveTable('users', users);
   saveSession(users[idx]);
+  if (users[idx].role !== 'customer') {
+    recordAuditLog({
+      action: 'staff.password_change',
+      targetType: 'user',
+      targetId: users[idx].id,
+      targetLabel: users[idx].email,
+      detail: { firstLoginReset: wasForced },
+      result: 'success',
+      actor: toPublicUser(users[idx]),
+    });
+  }
   return { ok: true, user: toPublicUser(users[idx]) };
 }
 

@@ -5,6 +5,7 @@ import { db, wait, newId } from '../mocks/db.js';
 import { removeAccents, slugify } from '../utils/format.js';
 import { getProductStockSummary, STOCK_STATUS } from './inventory.js';
 import { getCurrentUser } from './auth.js';
+import { recordAuditLog } from './audit.js';
 
 const SORTERS = {
   popular: (a, b) => b.sold - a.sold,
@@ -312,14 +313,29 @@ export async function adminDeleteProduct(id) {
   const idx = list.findIndex((p) => p.id === id);
   if (idx === -1) throw new ApiError(404, 'Không tìm thấy sản phẩm.', 'PRODUCT_NOT_FOUND');
 
+  const targetName = list[idx].name;
   // Nếu bánh đã từng xuất hiện trong đơn hàng thì chỉ ẩn/ngừng bán để không hỏng lịch sử đơn
   const inOrders = db.getTable('orders').some((o) => (o.items || []).some((it) => it.productId === id));
   if (inOrders) {
     list[idx].isActive = false;
     db.saveTable('products', list);
+    recordAuditLog({
+      action: 'product.delete',
+      targetType: 'product',
+      targetId: id,
+      targetLabel: targetName,
+      detail: { mode: 'soft_hide_in_orders' },
+    });
     return { ok: true, hiddenInstead: true, message: 'Bánh đã có trong đơn hàng nên đã chuyển sang trạng thái ẩn (ngừng bán).' };
   }
   db.saveTable('products', list.filter((p) => p.id !== id));
+  recordAuditLog({
+    action: 'product.delete',
+    targetType: 'product',
+    targetId: id,
+    targetLabel: targetName,
+    detail: { mode: 'hard_delete' },
+  });
   return { ok: true, hiddenInstead: false, message: 'Đã xoá sản phẩm.' };
 }
 
@@ -389,5 +405,12 @@ export async function adminDeleteCategory(id) {
   const used = db.getTable('products').some((p) => p.categorySlug === target.slug);
   if (used) throw new ApiError(400, 'Không thể xoá danh mục đang có sản phẩm.', 'CATEGORY_IN_USE');
   db.saveTable('categories', cats.filter((c) => c.id !== id));
+  recordAuditLog({
+    action: 'category.delete',
+    targetType: 'category',
+    targetId: target.id,
+    targetLabel: target.name,
+    detail: { slug: target.slug },
+  });
   return { ok: true };
 }

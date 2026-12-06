@@ -5,6 +5,7 @@ import { db, wait, newId } from '../mocks/db.js';
 import { getCurrentUser } from './auth.js';
 import { removeAccents } from '../utils/format.js';
 import { INVENTORY_REASONS } from '../mocks/inventory.js';
+import { recordAuditLog } from './audit.js';
 
 export { INVENTORY_REASONS };
 
@@ -196,6 +197,14 @@ export async function adjustStock({ productId, sizeId, delta, reason, note = '',
   const logs = db.getTable('inventoryLogs');
   logs.unshift(log);
   db.saveTable('inventoryLogs', logs);
+
+  recordAuditLog({
+    action: 'inventory.adjust',
+    targetType: 'product_variant',
+    targetId: `${product.id}:${product.sizes[sIdx].id}`,
+    targetLabel: `${product.name} (${product.sizes[sIdx].label})`,
+    detail: { before: currentStock, after: nextStock, delta: numDelta, reason: cleanReason },
+  });
 
   return { product, size: product.sizes[sIdx], log };
 }

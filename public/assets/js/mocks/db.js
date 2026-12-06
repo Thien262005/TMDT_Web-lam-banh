@@ -7,14 +7,15 @@ import { monthlyRevenue } from './revenue.js';
 import { reviews } from './reviews.js';
 import { inventoryLogs } from './inventory.js';
 import { roles } from './roles.js';
+import { auditLogs } from './audit.js';
 
 const DB_KEY = 'tbm_mock_db';
 // Đổi số này khi cấu trúc dữ liệu mẫu thay đổi: db cũ trong localStorage sẽ tự nạp lại dữ liệu mẫu mới
-const DB_VERSION = 4;
+const DB_VERSION = 5;
 
 // Dữ liệu mẫu ban đầu. Bảng mới thêm sau này sẽ tự được bổ sung vào db cũ.
 function createSeed() {
-  return { categories, products, users, orders, coupons, banners, testimonials, settings, monthlyRevenue, reviews, inventoryLogs, roles };
+  return { categories, products, users, orders, coupons, banners, testimonials, settings, monthlyRevenue, reviews, inventoryLogs, roles, auditLogs };
 }
 
 let cache = null;

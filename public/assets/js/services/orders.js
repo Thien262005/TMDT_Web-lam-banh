@@ -5,6 +5,7 @@ import { db, wait } from '../mocks/db.js';
 import { getCurrentUser } from './auth.js';
 import { removeAccents } from '../utils/format.js';
 import { validateAndDeductOrderStock, restoreOrderStock } from './inventory.js';
+import { recordAuditLog } from './audit.js';
 
 function nextOrderId(orders) {
   const maxNum = orders.reduce((max, o) => {
@@ -124,6 +125,13 @@ export async function cancelOrder(id, reason = 'Khách hàng yêu cầu huỷ') 
     actor: user?.fullName || orders[idx].customer?.fullName || 'Khách hàng',
     note: `Hoàn tồn do khách huỷ đơn ${id}`,
   });
+  recordAuditLog({
+    action: 'order.cancel',
+    targetType: 'order',
+    targetId: id,
+    targetLabel: `Đơn #${id}`,
+    detail: { before: 'pending', after: 'cancelled', reason },
+  });
   return orders[idx];
 }
 
@@ -160,6 +168,7 @@ export async function adminUpdateOrder(id, { status, paymentStatus, note = '' })
 
   const order = orders[idx];
   const prevStatus = order.status;
+  const prevPay = order.paymentStatus;
   const now = new Date().toISOString();
   if (status && status !== order.status) {
     order.status = status;
@@ -174,6 +183,20 @@ export async function adminUpdateOrder(id, { status, paymentStatus, note = '' })
     restoreOrderStock(order, {
       actor: admin?.fullName || 'Quản trị Tiệm Bánh Mây',
       note: note ? `Hoàn tồn đơn ${id} (${note})` : `Hoàn tồn do quản trị huỷ đơn ${id}`,
+    });
+  }
+  if ((status && status !== prevStatus) || (paymentStatus && paymentStatus !== prevPay)) {
+    recordAuditLog({
+      action: status === 'cancelled' ? 'order.cancel' : 'order.status_change',
+      targetType: 'order',
+      targetId: id,
+      targetLabel: `Đơn #${id}`,
+      detail: {
+        before: prevStatus,
+        after: order.status,
+        payment: prevPay !== order.paymentStatus ? `${prevPay} -> ${order.paymentStatus}` : undefined,
+        note: note || undefined,
+      },
     });
   }
   return order;

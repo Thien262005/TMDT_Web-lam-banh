@@ -10,6 +10,7 @@ import {
   PERMISSION_LABEL_MAP,
 } from '../mocks/roles.js';
 import { getCurrentUser } from './auth.js';
+import { recordAuditLog } from './audit.js';
 import { removeAccents, slugify } from '../utils/format.js';
 
 export {
@@ -200,6 +201,13 @@ export async function adminSaveRole(data) {
       permissions: perms,
     });
     db.saveTable('roles', list);
+    recordAuditLog({
+      action: 'role.update',
+      targetType: 'role',
+      targetId: list[idx].code,
+      targetLabel: list[idx].name,
+      detail: { beforeCount: (prev.permissions || []).length, afterCount: perms.length },
+    });
     return list[idx];
   }
 
@@ -216,6 +224,13 @@ export async function adminSaveRole(data) {
   };
   list.push(created);
   db.saveTable('roles', list);
+  recordAuditLog({
+    action: 'role.create',
+    targetType: 'role',
+    targetId: created.code,
+    targetLabel: created.name,
+    detail: { permissions: created.permissions },
+  });
   return created;
 }
 
@@ -239,6 +254,13 @@ export async function adminToggleRolePermission(roleCode, permKey) {
   }
   list[idx].permissions = nextPerms;
   db.saveTable('roles', list);
+  recordAuditLog({
+    action: 'role.permission_toggle',
+    targetType: 'role',
+    targetId: list[idx].code,
+    targetLabel: list[idx].name,
+    detail: { permKey, enabled: willCheck, addedParents, removedChildren },
+  });
   return { role: list[idx], addedParents, removedChildren };
 }
 
@@ -256,6 +278,13 @@ export async function adminDeleteRole(roleCode) {
     throw new ApiError(400, 'Đang có nhân sự thuộc vai trò này. Hãy chuyển vai trò cho họ trước khi xoá.', 'ROLE_IN_USE');
   }
   db.saveTable('roles', list.filter((r) => r.code !== roleCode));
+  recordAuditLog({
+    action: 'role.delete',
+    targetType: 'role',
+    targetId: target.code,
+    targetLabel: target.name,
+    detail: { deletedCode: target.code },
+  });
   return { ok: true };
 }
 
@@ -356,6 +385,13 @@ export async function adminCreateStaff({ fullName, email, phone, password, role 
   db.saveTable('users', users);
   const pub = Object.assign({}, created);
   delete pub.password;
+  recordAuditLog({
+    action: 'staff.create',
+    targetType: 'user',
+    targetId: created.id,
+    targetLabel: created.fullName,
+    detail: { email: created.email, role: created.role, mustChangePassword: true },
+  });
   return pub;
 }
 
@@ -380,6 +416,13 @@ export async function adminResetStaffPassword(userId, newTempPassword = '') {
   db.saveTable('users', users);
   const pub = Object.assign({}, users[idx]);
   delete pub.password;
+  recordAuditLog({
+    action: 'staff.password_reset',
+    targetType: 'user',
+    targetId: pub.id,
+    targetLabel: pub.fullName,
+    detail: { email: pub.email, mustChangePassword: true },
+  });
   return { user: pub, temporaryPassword: tempPassword };
 }
 
@@ -404,10 +447,18 @@ export async function adminAssignUserRole(userId, newRole) {
       throw new ApiError(400, 'Hệ thống phải còn ít nhất 1 Quản trị viên đang hoạt động.', 'LAST_ADMIN');
     }
   }
+  const prevRole = users[idx].role;
   users[idx].role = newRole;
   db.saveTable('users', users);
   const pub = Object.assign({}, users[idx]);
   delete pub.password;
+  recordAuditLog({
+    action: 'staff.role_change',
+    targetType: 'user',
+    targetId: pub.id,
+    targetLabel: pub.fullName,
+    detail: { before: prevRole, after: newRole },
+  });
   return pub;
 }
 
@@ -429,10 +480,18 @@ export async function adminToggleStaffLock(userId) {
       throw new ApiError(400, 'Không thể khoá Quản trị viên cuối cùng của hệ thống.', 'LAST_ADMIN');
     }
   }
-  users[idx].isLocked = !users[idx].isLocked;
+  const wasLocked = Boolean(users[idx].isLocked);
+  users[idx].isLocked = !wasLocked;
   db.saveTable('users', users);
   const pub = Object.assign({}, users[idx]);
   delete pub.password;
+  recordAuditLog({
+    action: users[idx].isLocked ? 'staff.lock' : 'staff.unlock',
+    targetType: 'user',
+    targetId: pub.id,
+    targetLabel: pub.fullName,
+    detail: { before: wasLocked ? 'locked' : 'active', after: users[idx].isLocked ? 'locked' : 'active' },
+  });
   return pub;
 }
 

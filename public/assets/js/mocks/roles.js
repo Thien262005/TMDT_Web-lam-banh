@@ -34,6 +34,7 @@ export const PERMISSION_GROUPS = [
       { key: 'marketing.manage', label: 'Quản lý Mã giảm giá & Banner', desc: 'Tạo/sửa/bật tắt mã khuyến mãi và banner trang chủ' },
       { key: 'settings.manage', label: 'Cấu hình Cửa hàng & VietQR', desc: 'Chỉnh thông tin tiệm, phí giao, ngân hàng, giới hạn bánh/ngày' },
       { key: 'roles.manage', label: 'Quản lý Vai trò & Phân quyền', desc: 'Tạo/sửa vai trò, chỉnh ma trận quyền và gán nhân sự' },
+      { key: 'audit.view', label: 'Xem Nhật ký hoạt động', desc: 'Theo dõi lịch sử thao tác nhạy cảm và đăng nhập nội bộ' },
     ],
   },
 ];

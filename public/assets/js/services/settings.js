@@ -2,6 +2,7 @@
 import { USE_MOCK } from '../config.js';
 import { http, ApiError } from './http.js';
 import { db, wait, newId } from '../mocks/db.js';
+import { recordAuditLog } from './audit.js';
 
 export async function getPublicSettings() {
   if (!USE_MOCK) return http.get('/settings/public');
@@ -103,6 +104,21 @@ export async function adminGetSettings() {
 export async function adminSaveSettings(data) {
   if (!USE_MOCK) return http.put('/admin/settings', data);
   await wait(200);
+  const prev = db.getObject('settings');
   db.saveTable('settings', data);
+  recordAuditLog({
+    action: 'settings.update',
+    targetType: 'settings',
+    targetId: 'store',
+    targetLabel: 'Cấu hình cửa hàng & VietQR',
+    detail: {
+      bankId: data.bank?.bankId,
+      baseFee: data.shipping?.baseFee,
+      maxCustomCakesPerDay: prev.maxCustomCakesPerDay !== data.maxCustomCakesPerDay
+        ? { before: prev.maxCustomCakesPerDay, after: data.maxCustomCakesPerDay }
+        : data.maxCustomCakesPerDay,
+      showOutOfStock: data.showOutOfStock !== false,
+    },
+  });
   return data;
 }

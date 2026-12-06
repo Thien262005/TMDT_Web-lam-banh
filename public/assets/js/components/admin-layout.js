@@ -26,6 +26,7 @@ const ADMIN_NAV = [
   { href: '/admin/banner', label: 'Banner trang chủ', icon: 'view_carousel', perms: ['marketing.manage'] },
   { href: '/admin/cai-dat', label: 'Cài đặt', icon: 'settings', perms: ['settings.manage'] },
   { href: '/admin/phan-quyen', label: 'Phân quyền', icon: 'admin_panel_settings', perms: ['roles.manage'] },
+  { href: '/admin/nhat-ky', label: 'Nhật ký', icon: 'fact_check', perms: ['audit.view'] },
   { href: '/admin/tro-ly-ai', label: 'Trợ lý AI', icon: 'smart_toy', perms: ['ai.use'] },
 ];
 

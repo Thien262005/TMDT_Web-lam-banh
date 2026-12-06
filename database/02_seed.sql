@@ -29,7 +29,8 @@ INSERT INTO permissions (perm_key, group_code, group_label, label, description, 
   ('customers.manage', 'sales', 'Đơn hàng & Khách hàng', 'Quản lý Khách hàng', 'Xem danh sách khách, lịch sử mua và khoá/mở tài khoản', 8),
   ('marketing.manage', 'system', 'Marketing & Hệ thống', 'Quản lý Mã giảm giá & Banner', 'Tạo/sửa/bật tắt mã khuyến mãi và banner trang chủ', 9),
   ('settings.manage', 'system', 'Marketing & Hệ thống', 'Cấu hình Cửa hàng & VietQR', 'Chỉnh thông tin tiệm, phí giao, ngân hàng, giới hạn bánh/ngày', 10),
-  ('roles.manage', 'system', 'Marketing & Hệ thống', 'Quản lý Vai trò & Phân quyền', 'Tạo/sửa vai trò, chỉnh ma trận quyền và gán nhân sự', 11);
+  ('roles.manage', 'system', 'Marketing & Hệ thống', 'Quản lý Vai trò & Phân quyền', 'Tạo/sửa vai trò, chỉnh ma trận quyền và gán nhân sự', 11),
+  ('audit.view', 'system', 'Marketing & Hệ thống', 'Xem Nhật ký hoạt động', 'Theo dõi lịch sử thao tác nhạy cảm và đăng nhập nội bộ', 12);
 
 INSERT INTO permission_dependencies (perm_key, requires_perm_key) VALUES
   ('orders.update', 'orders.view'),
@@ -49,6 +50,7 @@ INSERT INTO role_permissions (role_code, perm_key) VALUES
   ('admin', 'marketing.manage'),
   ('admin', 'settings.manage'),
   ('admin', 'roles.manage'),
+  ('admin', 'audit.view'),
   ('manager', 'dashboard.view'),
   ('manager', 'ai.use'),
   ('manager', 'products.manage'),
@@ -547,6 +549,33 @@ INSERT INTO chat_messages (session_id, sender, content, metadata_json, created_a
   (1, 'assistant', 'Bạn có thể bấm vào thẻ Bánh kem dâu tây tươi, nhập lời chúc vào ô Ghi chữ trên bánh và chọn khung giờ giao phù hợp nhé!', NULL, '2026-12-01 10:03:00'),
   (2, 'user', 'Hiện có bao nhiêu đơn hàng đang chờ xác nhận và đang làm bánh?', NULL, '2026-12-03 08:30:00'),
   (2, 'assistant', 'Theo thống kê mới nhất, cửa hàng hiện có 4 đơn chờ xác nhận, 2 đơn đang làm bánh và 1 đơn đang giao.', '{"sourceView":"v_order_status_counts","metrics":{"pendingOrders":4,"makingOrders":2,"shippingOrders":1}}', '2026-12-03 08:31:00');
+
+-- 19b. NHẬT KÝ HOẠT ĐỘNG QUẢN TRỊ (24 dòng mẫu khớp dữ liệu; không lưu mật khẩu/bí mật)
+INSERT INTO audit_logs (user_id, action, target_type, target_id, detail, result, ip, created_at) VALUES
+  (1, 'auth.login_success', 'user', 'u1', '{"channel":"web"}', 'success', '127.0.0.1', '2026-12-03 15:05:00'),
+  (8, 'auth.login_success', 'user', 'u8', '{"channel":"web"}', 'success', '127.0.0.1', '2026-12-03 14:40:00'),
+  (8, 'auth.login_failed', 'user', 'u8', '{"reason":"INVALID_CREDENTIALS"}', 'failed', '127.0.0.1', '2026-12-03 14:38:00'),
+  (9, 'inventory.adjust', 'product_variant', 'p9:box4', '{"before":2,"after":8,"delta":6,"reason":"import"}', 'success', '127.0.0.1', '2026-12-03 13:20:00'),
+  (9, 'inventory.adjust', 'product_variant', 'p9:one', '{"before":4,"after":24,"delta":20,"reason":"import"}', 'success', '127.0.0.1', '2026-12-03 13:15:00'),
+  (1, 'settings.update', 'settings', 'store', '{"maxCustomCakesPerDay":{"before":8,"after":10},"showOutOfStock":true}', 'success', '127.0.0.1', '2026-12-03 00:10:00'),
+  (7, 'inventory.adjust', 'product_variant', 'p8:s16', '{"before":2,"after":0,"delta":-2,"reason":"damaged"}', 'success', '127.0.0.1', '2026-12-02 22:30:00'),
+  (8, 'order.status_change', 'order', 'DH260011', '{"before":"pending","after":"making"}', 'success', '127.0.0.1', '2026-12-02 17:15:00'),
+  (8, 'order.status_change', 'order', 'DH260010', '{"before":"pending","after":"making"}', 'success', '127.0.0.1', '2026-12-02 05:25:00'),
+  (7, 'auth.login_success', 'user', 'u7', '{"channel":"web"}', 'success', '127.0.0.1', '2026-12-01 16:00:00'),
+  (7, 'inventory.adjust', 'product_variant', 'p12:one', '{"before":16,"after":15,"delta":-1,"reason":"audit"}', 'success', '127.0.0.1', '2026-12-01 02:00:00'),
+  (8, 'order.status_change', 'order', 'DH260009', '{"before":"making","after":"shipping"}', 'success', '127.0.0.1', '2026-12-01 01:05:00'),
+  (1, 'role.permission_toggle', 'role', 'baker', '{"permKey":"inventory.adjust","enabled":true}', 'success', '127.0.0.1', '2026-11-25 18:20:00'),
+  (1, 'settings.update', 'settings', 'bank', '{"bankId":"VCB","freeFrom":500000}', 'success', '127.0.0.1', '2026-11-20 23:45:00'),
+  (7, 'order.status_change', 'order', 'DH260008', '{"before":"shipping","after":"completed"}', 'success', '127.0.0.1', '2026-11-20 01:10:00'),
+  (1, 'staff.password_reset', 'user', 'u9', '{"mustChangePassword":true}', 'success', '127.0.0.1', '2026-11-15 17:00:00'),
+  (9, 'staff.password_change', 'user', 'u9', '{"firstLoginReset":true}', 'success', '127.0.0.1', '2026-11-15 17:12:00'),
+  (8, 'order.status_change', 'order', 'DH260007', '{"before":"shipping","after":"completed"}', 'success', '127.0.0.1', '2026-11-11 01:30:00'),
+  (7, 'order.cancel', 'order', 'DH260006', '{"before":"pending","after":"cancelled","reason":"Khách yêu cầu huỷ"}', 'success', '127.0.0.1', '2026-11-03 23:15:00'),
+  (1, 'staff.create', 'user', 'u9', '{"role":"baker","email":"tho@bakery.vn"}', 'success', '127.0.0.1', '2026-11-01 15:30:00'),
+  (1, 'staff.lock', 'user', 'u6', '{"before":"active","after":"locked"}', 'success', '127.0.0.1', '2026-10-15 16:10:00'),
+  (1, 'staff.create', 'user', 'u8', '{"role":"staff","email":"nhanvien@bakery.vn"}', 'success', '127.0.0.1', '2026-10-10 15:15:00'),
+  (1, 'staff.create', 'user', 'u7', '{"role":"manager","email":"quanly@bakery.vn"}', 'success', '127.0.0.1', '2026-09-15 15:20:00'),
+  (1, 'role.create', 'role', 'baker', '{"permissions":["orders.view","orders.update","inventory.view","inventory.adjust"]}', 'success', '127.0.0.1', '2026-09-01 16:00:00');
 
 -- 20. ĐỒNG BỘ SỐ LIỆU TỔNG HỢP (rating_avg, review_count, sold_count, used_count)
 -- Đảm bảo điểm đánh giá khớp bảng reviews (chỉ tính đánh giá hiển thị)

@@ -20,7 +20,7 @@
 
 .admin-sidebar-head {
   display: flex; align-items: center; gap: var(--space-2); flex-shrink: 0;
-  min-height: 3.5rem; padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--border);
+  min-height: 3.25rem; padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--border);
 }
 .admin-brand-mark { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--primary); color: var(--white); flex-shrink: 0; }
 .admin-brand-text { font-family: var(--font-display); font-weight: 700; font-size: 1.1rem; line-height: 1.25; white-space: nowrap; overflow: hidden; }
@@ -34,7 +34,7 @@
 .admin-nav button,
 .admin-sidebar-foot a,
 .admin-sidebar-foot button {
-  display: flex; align-items: center; gap: 0.65rem; min-height: 2.125rem; padding: 0 0.75rem;
+  display: flex; align-items: center; gap: 0.65rem; min-height: 2rem; padding: 0 0.75rem;
   border: 0; border-radius: var(--radius-field); background: transparent; color: var(--text);
   text-decoration: none; font-weight: 600; font-size: 0.875rem; white-space: nowrap; text-align: left; width: 100%;
   transition: background-color var(--ease);

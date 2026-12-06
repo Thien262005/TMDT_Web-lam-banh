@@ -20,6 +20,7 @@ DROP VIEW IF EXISTS v_revenue_monthly;
 DROP VIEW IF EXISTS v_revenue_daily;
 
 -- Xoá toàn bộ bảng (từ bảng con tới bảng cha)
+DROP TABLE IF EXISTS audit_logs;
 DROP TABLE IF EXISTS chat_messages;
 DROP TABLE IF EXISTS chat_sessions;
 DROP TABLE IF EXISTS newsletter_subscribers;

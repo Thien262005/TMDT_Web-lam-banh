@@ -620,3 +620,25 @@ WHERE id = ? AND role <> 'customer';
 UPDATE users
 SET password_hash = ?, must_change_password = 0
 WHERE id = ?;
+
+
+-- ============================================================================
+-- 10. NHẬT KÝ HOẠT ĐỘNG QUẢN TRỊ (audit_logs) – chỉ người có quyền audit.view
+-- ============================================================================
+
+-- 10a. Ghi 1 dòng nhật ký thao tác nhạy cảm (detail đã loại bỏ mọi trường mật khẩu/token)
+INSERT INTO audit_logs (user_id, action, target_type, target_id, detail, result, ip)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+-- 10b. Tra cứu nhật ký hoạt động có lọc theo người thực hiện, hành động, khoảng ngày và phân trang
+--      Endpoint: GET /api/admin/audit-logs?actorId=&action=&dateFrom=&dateTo=&page=&pageSize=
+SELECT a.id, a.created_at, a.user_id, COALESCE(u.full_name, 'Hệ thống') AS actor_name,
+       u.role AS actor_role, a.action, a.target_type, a.target_id, a.detail, a.result, a.ip
+FROM audit_logs a
+LEFT JOIN users u ON u.id = a.user_id
+WHERE (? IS NULL OR a.user_id = ?)
+  AND (? IS NULL OR a.action = ?)
+  AND (? IS NULL OR a.created_at >= ?)
+  AND (? IS NULL OR a.created_at < DATE_ADD(?, INTERVAL 1 DAY))
+ORDER BY a.created_at DESC, a.id DESC
+LIMIT ? OFFSET ?;

@@ -480,3 +480,23 @@ CREATE TABLE chat_messages (
   CONSTRAINT fk_chat_messages_session FOREIGN KEY (session_id) REFERENCES chat_sessions(id) ON DELETE CASCADE ON UPDATE CASCADE,
   KEY idx_chat_messages_session_time (session_id, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Lịch sử tin nhắn trong từng phiên hội thoại AI';
+
+-- ----------------------------------------------------------------------------
+-- 7. NHẬT KÝ HOẠT ĐỘNG QUẢN TRỊ: audit_logs
+-- ----------------------------------------------------------------------------
+
+CREATE TABLE audit_logs (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY COMMENT 'Khoá chính dòng nhật ký hoạt động',
+  user_id BIGINT UNSIGNED NULL COMMENT 'Người thực hiện thao tác (users.id); NULL nếu hệ thống hoặc chưa xác thực',
+  action VARCHAR(60) NOT NULL COMMENT 'Mã hành động (auth.login_success, role.update, order.status_change, inventory.adjust, settings.update...)',
+  target_type VARCHAR(40) NOT NULL COMMENT 'Loại đối tượng chịu tác động (user, role, order, product, product_variant, category, settings)',
+  target_id VARCHAR(64) NULL COMMENT 'Mã định danh đối tượng chịu tác động',
+  detail JSON NULL COMMENT 'Chi tiết trước/sau đã rút gọn dạng JSON (TUYỆT ĐỐI không lưu mật khẩu hay token)',
+  result ENUM('success', 'failed') NOT NULL DEFAULT 'success' COMMENT 'Kết quả thực hiện: success | failed',
+  ip VARCHAR(45) NULL COMMENT 'Địa chỉ IPv4 / IPv6 của client',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Thời điểm ghi nhận hành động',
+  CONSTRAINT fk_audit_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE,
+  KEY idx_audit_created (created_at DESC),
+  KEY idx_audit_user (user_id, created_at DESC),
+  KEY idx_audit_action (action, created_at DESC)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Nhật ký kiểm toán các thao tác nhạy cảm của nhân sự quản trị';

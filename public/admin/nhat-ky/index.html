@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nhật ký hoạt động | Tiệm Bánh Mây</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&family=Nunito+Sans:wght@400;600;700&subset=vietnamese&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0..1,0&display=block">
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+  <link rel="stylesheet" href="/assets/css/admin.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Bỏ qua, đến nội dung chính</a>
+  <div id="admin-shell">
+    <div id="admin-page-content" class="stack">
+      <div class="row" style="justify-content:space-between;align-items:flex-end">
+        <div>
+          <h1 style="font-size:2rem;margin:0">Nhật ký hoạt động</h1>
+          <p class="muted" style="margin:.25rem 0 0">Theo dõi các thao tác nhạy cảm của nhân sự: phân quyền, đơn hàng, tồn kho, cài đặt và đăng nhập (không lưu mật khẩu).</p>
+        </div>
+        <button type="button" class="btn btn-secondary" id="audit-reset-filter"><span class="material-symbols-outlined icon-sm" aria-hidden="true">filter_alt_off</span>Xoá bộ lọc</button>
+      </div>
+
+      <div class="card">
+        <div class="toolbar">
+          <div class="toolbar-filters">
+            <div class="field">
+              <label for="audit-actor">Người thực hiện</label>
+              <select class="select" id="audit-actor"><option value="">Tất cả nhân sự</option></select>
+            </div>
+            <div class="field">
+              <label for="audit-action">Loại hành động</label>
+              <select class="select" id="audit-action"><option value="all">Tất cả hành động</option></select>
+            </div>
+            <div class="field">
+              <label for="audit-from">Từ ngày</label>
+              <input class="input" id="audit-from" type="date">
+            </div>
+            <div class="field">
+              <label for="audit-to">Đến ngày</label>
+              <input class="input" id="audit-to" type="date">
+            </div>
+          </div>
+        </div>
+        <div class="table-wrap" id="audit-table"></div>
+        <div id="audit-pagination"></div>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="/assets/js/pages/admin/audit.js"></script>
+</body>
+</html>
