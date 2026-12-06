@@ -64,6 +64,7 @@ CREATE TABLE users (
   password_hash VARCHAR(255) NOT NULL COMMENT 'Mật khẩu đã băm bằng bcrypt (cost >= 10)',
   role VARCHAR(40) NOT NULL DEFAULT 'customer' COMMENT 'Mã vai trò (roles.code): customer, admin, manager, staff, baker...; RESTRICT chống xoá vai trò đang dùng',
   status ENUM('active', 'locked') NOT NULL DEFAULT 'active' COMMENT 'Trạng thái tài khoản: active | locked',
+  must_change_password TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 = bắt buộc đổi mật khẩu ở lần đăng nhập kế tiếp (nhân sự mới tạo hoặc vừa đặt lại mật khẩu)',
   avatar_url VARCHAR(500) NULL COMMENT 'Đường dẫn ảnh đại diện (tuỳ chọn)',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Thời điểm đăng ký',
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT 'Thời điểm cập nhật gần nhất',

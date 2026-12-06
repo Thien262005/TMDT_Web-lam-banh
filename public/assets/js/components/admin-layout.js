@@ -79,15 +79,23 @@ export function initAdminLayout(pageTitle = 'Quản trị') {
   if (!user) return null;
   installImageFallback();
 
+  // Nếu nhân sự bắt buộc đổi mật khẩu ở lần đầu đăng nhập, chỉ cho phép vào /admin/doi-mat-khau
+  const currentPath = window.location.pathname.replace(/\/$/, '') || '/admin';
+  if (user.mustChangePassword && currentPath !== '/admin/doi-mat-khau') {
+    window.location.replace('/admin/doi-mat-khau');
+    return null;
+  }
+
   const savedTheme = localStorage.getItem(THEME_KEY) || 'light';
   const collapsed = localStorage.getItem(COLLAPSE_KEY) === '1';
   const roleObj = getRoleByCode(user.role);
   const roleLabel = roleObj ? roleObj.name : user.role;
   const roleBadge = roleObj ? roleObj.badge : 'badge-gray';
   const origin = getImpersonationOrigin();
+  const isForcePasswordMode = Boolean(user.mustChangePassword && currentPath === '/admin/doi-mat-khau');
 
   const currentNav = ADMIN_NAV.find((item) => isNavCurrent(item.href));
-  const allowed = !currentNav || hasAnyPermission(user, currentNav.perms);
+  const allowed = isForcePasswordMode || !currentNav || hasAnyPermission(user, currentNav.perms);
 
   const shell = qs('#admin-shell');
   const mainContent = qs('#admin-page-content');
@@ -108,7 +116,7 @@ export function initAdminLayout(pageTitle = 'Quản trị') {
         <span class="admin-brand-mark">${icon('cloud', 'filled')}</span>
         <span class="admin-brand-text">${escapeHtml(SHOP_NAME)}</span>
       </div>
-      <nav class="admin-nav" aria-label="Điều hướng quản trị">${navLinksHtml(user)}</nav>
+      <nav class="admin-nav" aria-label="Điều hướng quản trị">${isForcePasswordMode ? '' : navLinksHtml(user)}</nav>
       <div class="admin-sidebar-foot">
         <a href="/" title="Xem cửa hàng">${icon('storefront')}<span class="admin-nav-text">Xem cửa hàng</span></a>
         <button type="button" data-admin-logout title="Đăng xuất">${icon('logout')}<span class="admin-nav-text">Đăng xuất</span></button>

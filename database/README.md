@@ -133,6 +133,7 @@ erDiagram
         VARCHAR password_hash
         VARCHAR role FK
         ENUM status
+        TINYINT must_change_password
         VARCHAR avatar_url
         DATETIME created_at
     }
@@ -428,6 +429,7 @@ erDiagram
 | `password_hash` | `VARCHAR(255)` | NOT NULL | Mật khẩu đã băm bằng bcrypt (cost >= 10) |
 | `role` | `VARCHAR(40)` | NOT NULL, DEFAULT `'customer'`, FK -> `roles.code` (RESTRICT) | Mã vai trò (`RESTRICT` chặn xoá vai trò đang có người dùng) |
 | `status` | `ENUM('active','locked')` | NOT NULL, DEFAULT `'active'` | Trạng thái hoạt động hay bị khoá |
+| `must_change_password` | `TINYINT(1)` | NOT NULL, DEFAULT `0` | `1` = bắt buộc đổi mật khẩu ở lần đăng nhập kế tiếp (nhân sự mới tạo / vừa đặt lại mật khẩu) |
 | `avatar_url` | `VARCHAR(500)` | NULL | Đường dẫn ảnh đại diện |
 | `created_at` | `DATETIME` | NOT NULL, DEFAULT CURRENT_TIMESTAMP | Thời điểm đăng ký |
 | `updated_at` | `DATETIME` | NOT NULL, ON UPDATE | Thời điểm cập nhật gần nhất |

@@ -10,15 +10,15 @@ USE tiem_banh_may;
 SET NAMES utf8mb4;
 
 -- 1. Khách hàng bổ sung (ID 10..17, mật khẩu mẫu: Khach@123)
-INSERT INTO users (id, full_name, email, phone, password_hash, role, status, avatar_url, created_at) VALUES
-  (10, 'Đặng Tuấn Kiệt', 'kiet.dang@example.com', '0971234567', '$2b$10$D9gwk4YLdpMGgmGKoqXgMupKSaGz/541BC2fa7yxuP0NJujQGalcm', 'customer', 'active', NULL, '2025-12-10 08:00:00'),
-  (11, 'Hoàng Lan Chi', 'chi.hoang@example.com', '0972345678', '$2b$10$D9gwk4YLdpMGgmGKoqXgMupKSaGz/541BC2fa7yxuP0NJujQGalcm', 'customer', 'active', NULL, '2026-01-05 08:00:00'),
-  (12, 'Bùi Thanh Tùng', 'tung.bui@example.com', '0973456789', '$2b$10$D9gwk4YLdpMGgmGKoqXgMupKSaGz/541BC2fa7yxuP0NJujQGalcm', 'customer', 'active', NULL, '2026-01-18 08:00:00'),
-  (13, 'Ngô Minh Thư', 'thu.ngo@example.com', '0974567890', '$2b$10$D9gwk4YLdpMGgmGKoqXgMupKSaGz/541BC2fa7yxuP0NJujQGalcm', 'customer', 'active', NULL, '2026-02-14 08:00:00'),
-  (14, 'Vũ Gia Huy', 'huy.vu@example.com', '0975678901', '$2b$10$D9gwk4YLdpMGgmGKoqXgMupKSaGz/541BC2fa7yxuP0NJujQGalcm', 'customer', 'active', NULL, '2026-03-09 08:00:00'),
-  (15, 'Trương Bảo Ngọc', 'ngoc.truong@example.com', '0976789012', '$2b$10$D9gwk4YLdpMGgmGKoqXgMupKSaGz/541BC2fa7yxuP0NJujQGalcm', 'customer', 'active', NULL, '2026-04-22 08:00:00'),
-  (16, 'Lý Hoàng Nam', 'nam.ly@example.com', '0977890123', '$2b$10$D9gwk4YLdpMGgmGKoqXgMupKSaGz/541BC2fa7yxuP0NJujQGalcm', 'customer', 'active', NULL, '2026-05-11 08:00:00'),
-  (17, 'Phan Khánh Linh', 'linh.phan@example.com', '0978901234', '$2b$10$D9gwk4YLdpMGgmGKoqXgMupKSaGz/541BC2fa7yxuP0NJujQGalcm', 'customer', 'active', NULL, '2026-06-19 08:00:00');
+INSERT INTO users (id, full_name, email, phone, password_hash, role, status, must_change_password, avatar_url, created_at) VALUES
+  (10, 'Đặng Tuấn Kiệt', 'kiet.dang@example.com', '0971234567', '$2b$10$D9gwk4YLdpMGgmGKoqXgMupKSaGz/541BC2fa7yxuP0NJujQGalcm', 'customer', 'active', 0, NULL, '2025-12-10 08:00:00'),
+  (11, 'Hoàng Lan Chi', 'chi.hoang@example.com', '0972345678', '$2b$10$D9gwk4YLdpMGgmGKoqXgMupKSaGz/541BC2fa7yxuP0NJujQGalcm', 'customer', 'active', 0, NULL, '2026-01-05 08:00:00'),
+  (12, 'Bùi Thanh Tùng', 'tung.bui@example.com', '0973456789', '$2b$10$D9gwk4YLdpMGgmGKoqXgMupKSaGz/541BC2fa7yxuP0NJujQGalcm', 'customer', 'active', 0, NULL, '2026-01-18 08:00:00'),
+  (13, 'Ngô Minh Thư', 'thu.ngo@example.com', '0974567890', '$2b$10$D9gwk4YLdpMGgmGKoqXgMupKSaGz/541BC2fa7yxuP0NJujQGalcm', 'customer', 'active', 0, NULL, '2026-02-14 08:00:00'),
+  (14, 'Vũ Gia Huy', 'huy.vu@example.com', '0975678901', '$2b$10$D9gwk4YLdpMGgmGKoqXgMupKSaGz/541BC2fa7yxuP0NJujQGalcm', 'customer', 'active', 0, NULL, '2026-03-09 08:00:00'),
+  (15, 'Trương Bảo Ngọc', 'ngoc.truong@example.com', '0976789012', '$2b$10$D9gwk4YLdpMGgmGKoqXgMupKSaGz/541BC2fa7yxuP0NJujQGalcm', 'customer', 'active', 0, NULL, '2026-04-22 08:00:00'),
+  (16, 'Lý Hoàng Nam', 'nam.ly@example.com', '0977890123', '$2b$10$D9gwk4YLdpMGgmGKoqXgMupKSaGz/541BC2fa7yxuP0NJujQGalcm', 'customer', 'active', 0, NULL, '2026-05-11 08:00:00'),
+  (17, 'Phan Khánh Linh', 'linh.phan@example.com', '0978901234', '$2b$10$D9gwk4YLdpMGgmGKoqXgMupKSaGz/541BC2fa7yxuP0NJujQGalcm', 'customer', 'active', 0, NULL, '2026-06-19 08:00:00');
 
 INSERT INTO addresses (user_id, label, recipient_name, recipient_phone, address_line, ward, district, city, is_default) VALUES
   (10, 'Nhà riêng', 'Đặng Tuấn Kiệt', '0971234567', '112 Hai Bà Trưng', 'Phường Đa Kao', 'Quận 1', 'TP. Hồ Chí Minh', 1),

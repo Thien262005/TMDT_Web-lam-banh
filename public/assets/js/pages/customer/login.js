@@ -16,7 +16,10 @@ function safeNextUrl() {
 
 const existing = getCurrentUser();
 if (existing) {
-  window.location.replace(safeNextUrl() || (isStaffRole(existing.role) ? getDefaultAdminPath(existing) : '/tai-khoan'));
+  const target = existing.mustChangePassword
+    ? (isStaffRole(existing.role) ? '/admin/doi-mat-khau' : '/tai-khoan')
+    : (safeNextUrl() || (isStaffRole(existing.role) ? getDefaultAdminPath(existing) : '/tai-khoan'));
+  window.location.replace(target);
 }
 
 const form = qs('#login-form');
@@ -35,6 +38,10 @@ form.addEventListener('submit', async (event) => {
   btn.disabled = true;
   try {
     const user = await login(form.elements.email.value.trim(), form.elements.password.value);
+    if (user.mustChangePassword && isStaffRole(user.role)) {
+      window.location.href = '/admin/doi-mat-khau';
+      return;
+    }
     const next = safeNextUrl();
     window.location.href = next || (isStaffRole(user.role) ? getDefaultAdminPath(user) : '/tai-khoan');
   } catch (error) {

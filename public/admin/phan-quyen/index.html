@@ -79,7 +79,7 @@
               </div>
             </div>
           </div>
-          <p class="muted" style="margin:0 0 .75rem;font-size:.875rem">Mật khẩu mặc định của các tài khoản nhân sự mẫu là <strong>Staff@123</strong>. Bạn cũng có thể bấm nút <strong>Thử vai trò</strong> để xem ngay giao diện quản trị dưới góc nhìn của nhân sự đó.</p>
+          <p class="muted" style="margin:0 0 .75rem;font-size:.875rem">Nhân sự mới tạo hoặc vừa đặt lại mật khẩu sẽ bắt buộc đổi mật khẩu ở lần đăng nhập đầu tiên. Bạn có thể bấm <strong>Thử vai trò</strong> để kiểm tra giao diện quản trị theo từng vai trò.</p>
           <div class="table-wrap" id="staff-table"></div>
         </section>
       </div>
@@ -160,22 +160,44 @@
             <p class="field-error" id="sf-phone-error" role="alert"></p>
           </div>
         </div>
-        <div class="form-row cols-2">
-          <div class="field">
-            <label for="sf-role">Vai trò</label>
-            <select class="select" id="sf-role" name="role"></select>
+        <div class="field">
+          <label for="sf-role">Vai trò</label>
+          <select class="select" id="sf-role" name="role"></select>
+        </div>
+        <div class="field">
+          <div class="row" style="justify-content:space-between;margin-bottom:.25rem">
+            <label for="sf-pass" style="margin:0">Mật khẩu tạm (nhân sự phải đổi khi đăng nhập lần đầu)</label>
+            <button type="button" class="btn btn-ghost btn-sm" id="sf-gen-pass"><span class="material-symbols-outlined icon-sm" aria-hidden="true">key</span>Tạo ngẫu nhiên</button>
           </div>
-          <div class="field">
-            <label for="sf-pass">Mật khẩu tạm</label>
-            <input class="input" id="sf-pass" name="password" type="text" maxlength="64" value="Staff@123">
-            <p class="field-error" id="sf-pass-error" role="alert"></p>
+          <div class="row" style="flex-wrap:nowrap;gap:.5rem">
+            <input class="input" id="sf-pass" name="password" type="password" maxlength="64" autocomplete="new-password" placeholder="Tối thiểu 8 ký tự, gồm chữ và số" style="flex:1">
+            <button type="button" class="icon-btn" id="sf-toggle-pass" aria-label="Hiện mật khẩu" title="Hiện / ẩn mật khẩu"><span class="material-symbols-outlined icon-sm" aria-hidden="true">visibility</span></button>
           </div>
+          <p class="field-error" id="sf-pass-error" role="alert"></p>
         </div>
         <div class="dialog-actions">
           <button type="button" class="btn btn-secondary" id="sf-cancel">Huỷ</button>
           <button type="submit" class="btn btn-berry">Tạo nhân sự</button>
         </div>
       </form>
+    </div>
+  </dialog>
+
+  <!-- Hộp thoại hiển thị mật khẩu tạm MỘT LẦN -->
+  <dialog id="temp-pass-dialog" aria-labelledby="temp-pass-title" style="max-width:min(30rem,94vw)">
+    <div class="dialog-body stack">
+      <h2 id="temp-pass-title" style="font-size:1.375rem;margin:0">Mật khẩu tạm (chỉ hiện một lần)</h2>
+      <p id="temp-pass-desc" class="muted" style="margin:0;font-size:.9375rem"></p>
+      <div class="row" style="justify-content:space-between;padding:.75rem 1rem;border-radius:var(--radius-field);background:var(--surface-soft);border:1px solid var(--border)">
+        <code id="temp-pass-value" style="font-size:1.125rem;font-weight:700;letter-spacing:.04em"></code>
+        <button type="button" class="btn btn-secondary btn-sm" id="temp-pass-copy"><span class="material-symbols-outlined icon-sm" aria-hidden="true">content_copy</span>Sao chép</button>
+      </div>
+      <div class="alert alert-error" role="status" style="font-size:.875rem">
+        Hãy gửi mật khẩu này cho nhân sự qua kênh bảo mật. Sau khi đóng hộp thoại, bạn sẽ không thể xem lại mật khẩu này. Nhân sự sẽ bắt buộc đổi mật khẩu ngay lần đăng nhập đầu tiên.
+      </div>
+      <div class="dialog-actions" style="margin-top:0">
+        <button type="button" class="btn btn-berry" id="temp-pass-close">Tôi đã sao chép và đóng</button>
+      </div>
     </div>
   </dialog>
 

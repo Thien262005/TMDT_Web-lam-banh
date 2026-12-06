@@ -288,13 +288,48 @@ export async function adminListStaff({ q = '', role = 'all', status = 'all' } = 
   return items;
 }
 
+// Kiểm tra độ mạnh mật khẩu: tối thiểu 8 ký tự, có cả chữ cái và chữ số
+export function validateStrongPassword(password) {
+  const s = String(password || '');
+  if (s.length < 8) return 'Mật khẩu tối thiểu 8 ký tự.';
+  if (!/[A-Za-z]/.test(s) || !/\d/.test(s)) return 'Mật khẩu phải gồm cả chữ cái và chữ số.';
+  return '';
+}
+
+// Sinh mật khẩu tạm ngẫu nhiên 12 ký tự (chữ hoa, chữ thường, số, ký tự đặc biệt)
+export function generateTemporaryPassword(length = 12) {
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const lower = 'abcdefghijkmnopqrstuvwxyz';
+  const digits = '23456789';
+  const symbols = '!@#$%&*?';
+  const all = upper + lower + digits + symbols;
+  const pickChar = (charset) => {
+    if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+      const buf = new Uint32Array(1);
+      crypto.getRandomValues(buf);
+      return charset[buf[0] % charset.length];
+    }
+    return charset[Math.floor(Math.random() * charset.length)];
+  };
+  const chars = [pickChar(upper), pickChar(lower), pickChar(digits), pickChar(symbols)];
+  while (chars.length < Math.max(8, length)) chars.push(pickChar(all));
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = (typeof crypto !== 'undefined' && crypto.getRandomValues)
+      ? crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1)
+      : Math.floor(Math.random() * (i + 1));
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join('');
+}
+
 export async function adminCreateStaff({ fullName, email, phone, password, role }) {
   const cleanName = String(fullName || '').trim();
   const cleanEmail = String(email || '').trim().toLowerCase();
   const cleanPhone = String(phone || '').trim();
   if (!cleanName) throw new ApiError(400, 'Vui lòng nhập họ tên nhân sự.', 'INVALID_NAME');
   if (!cleanEmail) throw new ApiError(400, 'Vui lòng nhập email đăng nhập.', 'INVALID_EMAIL');
-  if (!password || String(password).length < 6) throw new ApiError(400, 'Mật khẩu tối thiểu 6 ký tự.', 'INVALID_PASSWORD');
+  const pwErr = validateStrongPassword(password);
+  if (pwErr) throw new ApiError(400, pwErr, 'WEAK_PASSWORD');
   if (!isStaffRole(role)) throw new ApiError(400, 'Vui lòng chọn vai trò nội bộ hợp lệ.', 'INVALID_ROLE');
 
   if (!USE_MOCK) return http.post('/admin/staff', { fullName: cleanName, email: cleanEmail, phone: cleanPhone, password, role });
@@ -313,6 +348,7 @@ export async function adminCreateStaff({ fullName, email, phone, password, role 
     phone: cleanPhone,
     password: String(password),
     isLocked: false,
+    mustChangePassword: true,
     createdAt: new Date().toISOString().slice(0, 10),
     addresses: [],
   };
@@ -321,6 +357,30 @@ export async function adminCreateStaff({ fullName, email, phone, password, role 
   const pub = Object.assign({}, created);
   delete pub.password;
   return pub;
+}
+
+// Đặt lại mật khẩu tạm mới cho nhân sự (bắt buộc đổi ở lần đăng nhập kế tiếp)
+export async function adminResetStaffPassword(userId, newTempPassword = '') {
+  const tempPassword = newTempPassword ? String(newTempPassword) : generateTemporaryPassword(12);
+  const pwErr = validateStrongPassword(tempPassword);
+  if (pwErr) throw new ApiError(400, pwErr, 'WEAK_PASSWORD');
+  if (!USE_MOCK) return http.post(`/admin/staff/${encodeURIComponent(userId)}/reset-password`, { password: tempPassword });
+  await wait(120);
+
+  const me = getCurrentUser();
+  if (me && me.id === userId) {
+    throw new ApiError(400, 'Để đổi mật khẩu của chính bạn, hãy dùng trang Đổi mật khẩu.', 'CANNOT_RESET_SELF');
+  }
+  const users = db.getTable('users');
+  const idx = users.findIndex((u) => u.id === userId && isStaffRole(u.role));
+  if (idx === -1) throw new ApiError(404, 'Không tìm thấy tài khoản nhân sự.', 'USER_NOT_FOUND');
+
+  users[idx].password = tempPassword;
+  users[idx].mustChangePassword = true;
+  db.saveTable('users', users);
+  const pub = Object.assign({}, users[idx]);
+  delete pub.password;
+  return { user: pub, temporaryPassword: tempPassword };
 }
 
 export async function adminAssignUserRole(userId, newRole) {

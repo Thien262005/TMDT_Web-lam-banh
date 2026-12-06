@@ -135,7 +135,19 @@ export async function updateProfile({ fullName, phone }) {
 }
 
 export async function changePassword({ currentPassword, newPassword }) {
-  if (!USE_MOCK) return http.post('/auth/change-password', { currentPassword, newPassword });
+  const cleanNew = String(newPassword || '');
+  if (cleanNew.length < 8 || !/[A-Za-z]/.test(cleanNew) || !/\d/.test(cleanNew)) {
+    throw new ApiError(400, 'Mật khẩu mới phải từ 8 ký tự trở lên, gồm cả chữ và số.', 'WEAK_PASSWORD');
+  }
+  if (cleanNew === String(currentPassword || '')) {
+    throw new ApiError(400, 'Mật khẩu mới không được trùng mật khẩu hiện tại.', 'SAME_PASSWORD');
+  }
+  if (!USE_MOCK) {
+    const res = await http.post('/auth/change-password', { currentPassword, newPassword: cleanNew });
+    const cur = getCurrentUser();
+    if (cur) saveSession(Object.assign({}, cur, { mustChangePassword: false }));
+    return res;
+  }
   await wait(250);
   const current = getCurrentUser();
   if (!current) throw new ApiError(401, 'Bạn cần đăng nhập lại.', 'UNAUTHORIZED');
@@ -145,9 +157,11 @@ export async function changePassword({ currentPassword, newPassword }) {
   if (users[idx].password !== currentPassword) {
     throw new ApiError(400, 'Mật khẩu hiện tại chưa chính xác.', 'WRONG_PASSWORD');
   }
-  users[idx].password = newPassword;
+  users[idx].password = cleanNew;
+  users[idx].mustChangePassword = false;
   db.saveTable('users', users);
-  return { ok: true };
+  saveSession(users[idx]);
+  return { ok: true, user: toPublicUser(users[idx]) };
 }
 
 export async function saveAddresses(addresses) {

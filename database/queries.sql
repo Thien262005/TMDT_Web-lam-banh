@@ -522,14 +522,14 @@ HAVING v.stock <> ledger_sum;   -- phải trả về 0 dòng
 -- ============================================================================
 
 -- 9a. Lấy thông tin người dùng kèm danh sách quyền khi đăng nhập / middleware auth
-SELECT u.id, u.full_name, u.email, u.phone, u.role, u.status,
+SELECT u.id, u.full_name, u.email, u.phone, u.role, u.status, u.must_change_password,
        r.name AS role_name, r.badge AS role_badge, r.is_staff,
        COALESCE(JSON_ARRAYAGG(rp.perm_key), JSON_ARRAY()) AS permissions
 FROM users u
 INNER JOIN roles r ON r.code = u.role
 LEFT JOIN role_permissions rp ON rp.role_code = r.code
 WHERE u.id = ?
-GROUP BY u.id, u.full_name, u.email, u.phone, u.role, u.status, r.name, r.badge, r.is_staff;
+GROUP BY u.id, u.full_name, u.email, u.phone, u.role, u.status, u.must_change_password, r.name, r.badge, r.is_staff;
 
 -- Kiểm tra nhanh 1 quyền cụ thể trong middleware Express (trả về 1 nếu có quyền)
 SELECT 1
@@ -605,3 +605,18 @@ FOR UPDATE;
 -- Nếu đối tượng là admin đang hoạt động và active_admin_count <= 1 -> ROLLBACK, trả 400 LAST_ADMIN.
 UPDATE users SET role = ? WHERE id = ?;
 COMMIT;
+
+-- 9h. Tạo nhân sự nội bộ với mật khẩu tạm (must_change_password = 1) & đặt lại / đổi mật khẩu
+-- Tạo nhân sự (POST /api/admin/staff) — password_hash đã băm bằng bcrypt ở backend
+INSERT INTO users (full_name, email, phone, password_hash, role, status, must_change_password)
+VALUES (?, ?, ?, ?, ?, 'active', 1);
+
+-- Admin đặt lại mật khẩu tạm (POST /api/admin/staff/:id/reset-password)
+UPDATE users
+SET password_hash = ?, must_change_password = 1
+WHERE id = ? AND role <> 'customer';
+
+-- Nhân sự tự đổi mật khẩu lần đầu (POST /api/auth/change-password)
+UPDATE users
+SET password_hash = ?, must_change_password = 0
+WHERE id = ?;

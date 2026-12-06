@@ -68,16 +68,16 @@ INSERT INTO role_permissions (role_code, perm_key) VALUES
   ('baker', 'inventory.adjust');
 
 -- 1. TÀI KHOẢN NGƯỜI DÙNG (9 tài khoản khớp mocks/users.js: 4 nội bộ + 5 khách hàng)
-INSERT INTO users (id, full_name, email, phone, password_hash, role, status, avatar_url, created_at) VALUES
-  (1, 'Quản trị Tiệm Bánh Mây', 'admin@bakery.vn', '0901234567', '$2b$10$dFqCRWaaHPmFfthtso81cuNwBjBLo1THt2oaR6/Pau36Jf8zrzfkG', 'admin', 'active', NULL, '2025-08-01 08:00:00'),
-  (2, 'Nguyễn Thu Hà', 'khach@bakery.vn', '0912345678', '$2b$10$D9gwk4YLdpMGgmGKoqXgMupKSaGz/541BC2fa7yxuP0NJujQGalcm', 'customer', 'active', NULL, '2025-11-12 08:00:00'),
-  (3, 'Trần Minh Khoa', 'khoa.tran@example.com', '0933456789', '$2b$10$D9gwk4YLdpMGgmGKoqXgMupKSaGz/541BC2fa7yxuP0NJujQGalcm', 'customer', 'active', NULL, '2026-01-20 08:00:00'),
-  (4, 'Lê Phương Anh', 'phuonganh.le@example.com', '0944567890', '$2b$10$D9gwk4YLdpMGgmGKoqXgMupKSaGz/541BC2fa7yxuP0NJujQGalcm', 'customer', 'active', NULL, '2026-04-08 08:00:00'),
-  (5, 'Phạm Quốc Bảo', 'bao.pham@example.com', '0955678901', '$2b$10$D9gwk4YLdpMGgmGKoqXgMupKSaGz/541BC2fa7yxuP0NJujQGalcm', 'customer', 'active', NULL, '2026-08-15 08:00:00'),
-  (6, 'Võ Ngọc Diễm', 'diem.vo@example.com', '0966789012', '$2b$10$D9gwk4YLdpMGgmGKoqXgMupKSaGz/541BC2fa7yxuP0NJujQGalcm', 'customer', 'locked', NULL, '2026-10-02 08:00:00'),
-  (7, 'Trần Quốc Huy', 'quanly@bakery.vn', '0902345678', '$2b$10$OmfP388mv7c5r615DggqFevIF.c5uyv01aFvaAWgTVVF2I/ekf4HW', 'manager', 'active', NULL, '2025-09-15 08:00:00'),
-  (8, 'Phạm Minh Thư', 'nhanvien@bakery.vn', '0903456789', '$2b$10$OmfP388mv7c5r615DggqFevIF.c5uyv01aFvaAWgTVVF2I/ekf4HW', 'staff', 'active', NULL, '2025-10-10 08:00:00'),
-  (9, 'Nguyễn Hoàng Long', 'tho@bakery.vn', '0904567890', '$2b$10$OmfP388mv7c5r615DggqFevIF.c5uyv01aFvaAWgTVVF2I/ekf4HW', 'baker', 'active', NULL, '2025-11-01 08:00:00');
+INSERT INTO users (id, full_name, email, phone, password_hash, role, status, must_change_password, avatar_url, created_at) VALUES
+  (1, 'Quản trị Tiệm Bánh Mây', 'admin@bakery.vn', '0901234567', '$2b$10$dFqCRWaaHPmFfthtso81cuNwBjBLo1THt2oaR6/Pau36Jf8zrzfkG', 'admin', 'active', 0, NULL, '2025-08-01 08:00:00'),
+  (2, 'Nguyễn Thu Hà', 'khach@bakery.vn', '0912345678', '$2b$10$D9gwk4YLdpMGgmGKoqXgMupKSaGz/541BC2fa7yxuP0NJujQGalcm', 'customer', 'active', 0, NULL, '2025-11-12 08:00:00'),
+  (3, 'Trần Minh Khoa', 'khoa.tran@example.com', '0933456789', '$2b$10$D9gwk4YLdpMGgmGKoqXgMupKSaGz/541BC2fa7yxuP0NJujQGalcm', 'customer', 'active', 0, NULL, '2026-01-20 08:00:00'),
+  (4, 'Lê Phương Anh', 'phuonganh.le@example.com', '0944567890', '$2b$10$D9gwk4YLdpMGgmGKoqXgMupKSaGz/541BC2fa7yxuP0NJujQGalcm', 'customer', 'active', 0, NULL, '2026-04-08 08:00:00'),
+  (5, 'Phạm Quốc Bảo', 'bao.pham@example.com', '0955678901', '$2b$10$D9gwk4YLdpMGgmGKoqXgMupKSaGz/541BC2fa7yxuP0NJujQGalcm', 'customer', 'active', 0, NULL, '2026-08-15 08:00:00'),
+  (6, 'Võ Ngọc Diễm', 'diem.vo@example.com', '0966789012', '$2b$10$D9gwk4YLdpMGgmGKoqXgMupKSaGz/541BC2fa7yxuP0NJujQGalcm', 'customer', 'locked', 0, NULL, '2026-10-02 08:00:00'),
+  (7, 'Trần Quốc Huy', 'quanly@bakery.vn', '0902345678', '$2b$10$OmfP388mv7c5r615DggqFevIF.c5uyv01aFvaAWgTVVF2I/ekf4HW', 'manager', 'active', 0, NULL, '2025-09-15 08:00:00'),
+  (8, 'Phạm Minh Thư', 'nhanvien@bakery.vn', '0903456789', '$2b$10$OmfP388mv7c5r615DggqFevIF.c5uyv01aFvaAWgTVVF2I/ekf4HW', 'staff', 'active', 0, NULL, '2025-10-10 08:00:00'),
+  (9, 'Nguyễn Hoàng Long', 'tho@bakery.vn', '0904567890', '$2b$10$OmfP388mv7c5r615DggqFevIF.c5uyv01aFvaAWgTVVF2I/ekf4HW', 'baker', 'active', 0, NULL, '2025-11-01 08:00:00');
 
 -- 2. SỔ ĐỊA CHỈ GIAO HÀNG (6 địa chỉ khớp mocks/users.js)
 INSERT INTO addresses (id, user_id, label, recipient_name, recipient_phone, address_line, ward, district, city, is_default) VALUES

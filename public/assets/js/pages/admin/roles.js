@@ -18,6 +18,9 @@ import {
   adminCreateStaff,
   adminAssignUserRole,
   adminToggleStaffLock,
+  adminResetStaffPassword,
+  validateStrongPassword,
+  generateTemporaryPassword,
   previewAsStaff,
   getDefaultAdminPath,
 } from '../../services/roles.js';
@@ -187,13 +190,19 @@ if (admin) {
                     : `<select class="select" data-assign-role="${escapeHtml(u.id)}" aria-label="Đổi vai trò cho ${escapeHtml(u.fullName)}" style="min-height:2.25rem;padding-block:.25rem;min-width:11rem">${roleOpts}</select>`}
                 </td>
                 <td data-label="Trạng thái">
-                  <span class="badge ${u.isLocked ? 'badge-red' : 'badge-green'}">${u.isLocked ? 'Đang khoá' : 'Hoạt động'}</span>
+                  <div class="row" style="gap:.25rem">
+                    <span class="badge ${u.isLocked ? 'badge-red' : 'badge-green'}">${u.isLocked ? 'Đang khoá' : 'Hoạt động'}</span>
+                    ${u.mustChangePassword ? '<span class="badge badge-amber" title="Nhân sự phải đổi mật khẩu ở lần đăng nhập kế tiếp">Chờ đổi MK</span>' : ''}
+                  </div>
                 </td>
                 <td data-label="Ngày tạo">${escapeHtml(formatDate(u.createdAt))}</td>
                 <td class="col-actions" data-label="Thao tác">
                   <div class="row" style="gap:.375rem;flex-wrap:nowrap">
                     ${!isMe && !u.isLocked
                       ? `<button type="button" class="btn btn-secondary btn-sm" data-action="preview" data-id="${escapeHtml(u.id)}">${icon('visibility', 'icon-sm')}Thử vai trò</button>`
+                      : ''}
+                    ${!isMe
+                      ? `<button type="button" class="icon-btn" data-action="reset-pass" data-id="${escapeHtml(u.id)}" aria-label="Đặt lại mật khẩu ${escapeHtml(u.fullName)}" title="Đặt lại mật khẩu tạm">${icon('lock_reset', 'icon-sm')}</button>`
                       : ''}
                     ${!isMe
                       ? `<button type="button" class="icon-btn" data-action="lock-staff" data-id="${escapeHtml(u.id)}" aria-label="${u.isLocked ? 'Mở khoá' : 'Khoá'} ${escapeHtml(u.fullName)}" title="${u.isLocked ? 'Mở khoá tài khoản' : 'Khoá tài khoản'}">${icon(u.isLocked ? 'lock_open' : 'lock', 'icon-sm')}</button>`
@@ -298,6 +307,23 @@ if (admin) {
       try {
         const target = previewAsStaff(userId);
         window.location.href = getDefaultAdminPath(target);
+      } catch (error) {
+        showToast(error.message, 'error');
+      }
+    },
+    async 'reset-pass'(userId, btn) {
+      const u = staffList.find((x) => x.id === userId);
+      if (!u) return;
+      const ok = await confirmDialog({
+        title: `Đặt lại mật khẩu cho "${u.fullName}"?`,
+        message: 'Hệ thống sẽ sinh một mật khẩu tạm ngẫu nhiên 12 ký tự và yêu cầu nhân sự đổi mật khẩu ở lần đăng nhập tiếp theo.',
+        confirmText: 'Đặt lại mật khẩu',
+      });
+      if (!ok) return;
+      try {
+        const res = await adminResetStaffPassword(userId);
+        await refreshAll();
+        showOneTimePassword(u.fullName, u.email, res.temporaryPassword, btn);
       } catch (error) {
         showToast(error.message, 'error');
       }
@@ -433,23 +459,69 @@ if (admin) {
     }
   });
 
+  // Hộp thoại hiển thị mật khẩu tạm MỘT LẦN (đóng xong tự xoá khỏi DOM)
+  const tempPassDialog = qs('#temp-pass-dialog');
+  const tempPassValue = qs('#temp-pass-value');
+  const tempPassDesc = qs('#temp-pass-desc');
+  let oneTimeSecret = '';
+
+  function showOneTimePassword(fullName, email, secret, triggerEl = null) {
+    oneTimeSecret = secret;
+    tempPassDesc.textContent = `Tài khoản ${fullName} (${email}) đã sẵn sàng với mật khẩu tạm sau:`;
+    tempPassValue.textContent = secret;
+    openDialogWithFocus(tempPassDialog, triggerEl, qs('#temp-pass-copy'));
+  }
+
+  qs('#temp-pass-copy').addEventListener('click', async () => {
+    if (!oneTimeSecret) return;
+    try {
+      await navigator.clipboard.writeText(oneTimeSecret);
+      showToast('Đã sao chép mật khẩu tạm.');
+    } catch (error) {
+      showToast('Không sao chép tự động được, vui lòng bôi đen và chép thủ công.', 'error');
+    }
+  });
+  qs('#temp-pass-close').addEventListener('click', () => tempPassDialog.close());
+  tempPassDialog.addEventListener('close', () => {
+    oneTimeSecret = '';
+    tempPassValue.textContent = '';
+    tempPassDesc.textContent = '';
+  });
+
   // Hộp thoại Thêm nhân sự
   const staffDialog = qs('#staff-dialog');
   const staffForm = qs('#staff-form');
   const staffAlert = qs('#staff-form-alert');
+  const passInput = qs('#sf-pass');
+  const togglePassBtn = qs('#sf-toggle-pass');
   const staffRules = {
     fullName: (v) => validateRequired(v, 'họ tên nhân sự', 80),
     email: validateEmail,
     phone: validatePhone,
-    password: (v) => (String(v || '').length < 6 ? 'Mật khẩu tối thiểu 6 ký tự.' : ''),
+    password: (v) => validateStrongPassword(v),
   };
   attachLiveValidation(staffForm, staffRules);
+
+  function setPassVisible(visible) {
+    passInput.type = visible ? 'text' : 'password';
+    togglePassBtn.innerHTML = icon(visible ? 'visibility_off' : 'visibility', 'icon-sm');
+    togglePassBtn.setAttribute('aria-label', visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+  }
+
+  togglePassBtn.addEventListener('click', () => setPassVisible(passInput.type === 'password'));
+  qs('#sf-gen-pass').addEventListener('click', () => {
+    passInput.value = generateTemporaryPassword(12);
+    setPassVisible(true);
+    passInput.dispatchEvent(new Event('input', { bubbles: true }));
+    showToast('Đã tạo mật khẩu ngẫu nhiên 12 ký tự.');
+  });
 
   qs('#add-staff-btn').addEventListener('click', (e) => {
     staffForm.reset();
     clearFormErrors(staffForm);
     staffAlert.hidden = true;
-    staffForm.elements.password.value = 'Staff@123';
+    passInput.value = '';
+    setPassVisible(false);
     if (roles.some((r) => r.code === 'staff')) staffForm.elements.role.value = 'staff';
     openDialogWithFocus(staffDialog, e.currentTarget, staffForm.elements.fullName);
   });
@@ -459,18 +531,22 @@ if (admin) {
     e.preventDefault();
     staffAlert.hidden = true;
     if (!validateForm(staffForm, staffRules)) return;
+    const tempPass = staffForm.elements.password.value;
+    const fullName = staffForm.elements.fullName.value.trim();
+    const email = staffForm.elements.email.value.trim();
     try {
       await adminCreateStaff({
-        fullName: staffForm.elements.fullName.value.trim(),
-        email: staffForm.elements.email.value.trim(),
+        fullName,
+        email,
         phone: staffForm.elements.phone.value.trim(),
-        password: staffForm.elements.password.value,
+        password: tempPass,
         role: staffForm.elements.role.value,
       });
       staffDialog.close();
-      showToast('Đã tạo tài khoản nhân sự.');
+      passInput.value = '';
       switchTab('staff');
       await refreshAll();
+      showOneTimePassword(fullName, email, tempPass);
     } catch (error) {
       staffAlert.textContent = error.message;
       staffAlert.hidden = false;
