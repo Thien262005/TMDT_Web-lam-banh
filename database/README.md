@@ -66,6 +66,8 @@ erDiagram
     roles ||--o{ users : "gán vai trò"
     roles ||--o{ role_permissions : "có quyền"
     permissions ||--o{ role_permissions : "thuộc vai trò"
+    permissions ||--o{ permission_dependencies : "quyền con"
+    permissions ||--o{ permission_dependencies : "quyền cha bắt buộc"
 
     users ||--o{ addresses : "có sổ địa chỉ"
     users ||--o{ password_reset_tokens : "yêu cầu đặt lại MK"
@@ -111,6 +113,11 @@ erDiagram
         VARCHAR group_code
         VARCHAR label
         SMALLINT sort_order
+    }
+
+    permission_dependencies {
+        VARCHAR perm_key PK,FK
+        VARCHAR requires_perm_key PK,FK
     }
 
     role_permissions {
@@ -398,6 +405,12 @@ erDiagram
 | `group_code` / `group_label` | `VARCHAR` | NOT NULL | Nhóm quyền hiển thị trên ma trận phân quyền |
 | `label` / `description` | `VARCHAR` | NOT NULL | Tên và mô tả chi tiết quyền |
 | `sort_order` | `SMALLINT UNSIGNED` | NOT NULL, DEFAULT `0` | Thứ tự hiển thị |
+
+#### 2b. `permission_dependencies` – Ràng buộc phụ thuộc giữa các quyền
+| Cột | Kiểu dữ liệu | Ràng buộc | Ý nghĩa |
+|---|---|---|---|
+| `perm_key` | `VARCHAR(60)` | PK, FK -> `permissions.perm_key` (CASCADE), CHECK `<> requires_perm_key` | Quyền con (vd `orders.update`, `inventory.adjust`, `customers.manage`, `ai.use`) |
+| `requires_perm_key` | `VARCHAR(60)` | PK, FK -> `permissions.perm_key` (CASCADE) | Quyền cha bắt buộc đi kèm (`orders.view`, `inventory.view`, `dashboard.view`) |
 
 #### 3. `role_permissions` – Bảng nối N-N Vai trò & Quyền hạn
 | Cột | Kiểu dữ liệu | Ràng buộc | Ý nghĩa |

@@ -2,11 +2,96 @@
 import { USE_MOCK } from '../config.js';
 import { http, ApiError } from './http.js';
 import { db, wait, newId } from '../mocks/db.js';
-import { PERMISSION_GROUPS, ALL_PERMISSIONS, ALL_PERMISSION_KEYS } from '../mocks/roles.js';
+import {
+  PERMISSION_GROUPS,
+  ALL_PERMISSIONS,
+  ALL_PERMISSION_KEYS,
+  PERMISSION_DEPENDENCIES,
+  PERMISSION_LABEL_MAP,
+} from '../mocks/roles.js';
 import { getCurrentUser } from './auth.js';
 import { removeAccents, slugify } from '../utils/format.js';
 
-export { PERMISSION_GROUPS, ALL_PERMISSIONS, ALL_PERMISSION_KEYS };
+export {
+  PERMISSION_GROUPS,
+  ALL_PERMISSIONS,
+  ALL_PERMISSION_KEYS,
+  PERMISSION_DEPENDENCIES,
+  PERMISSION_LABEL_MAP,
+};
+
+// Lấy tất cả quyền cha bắt buộc (đệ quy) của một quyền
+export function getRequiredPermissions(permKey) {
+  const result = new Set();
+  const stack = [...(PERMISSION_DEPENDENCIES[permKey] || [])];
+  while (stack.length) {
+    const cur = stack.pop();
+    if (!result.has(cur)) {
+      result.add(cur);
+      (PERMISSION_DEPENDENCIES[cur] || []).forEach((p) => stack.push(p));
+    }
+  }
+  return Array.from(result);
+}
+
+// Lấy tất cả quyền con phụ thuộc vào một quyền cha (đệ quy)
+export function getDependentPermissions(permKey) {
+  const result = new Set();
+  const queue = [permKey];
+  while (queue.length) {
+    const parent = queue.shift();
+    Object.entries(PERMISSION_DEPENDENCIES).forEach(([child, reqs]) => {
+      if (reqs.includes(parent) && !result.has(child)) {
+        result.add(child);
+        queue.push(child);
+      }
+    });
+  }
+  return Array.from(result);
+}
+
+// Kiểm tra tổ hợp quyền có hợp lệ theo đồ thị phụ thuộc không
+export function validatePermissionSet(permKeys = []) {
+  const set = new Set(permKeys);
+  const violations = [];
+  set.forEach((key) => {
+    const missing = getRequiredPermissions(key).filter((req) => !set.has(req));
+    if (missing.length > 0) {
+      violations.push({
+        permKey: key,
+        permLabel: PERMISSION_LABEL_MAP[key] || key,
+        missing,
+        missingLabels: missing.map((m) => PERMISSION_LABEL_MAP[m] || m),
+      });
+    }
+  });
+  return { ok: violations.length === 0, violations };
+}
+
+// Tính tập quyền mới khi tick/bỏ tick 1 quyền (tự thêm quyền cha hoặc tự bỏ quyền con)
+export function applyPermissionToggle(currentKeys = [], permKey, checked) {
+  const next = new Set(currentKeys);
+  const addedParents = [];
+  const removedChildren = [];
+  if (checked) {
+    next.add(permKey);
+    getRequiredPermissions(permKey).forEach((req) => {
+      if (!next.has(req)) {
+        next.add(req);
+        addedParents.push(req);
+      }
+    });
+  } else {
+    next.delete(permKey);
+    getDependentPermissions(permKey).forEach((child) => {
+      if (next.has(child)) {
+        next.delete(child);
+        removedChildren.push(child);
+      }
+    });
+  }
+  return { permissions: Array.from(next), addedParents, removedChildren };
+}
 
 const SESSION_KEY = 'tbm_session';
 const IMPERSONATE_KEY = 'tbm_impersonate_origin';
@@ -82,6 +167,18 @@ export async function adminSaveRole(data) {
   if (perms.length === 0) {
     throw new ApiError(400, 'Vai trò cần có ít nhất 1 quyền hạn.', 'EMPTY_PERMISSIONS');
   }
+  const depCheck = validatePermissionSet(perms);
+  if (!depCheck.ok) {
+    const msg = depCheck.violations
+      .map((v) => `"${v.permLabel}" cần có quyền ${v.missingLabels.map((l) => `"${l}"`).join(', ')}`)
+      .join('; ');
+    throw new ApiError(
+      400,
+      `Tổ hợp quyền không hợp lệ: ${msg}.`,
+      'INVALID_PERMISSION_DEPENDENCY',
+      { violations: depCheck.violations },
+    );
+  }
 
   if (!USE_MOCK) {
     return data.isEdit ? http.put('/admin/roles/' + encodeURIComponent(cleanCode), { name: cleanName, description: data.description, badge: data.badge, permissions: perms }) : http.post('/admin/roles', { code: cleanCode, name: cleanName, description: data.description, badge: data.badge, permissions: perms });
@@ -134,18 +231,15 @@ export async function adminToggleRolePermission(roleCode, permKey) {
   const list = db.getTable('roles');
   const idx = list.findIndex((r) => r.code === roleCode);
   if (idx === -1) throw new ApiError(404, 'Không tìm thấy vai trò.', 'ROLE_NOT_FOUND');
-  const current = new Set(list[idx].permissions || []);
-  if (current.has(permKey)) {
-    if (current.size <= 1) {
-      throw new ApiError(400, 'Mỗi vai trò cần giữ tối thiểu 1 quyền hạn.', 'EMPTY_PERMISSIONS');
-    }
-    current.delete(permKey);
-  } else {
-    current.add(permKey);
+  const current = list[idx].permissions || [];
+  const willCheck = !current.includes(permKey);
+  const { permissions: nextPerms, addedParents, removedChildren } = applyPermissionToggle(current, permKey, willCheck);
+  if (nextPerms.length === 0) {
+    throw new ApiError(400, 'Mỗi vai trò cần giữ tối thiểu 1 quyền hạn.', 'EMPTY_PERMISSIONS');
   }
-  list[idx].permissions = Array.from(current);
+  list[idx].permissions = nextPerms;
   db.saveTable('roles', list);
-  return list[idx];
+  return { role: list[idx], addedParents, removedChildren };
 }
 
 export async function adminDeleteRole(roleCode) {

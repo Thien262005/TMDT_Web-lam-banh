@@ -557,6 +557,7 @@ LEFT JOIN role_permissions rp ON rp.perm_key = p.perm_key
 ORDER BY p.sort_order ASC, rp.role_code ASC;
 
 -- 9d. Tạo / cập nhật vai trò kèm danh sách quyền trong TRANSACTION (POST/PUT /api/admin/roles)
+--     Kiểm tra ràng buộc phụ thuộc quyền (permission_dependencies) trước khi COMMIT!
 START TRANSACTION;
 INSERT INTO roles (code, name, description, badge, is_system, is_staff)
 VALUES (?, ?, ?, ?, 0, 1)
@@ -567,6 +568,16 @@ ON DUPLICATE KEY UPDATE
 -- Xoá quyền cũ và chèn tập quyền mới (chỉ cho phép khi role_code <> 'admin')
 DELETE FROM role_permissions WHERE role_code = ? AND role_code <> 'admin';
 INSERT INTO role_permissions (role_code, perm_key) VALUES (?, ?); -- lặp theo danh sách quyền
+
+-- Kiểm tra tổ hợp quyền vừa lưu có thiếu quyền cha nào không (trả về > 0 dòng -> ROLLBACK, báo 400 INVALID_PERMISSION_DEPENDENCY)
+SELECT pd.perm_key AS child_perm, pd.requires_perm_key AS missing_parent_perm
+FROM role_permissions rp
+INNER JOIN permission_dependencies pd ON pd.perm_key = rp.perm_key
+LEFT JOIN role_permissions req
+  ON req.role_code = rp.role_code AND req.perm_key = pd.requires_perm_key
+WHERE rp.role_code = ?
+  AND req.perm_key IS NULL;
+
 COMMIT;
 
 -- 9e. Xoá vai trò an toàn (DELETE /api/admin/roles/:code)

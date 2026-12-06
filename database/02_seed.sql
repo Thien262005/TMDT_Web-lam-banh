@@ -31,6 +31,12 @@ INSERT INTO permissions (perm_key, group_code, group_label, label, description, 
   ('settings.manage', 'system', 'Marketing & Hệ thống', 'Cấu hình Cửa hàng & VietQR', 'Chỉnh thông tin tiệm, phí giao, ngân hàng, giới hạn bánh/ngày', 10),
   ('roles.manage', 'system', 'Marketing & Hệ thống', 'Quản lý Vai trò & Phân quyền', 'Tạo/sửa vai trò, chỉnh ma trận quyền và gán nhân sự', 11);
 
+INSERT INTO permission_dependencies (perm_key, requires_perm_key) VALUES
+  ('orders.update', 'orders.view'),
+  ('inventory.adjust', 'inventory.view'),
+  ('customers.manage', 'orders.view'),
+  ('ai.use', 'dashboard.view');
+
 INSERT INTO role_permissions (role_code, perm_key) VALUES
   ('admin', 'dashboard.view'),
   ('admin', 'ai.use'),

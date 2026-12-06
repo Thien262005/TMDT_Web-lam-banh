@@ -37,6 +37,16 @@ CREATE TABLE permissions (
   KEY idx_permissions_group_order (group_code, sort_order)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Danh mục quyền hạn chi tiết trong khu vực quản trị';
 
+CREATE TABLE permission_dependencies (
+  perm_key VARCHAR(60) NOT NULL COMMENT 'Quyền con yêu cầu phải có quyền cha (permissions.perm_key)',
+  requires_perm_key VARCHAR(60) NOT NULL COMMENT 'Quyền cha bắt buộc đi kèm (permissions.perm_key)',
+  PRIMARY KEY (perm_key, requires_perm_key),
+  CONSTRAINT fk_pdep_perm FOREIGN KEY (perm_key) REFERENCES permissions(perm_key) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT fk_pdep_req FOREIGN KEY (requires_perm_key) REFERENCES permissions(perm_key) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT chk_pdep_not_self CHECK (perm_key <> requires_perm_key),
+  KEY idx_pdep_req (requires_perm_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Đồ thị ràng buộc phụ thuộc giữa các quyền (quyền con bắt buộc có quyền cha)';
+
 CREATE TABLE role_permissions (
   role_code VARCHAR(40) NOT NULL COMMENT 'Mã vai trò (roles.code)',
   perm_key VARCHAR(60) NOT NULL COMMENT 'Mã quyền hạn (permissions.perm_key)',

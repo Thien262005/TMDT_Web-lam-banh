@@ -47,6 +47,7 @@ DROP TABLE IF EXISTS password_reset_tokens;
 DROP TABLE IF EXISTS addresses;
 DROP TABLE IF EXISTS users;
 DROP TABLE IF EXISTS role_permissions;
+DROP TABLE IF EXISTS permission_dependencies;
 DROP TABLE IF EXISTS permissions;
 DROP TABLE IF EXISTS roles;
 

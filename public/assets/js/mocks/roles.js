@@ -41,6 +41,16 @@ export const PERMISSION_GROUPS = [
 export const ALL_PERMISSIONS = PERMISSION_GROUPS.flatMap((g) => g.permissions);
 export const ALL_PERMISSION_KEYS = ALL_PERMISSIONS.map((p) => p.key);
 
+// Ràng buộc phụ thuộc giữa các quyền: quyền con -> danh sách quyền cha bắt buộc phải có
+export const PERMISSION_DEPENDENCIES = {
+  'orders.update': ['orders.view'],
+  'inventory.adjust': ['inventory.view'],
+  'customers.manage': ['orders.view'],
+  'ai.use': ['dashboard.view'],
+};
+
+export const PERMISSION_LABEL_MAP = Object.fromEntries(ALL_PERMISSIONS.map((p) => [p.key, p.label]));
+
 export const roles = [
   {
     code: 'admin',

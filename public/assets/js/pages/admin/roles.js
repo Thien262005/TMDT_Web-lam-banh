@@ -5,6 +5,11 @@ import { showToast } from '../../components/toast.js';
 import {
   PERMISSION_GROUPS,
   ALL_PERMISSION_KEYS,
+  PERMISSION_DEPENDENCIES,
+  PERMISSION_LABEL_MAP,
+  getRequiredPermissions,
+  getDependentPermissions,
+  applyPermissionToggle,
   adminListRoles,
   adminSaveRole,
   adminToggleRolePermission,
@@ -119,10 +124,15 @@ if (admin) {
             <tr class="perm-group-row">
               <td colspan="${roles.length + 1}">${escapeHtml(group.label)}</td>
             </tr>
-            ${group.permissions.map((perm) => `
+            ${group.permissions.map((perm) => {
+              const reqs = PERMISSION_DEPENDENCIES[perm.key] || [];
+              const reqLabels = reqs.map((k) => PERMISSION_LABEL_MAP[k] || k);
+              const depTip = reqLabels.length ? `Cần có quyền: ${reqLabels.join(', ')}` : '';
+              return `
               <tr>
                 <td>
                   <strong>${escapeHtml(perm.label)}</strong>
+                  ${reqLabels.length ? `<span class="badge badge-gray" style="margin-left:.375rem;font-size:.7rem" title="${escapeHtml(depTip)}">Cần: ${escapeHtml(reqLabels.join(', '))}</span>` : ''}
                   <div class="muted" style="font-size:.8125rem">${escapeHtml(perm.desc)}</div>
                 </td>
                 ${roles.map((r) => {
@@ -134,11 +144,13 @@ if (admin) {
                         data-matrix-role="${escapeHtml(r.code)}"
                         data-matrix-perm="${escapeHtml(perm.key)}"
                         aria-label="${escapeHtml(perm.label)} cho ${escapeHtml(r.name)}"
+                        title="${escapeHtml(locked ? 'Quản trị viên luôn giữ toàn quyền' : (depTip || perm.label))}"
                         ${checked ? 'checked' : ''}
                         ${locked ? 'disabled' : ''}>
                     </td>`;
                 }).join('')}
-              </tr>`).join('')}
+              </tr>`;
+            }).join('')}
           `).join('')}
         </tbody>
       </table>`;
@@ -203,7 +215,7 @@ if (admin) {
     await renderStaffTable();
   }
 
-  // Bật/tắt quyền trực tiếp trên Ma trận
+  // Bật/tắt quyền trực tiếp trên Ma trận (tự bật quyền cha / tự bỏ quyền con)
   qs('#perm-matrix').addEventListener('change', async (e) => {
     const cb = e.target.closest('input[data-matrix-role]');
     if (!cb) return;
@@ -211,8 +223,16 @@ if (admin) {
     const permKey = cb.dataset.matrixPerm;
     cb.disabled = true;
     try {
-      await adminToggleRolePermission(roleCode, permKey);
-      showToast('Đã cập nhật quyền hạn.');
+      const res = await adminToggleRolePermission(roleCode, permKey);
+      if (res.addedParents?.length) {
+        const names = res.addedParents.map((k) => PERMISSION_LABEL_MAP[k] || k).join(', ');
+        showToast(`Đã bật kèm quyền phụ thuộc: ${names}.`);
+      } else if (res.removedChildren?.length) {
+        const names = res.removedChildren.map((k) => PERMISSION_LABEL_MAP[k] || k).join(', ');
+        showToast(`Đã tự động bỏ các quyền con: ${names}.`);
+      } else {
+        showToast('Đã cập nhật quyền hạn.');
+      }
       await refreshAll();
     } catch (error) {
       cb.checked = !cb.checked;
@@ -320,13 +340,38 @@ if (admin) {
     permsBox.innerHTML = PERMISSION_GROUPS.map((g) => `
       <div class="perm-group-box">
         <div class="perm-group-title">${escapeHtml(g.label)}</div>
-        ${g.permissions.map((p) => `
-          <label class="check" style="align-items:flex-start">
+        ${g.permissions.map((p) => {
+          const reqs = getRequiredPermissions(p.key);
+          const reqLabels = reqs.map((k) => PERMISSION_LABEL_MAP[k] || k);
+          const tip = reqLabels.length ? `Cần có quyền: ${reqLabels.join(', ')}` : '';
+          return `
+          <label class="check" style="align-items:flex-start" title="${escapeHtml(tip)}">
             <input type="checkbox" name="permissions" value="${escapeHtml(p.key)}" ${set.has(p.key) ? 'checked' : ''} style="margin-top:.2rem">
-            <span><strong>${escapeHtml(p.label)}</strong><br><span class="muted" style="font-size:.8125rem">${escapeHtml(p.desc)}</span></span>
-          </label>`).join('')}
+            <span>
+              <strong>${escapeHtml(p.label)}</strong>
+              ${reqLabels.length ? ` <span class="badge badge-gray" style="font-size:.7rem">Cần: ${escapeHtml(reqLabels.join(', '))}</span>` : ''}
+              <br><span class="muted" style="font-size:.8125rem">${escapeHtml(p.desc)}</span>
+            </span>
+          </label>`;
+        }).join('')}
       </div>`).join('');
   }
+
+  // Tự động đồng bộ quyền cha/con khi tick trong hộp thoại thêm/sửa vai trò
+  permsBox.addEventListener('change', (e) => {
+    const cb = e.target.closest('input[name="permissions"]');
+    if (!cb) return;
+    const current = qsa('input[name="permissions"]:checked', permsBox).map((b) => b.value);
+    const baseWithoutSelf = cb.checked ? current.filter((k) => k !== cb.value) : [...current, cb.value];
+    const { permissions: nextPerms, addedParents, removedChildren } = applyPermissionToggle(baseWithoutSelf, cb.value, cb.checked);
+    const nextSet = new Set(nextPerms);
+    qsa('input[name="permissions"]', permsBox).forEach((box) => { box.checked = nextSet.has(box.value); });
+    if (addedParents.length) {
+      showToast(`Đã tự chọn quyền cha: ${addedParents.map((k) => PERMISSION_LABEL_MAP[k] || k).join(', ')}.`);
+    } else if (removedChildren.length) {
+      showToast(`Đã tự bỏ quyền con: ${removedChildren.map((k) => PERMISSION_LABEL_MAP[k] || k).join(', ')}.`);
+    }
+  });
 
   function openRoleModal(role = null, { isEdit = false, triggerEl = null } = {}) {
     roleForm.reset();
