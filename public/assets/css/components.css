@@ -58,6 +58,102 @@
 .textarea { min-height: 6rem; resize: vertical; }
 .input::placeholder, .textarea::placeholder { color: var(--text-muted); opacity: 0.8; }
 .input:focus-visible, .select:focus-visible, .textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; border-color: var(--primary); }
+
+/* Ô chọn tệp (input[type="file"]) dùng chung cho cả trang khách và quản trị */
+input[type='file'],
+.input[type='file'] {
+  width: 100%; min-width: 0; min-height: 48px;
+  padding: 6px !important;
+  font-family: var(--font-body); font-size: 14px; line-height: 1.4;
+  color: var(--cocoa-600);
+  background: var(--cream-50);
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: border-color 150ms ease-out, background-color 150ms ease-out;
+}
+input[type='file']:hover:not(:disabled),
+.input[type='file']:hover:not(:disabled) {
+  border-color: var(--caramel-600);
+}
+input[type='file']:focus-visible,
+.input[type='file']:focus-visible {
+  border-color: var(--caramel-600);
+  outline: 3px solid var(--caramel-600);
+  outline-offset: 2px;
+}
+input[type='file']::file-selector-button,
+.input[type='file']::file-selector-button {
+  background: var(--caramel-600);
+  color: var(--white);
+  font-family: var(--font-display); font-weight: 700; font-size: 14px; line-height: 1.2;
+  border: 0; border-radius: 8px;
+  padding: 10px 16px; margin-right: 12px;
+  cursor: pointer;
+  transition: background-color 150ms ease-out, transform 150ms ease-out;
+}
+input[type='file']::file-selector-button:hover,
+.input[type='file']::file-selector-button:hover {
+  background: var(--caramel-700);
+}
+input[type='file']:active:not(:disabled)::file-selector-button,
+.input[type='file']:active:not(:disabled)::file-selector-button {
+  transform: translateY(1px);
+}
+input[type='file']:disabled,
+.input[type='file']:disabled {
+  opacity: 0.55; cursor: not-allowed;
+}
+input[type='file']:disabled::file-selector-button,
+.input[type='file']:disabled::file-selector-button {
+  background: #7d746d; color: var(--white); cursor: not-allowed;
+}
+
+/* Chế độ tối của trang quản trị cho ô chọn tệp */
+[data-theme='dark'] input[type='file'],
+[data-theme='dark'] .input[type='file'] {
+  background: #442a1a;
+  border-color: rgb(251 235 208 / 0.28);
+  color: var(--cream-100);
+}
+[data-theme='dark'] input[type='file']:hover:not(:disabled),
+[data-theme='dark'] .input[type='file']:hover:not(:disabled) {
+  border-color: var(--primary);
+}
+[data-theme='dark'] input[type='file']:focus-visible,
+[data-theme='dark'] .input[type='file']:focus-visible {
+  border-color: var(--primary);
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+[data-theme='dark'] input[type='file']::file-selector-button,
+[data-theme='dark'] .input[type='file']::file-selector-button {
+  background: var(--caramel-500);
+  color: var(--white);
+}
+[data-theme='dark'] input[type='file']::file-selector-button:hover,
+[data-theme='dark'] .input[type='file']::file-selector-button:hover {
+  background: var(--caramel-600);
+}
+[data-theme='dark'] input[type='file']:disabled::file-selector-button,
+[data-theme='dark'] .input[type='file']:disabled::file-selector-button {
+  background: #6c625a;
+}
+
+@media (max-width: 480px) {
+  input[type='file'],
+  .input[type='file'] { min-height: 48px; }
+  input[type='file']::file-selector-button,
+  .input[type='file']::file-selector-button { min-height: 48px; padding-block: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  input[type='file'],
+  .input[type='file'],
+  input[type='file']::file-selector-button,
+  .input[type='file']::file-selector-button { transition: none; }
+  input[type='file']:active:not(:disabled)::file-selector-button,
+  .input[type='file']:active:not(:disabled)::file-selector-button { transform: none; }
+}
 .field.has-error .input, .field.has-error .select, .field.has-error .textarea { border-color: var(--danger); }
 .field-error { display: none; color: var(--danger); font-size: var(--fs-sm); font-weight: 500; }
 .field.has-error .field-error { display: block; }
