@@ -1,9 +1,11 @@
 // chat.js – trợ lý AI cho khách hàng (và admin ở bước 17)
 import { USE_MOCK } from '../config.js';
-import { http } from './http.js';
+import { http, ApiError } from './http.js';
 import { db, wait } from '../mocks/db.js';
 import { removeAccents, formatVND, formatDate } from '../utils/format.js';
 import { getProductStockSummary, getStockBadgeMeta, STOCK_STATUS } from './inventory.js';
+import { getCurrentUser } from './auth.js';
+import { hasPermission } from './roles.js';
 
 // Trích xuất ngân sách từ câu hỏi tiếng Việt (vd: "500k", "450 nghìn", "1 triệu", "400000")
 function extractBudget(text) {
@@ -145,24 +147,30 @@ export async function askCustomerAssistant(message, history = []) {
   };
 }
 
-// Trợ lý AI phân tích kinh doanh cho Admin
+// Trợ lý AI phân tích kinh doanh cho Admin (giới hạn câu trả lời theo đúng quyền của người hỏi)
 export async function askAdminAssistant(question, history = []) {
   if (!USE_MOCK) return http.post('/chat/admin', { question, history });
 
-  await wait(650);
-  const norm = removeAccents(question);
-  const orders = db.getTable('orders');
-  const products = db.getTable('products');
-  const users = db.getTable('users').filter((u) => u.role === 'customer');
-  const monthly = db.getTable('monthlyRevenue');
-  const coupons = db.getTable('coupons');
+  const user = getCurrentUser();
+  if (!user) throw new ApiError(401, 'Vui lòng đăng nhập để sử dụng Trợ lý AI.', 'UNAUTHORIZED');
+  if (!hasPermission(user, 'ai.use')) {
+    throw new ApiError(403, 'Vai trò của bạn chưa được cấp quyền sử dụng Trợ lý AI.', 'FORBIDDEN');
+  }
 
-  // 0. Hỏi về tồn kho / sắp hết / hết hàng (ưu tiên trước câu hỏi sản phẩm chung)
+  await wait(450);
+  const norm = removeAccents(question);
+  const denyTopic = (label) => ({
+    reply: `Vai trò của bạn chưa có quyền xem thông tin ${label}. Vui lòng liên hệ Quản trị viên nếu cần được cấp thêm quyền.`,
+    denied: true,
+  });
+
+  // 0. Hỏi về tồn kho / sắp hết / hết hàng -> cần quyền inventory.view
   if (
     norm.includes('ton kho') || norm.includes('sap het') || norm.includes('het hang')
     || norm.includes('kho hang') || norm.includes('nhap them') || norm.includes('con bao nhieu')
   ) {
-    // Tìm xem có nhắc tên một loại bánh cụ thể không
+    if (!hasPermission(user, 'inventory.view')) return denyTopic('tồn kho');
+    const products = db.getTable('products');
     const specific = products.filter((p) => {
       const pNorm = removeAccents(p.name);
       const tokens = pNorm.split(/\s+/).filter((t) => t.length >= 4 && !['banh', 'tuoi', 'ngot', 'nhiet'].includes(t));
@@ -192,7 +200,6 @@ export async function askAdminAssistant(question, history = []) {
       };
     }
 
-    // Liệt kê tất cả kích thước đang hết hoặc sắp hết hàng
     const alerts = [];
     products.filter((p) => p.trackStock).forEach((p) => {
       const th = Number.isFinite(Number(p.lowStockThreshold)) ? Number(p.lowStockThreshold) : 5;
@@ -227,31 +234,33 @@ export async function askAdminAssistant(question, history = []) {
     };
   }
 
-  // 1. Hỏi về doanh thu tuần này / gần đây / tháng
-  if (norm.includes('doanh thu') && (norm.includes('tuan') || norm.includes('ngay') || norm.includes('gan day'))) {
-    const valid = orders.filter((o) => o.status !== 'cancelled');
-    const now = new Date();
-    const days = [];
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date(now.getTime() - i * 86400 * 1000);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      const label = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
-      const dayOrders = valid.filter((o) => o.createdAt.slice(0, 10) === key);
-      days.push({ label, count: dayOrders.length, revenue: dayOrders.reduce((s, o) => s + o.total, 0) });
-    }
-    const total7d = days.reduce((s, d) => s + d.revenue, 0);
-    const count7d = days.reduce((s, d) => s + d.count, 0);
-    return {
-      reply: `Trong 7 ngày gần nhất, tiệm ghi nhận ${count7d} đơn hợp lệ với tổng doanh thu ${formatVND(total7d)}. Giá trị trung bình mỗi đơn là ${formatVND(count7d ? Math.round(total7d / count7d) : 0)}.`,
-      chart: { title: 'Doanh thu 7 ngày gần nhất', labels: days.map((d) => d.label), values: days.map((d) => d.revenue) },
-      table: {
-        headers: ['Ngày', 'Số đơn', 'Doanh thu'],
-        rows: days.map((d) => [d.label, String(d.count), formatVND(d.revenue)]),
-      },
-    };
-  }
-
+  // 1. Doanh thu -> cần quyền dashboard.view
   if (norm.includes('doanh thu')) {
+    if (!hasPermission(user, 'dashboard.view')) return denyTopic('doanh thu và tổng quan');
+    if (norm.includes('tuan') || norm.includes('ngay') || norm.includes('gan day')) {
+      const orders = db.getTable('orders');
+      const valid = orders.filter((o) => o.status !== 'cancelled');
+      const now = new Date();
+      const days = [];
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(now.getTime() - i * 86400 * 1000);
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const label = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+        const dayOrders = valid.filter((o) => o.createdAt.slice(0, 10) === key);
+        days.push({ label, count: dayOrders.length, revenue: dayOrders.reduce((s, o) => s + o.total, 0) });
+      }
+      const total7d = days.reduce((s, d) => s + d.revenue, 0);
+      const count7d = days.reduce((s, d) => s + d.count, 0);
+      return {
+        reply: `Trong 7 ngày gần nhất, tiệm ghi nhận ${count7d} đơn hợp lệ với tổng doanh thu ${formatVND(total7d)}. Giá trị trung bình mỗi đơn là ${formatVND(count7d ? Math.round(total7d / count7d) : 0)}.`,
+        chart: { title: 'Doanh thu 7 ngày gần nhất', labels: days.map((d) => d.label), values: days.map((d) => d.revenue) },
+        table: {
+          headers: ['Ngày', 'Số đơn', 'Doanh thu'],
+          rows: days.map((d) => [d.label, String(d.count), formatVND(d.revenue)]),
+        },
+      };
+    }
+    const monthly = db.getTable('monthlyRevenue');
     const last6 = monthly.slice(-6);
     const totalYear = monthly.reduce((s, m) => s + m.revenue, 0);
     const best = monthly.reduce((a, b) => (b.revenue > a.revenue ? b : a), monthly[0]);
@@ -265,8 +274,12 @@ export async function askAdminAssistant(question, history = []) {
     };
   }
 
-  // 2. Bánh bán chạy
+  // 2. Bánh bán chạy -> cần quyền dashboard.view hoặc products.manage
   if (norm.includes('ban chay') || norm.includes('san pham') || norm.includes('banh nao') || norm.includes('top')) {
+    if (!hasPermission(user, 'dashboard.view') && !hasPermission(user, 'products.manage')) {
+      return denyTopic('thống kê sản phẩm');
+    }
+    const products = db.getTable('products');
     const top = products.slice().sort((a, b) => b.sold - a.sold).slice(0, 5);
     return {
       reply: `Sản phẩm bán chạy nhất hiện tại là "${top[0].name}" với ${top[0].sold} chiếc đã bán (ước tính ${formatVND(top[0].sold * top[0].price)}).`,
@@ -278,8 +291,28 @@ export async function askAdminAssistant(question, history = []) {
     };
   }
 
-  // 3. Đơn chờ / tình trạng đơn
+  // 3. Khách hàng -> cần quyền customers.manage (kiểm tra trước 'don' để không nhầm câu "khách chi tiêu")
+  if (norm.includes('khach') || norm.includes('chi tieu')) {
+    if (!hasPermission(user, 'customers.manage')) return denyTopic('khách hàng');
+    const orders = db.getTable('orders');
+    const users = db.getTable('users').filter((u) => u.role === 'customer');
+    const ranked = users.map((u) => {
+      const uOrders = orders.filter((o) => o.userId === u.id && o.status !== 'cancelled');
+      return { name: u.fullName, count: uOrders.length, spent: uOrders.reduce((s, o) => s + o.total, 0) };
+    }).sort((a, b) => b.spent - a.spent);
+    return {
+      reply: `Tiệm có ${users.length} khách hàng. Khách hàng chi tiêu cao nhất là ${ranked[0]?.name || '—'} với tổng ${formatVND(ranked[0]?.spent || 0)}.`,
+      table: {
+        headers: ['Khách hàng', 'Số đơn', 'Tổng chi tiêu'],
+        rows: ranked.map((r) => [r.name, String(r.count), formatVND(r.spent)]),
+      },
+    };
+  }
+
+  // 4. Đơn hàng -> cần quyền orders.view
   if (norm.includes('don') || norm.includes('cho') || norm.includes('giao') || norm.includes('huy')) {
+    if (!hasPermission(user, 'orders.view')) return denyTopic('đơn hàng');
+    const orders = db.getTable('orders');
     const pending = orders.filter((o) => o.status === 'pending');
     const making = orders.filter((o) => o.status === 'making');
     const shipping = orders.filter((o) => o.status === 'shipping');
@@ -297,23 +330,10 @@ export async function askAdminAssistant(question, history = []) {
     };
   }
 
-  // 4. Khách hàng
-  if (norm.includes('khach') || norm.includes('chi tieu')) {
-    const ranked = users.map((u) => {
-      const uOrders = orders.filter((o) => o.userId === u.id && o.status !== 'cancelled');
-      return { name: u.fullName, count: uOrders.length, spent: uOrders.reduce((s, o) => s + o.total, 0) };
-    }).sort((a, b) => b.spent - a.spent);
-    return {
-      reply: `Tiệm có ${users.length} khách hàng. Khách hàng chi tiêu cao nhất là ${ranked[0]?.name || '—'} với tổng ${formatVND(ranked[0]?.spent || 0)}.`,
-      table: {
-        headers: ['Khách hàng', 'Số đơn', 'Tổng chi tiêu'],
-        rows: ranked.map((r) => [r.name, String(r.count), formatVND(r.spent)]),
-      },
-    };
-  }
-
-  // 5. Mã giảm giá
+  // 5. Mã giảm giá -> cần quyền marketing.manage
   if (norm.includes('ma') || norm.includes('giam gia') || norm.includes('khuyen mai')) {
+    if (!hasPermission(user, 'marketing.manage')) return denyTopic('mã giảm giá và khuyến mãi');
+    const coupons = db.getTable('coupons');
     const active = coupons.filter((c) => c.isActive);
     return {
       reply: `Hiện có ${active.length}/${coupons.length} mã giảm giá đang hoạt động. Mã được dùng nhiều nhất là ${coupons.slice().sort((a, b) => b.used - a.used)[0]?.code || '—'}.`,
@@ -324,19 +344,35 @@ export async function askAdminAssistant(question, history = []) {
     };
   }
 
-  // Mặc định: tóm tắt tổng quan
-  const pendingCount = orders.filter((o) => o.status === 'pending').length;
-  const totalRev = monthly.reduce((s, m) => s + m.revenue, 0);
+  // Mặc định: chỉ tổng hợp đúng các chỉ số mà người dùng có quyền xem (tuyệt đối không lộ số liệu ngoài quyền)
+  const summaryRows = [];
+  if (hasPermission(user, 'dashboard.view')) {
+    const monthly = db.getTable('monthlyRevenue');
+    const totalRev = monthly.reduce((s, m) => s + m.revenue, 0);
+    summaryRows.push(['Doanh thu 12 tháng', formatVND(totalRev)]);
+  }
+  if (hasPermission(user, 'orders.view')) {
+    const pendingCount = db.getTable('orders').filter((o) => o.status === 'pending').length;
+    summaryRows.push(['Đơn chờ xác nhận', String(pendingCount)]);
+  }
+  if (hasPermission(user, 'products.manage')) {
+    const activeCount = db.getTable('products').filter((p) => p.isActive).length;
+    summaryRows.push(['Số mẫu bánh đang bán', String(activeCount)]);
+  }
+  if (hasPermission(user, 'customers.manage')) {
+    const custCount = db.getTable('users').filter((u) => u.role === 'customer').length;
+    summaryRows.push(['Tổng khách hàng', String(custCount)]);
+  }
+  if (hasPermission(user, 'inventory.view')) {
+    const lowCount = db.getTable('products')
+      .filter((p) => p.trackStock)
+      .reduce((cnt, p) => cnt + (p.sizes || []).filter((s) => (Number(s.stock) || 0) <= (p.lowStockThreshold ?? 5)).length, 0);
+    summaryRows.push(['Kích thước sắp hết / hết hàng', String(lowCount)]);
+  }
+
+  if (summaryRows.length === 0) return denyTopic('tổng quan');
   return {
-    reply: `Tổng quan nhanh: doanh thu 12 tháng đạt ${formatVND(totalRev)}, có ${pendingCount} đơn chờ xác nhận và ${products.filter((p) => p.isActive).length} mẫu bánh đang bán. Bạn có thể chọn các gợi ý bên dưới để xem bảng và biểu đồ chi tiết.`,
-    table: {
-      headers: ['Chỉ số', 'Giá trị'],
-      rows: [
-        ['Doanh thu 12 tháng', formatVND(totalRev)],
-        ['Đơn chờ xác nhận', String(pendingCount)],
-        ['Số mẫu bánh đang bán', String(products.filter((p) => p.isActive).length)],
-        ['Tổng khách hàng', String(users.length)],
-      ],
-    },
+    reply: 'Dưới đây là tóm tắt nhanh trong phạm vi quyền của bạn. Hãy chọn các câu hỏi gợi ý bên dưới để xem chi tiết.',
+    table: { headers: ['Chỉ số', 'Giá trị'], rows: summaryRows },
   };
 }

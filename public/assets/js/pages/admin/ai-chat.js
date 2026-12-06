@@ -2,17 +2,19 @@
 import { initAdminLayout } from '../../components/admin-layout.js';
 import { drawBarChart } from '../../components/charts.js';
 import { askAdminAssistant } from '../../services/chat.js';
+import { hasPermission } from '../../services/roles.js';
 import { escapeHtml, qs } from '../../utils/dom.js';
 import { readStorage, writeStorage } from '../../utils/storage.js';
 
 const STORAGE_KEY = 'tbm_admin_chat';
 const SUGGESTIONS = [
-  'Sản phẩm nào sắp hết hàng?',
-  'Tồn kho croissant còn bao nhiêu?',
-  'Doanh thu tuần này?',
-  'Bánh nào bán chạy nhất?',
-  'Đơn hàng đang chờ xác nhận?',
-  'Top khách hàng chi tiêu cao',
+  { text: 'Sản phẩm nào sắp hết hàng?', perm: 'inventory.view' },
+  { text: 'Tồn kho croissant còn bao nhiêu?', perm: 'inventory.view' },
+  { text: 'Doanh thu tuần này?', perm: 'dashboard.view' },
+  { text: 'Bánh nào bán chạy nhất?', perm: 'dashboard.view' },
+  { text: 'Đơn hàng đang chờ xác nhận?', perm: 'orders.view' },
+  { text: 'Top khách hàng chi tiêu cao', perm: 'customers.manage' },
+  { text: 'Hiệu quả mã giảm giá', perm: 'marketing.manage' },
 ];
 
 const WELCOME = {
@@ -28,8 +30,9 @@ if (admin) {
   const logEl = qs('#admin-chat-log');
   const inputEl = qs('#admin-chat-input');
 
-  qs('#admin-chat-chips').innerHTML = SUGGESTIONS.map((q) =>
-    `<button type="button" data-ask="${escapeHtml(q)}">${escapeHtml(q)}</button>`,
+  const allowedSuggestions = SUGGESTIONS.filter((s) => hasPermission(admin, s.perm));
+  qs('#admin-chat-chips').innerHTML = allowedSuggestions.map((s) =>
+    `<button type="button" data-ask="${escapeHtml(s.text)}">${escapeHtml(s.text)}</button>`,
   ).join('');
 
   function render(typing = false) {
