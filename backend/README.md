@@ -1,0 +1,77 @@
+# Backend – Tiệm Bánh Mây (phần Người B: Auth + Sản phẩm)
+
+Node.js 18+ / Express 4 / MySQL 8 (`mysql2`), JWT + bcrypt, RBAC 12 quyền theo `api-contract.md`.
+
+## 1. Phạm vi đã làm
+
+| Nhóm | Endpoint |
+|---|---|
+| Đăng ký / đăng nhập / JWT | `POST /api/auth/register`, `/login`, `/logout` · `GET/PATCH /api/auth/me` |
+| Mật khẩu | `POST /api/auth/change-password`, `/forgot-password`, `/reset-password` |
+| Sổ địa chỉ | `PUT /api/auth/addresses` |
+| Phân quyền | middleware `requireAuth`, `requirePermission`, `requireAnyPermission` (admin / nhân sự / khách) |
+| Danh mục & bộ lọc (công khai) | `GET /api/categories`, `/api/filters` |
+| Sản phẩm (công khai) | `GET /api/products` (tìm kiếm, lọc, sắp xếp, phân trang), `/products/:slug`, `/products/:slug/related` |
+| Đánh giá | `GET/POST /api/products/:id/reviews` |
+| Quản trị sản phẩm | `GET/POST /api/admin/products`, `PUT/DELETE /api/admin/products/:id`, `PATCH .../:id/toggle` |
+| Quản trị danh mục | `GET/POST /api/admin/categories`, `PUT/DELETE .../:id`, `PATCH .../:id/toggle` |
+| Upload ảnh | `POST /api/admin/upload` (multipart, trường `file`) **và** ảnh base64 nằm trong JSON của sản phẩm/danh mục |
+
+Không thuộc phạm vi (người khác làm): đơn hàng, kho/điều chỉnh tồn, mã giảm giá, banner, cài đặt, thống kê, vai trò/nhân sự, nhật ký (xem), trợ lý AI.
+
+## 2. Chạy
+
+```bash
+# 1) Nạp DB (xem mục 6 – schema cần sửa 1 dòng)
+mysql -u root -p --default-character-set=utf8mb4 < database/01_schema.sql
+mysql -u root -p --default-character-set=utf8mb4 < database/02_seed.sql
+mysql -u root -p --default-character-set=utf8mb4 < database/03_views.sql
+
+# 2) Backend (đặt thư mục backend/ cạnh public/ và database/)
+cd backend
+npm install
+cp .env.example .env          # rồi điền DB_PASSWORD và JWT_SECRET (>= 32 ký tự)
+npm start                     # http://localhost:4000  (cũng phục vụ luôn giao diện trong ../public)
+npm test                      # 25 test tích hợp trên MySQL thật (tự dọn dữ liệu)
+```
+
+Tạo `JWT_SECRET`: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`
+
+**Nối Frontend:** trong `public/assets/js/config.js` đặt `USE_MOCK = false`. Nếu mở giao diện qua chính Express (`http://localhost:4000`) thì `API_URL = 'http://localhost:4000/api'` giữ nguyên là chạy. Nếu vẫn chạy FE bằng `node server.js` ở cổng 3000, thêm origin vào `CORS_ORIGINS` – **nhưng ảnh upload lưu ở `PUBLIC_DIR/uploads`, nên hãy trỏ `PUBLIC_DIR` đúng thư mục `public` mà FE đang phục vụ**.
+
+Tài khoản thử (seed): `admin@bakery.vn / Admin@123`, `quanly@bakery.vn`, `nhanvien@bakery.vn`, `tho@bakery.vn` / `Staff@123`, `khach@bakery.vn / Khach@123`.
+
+## 3. Quy ước chung cho cả nhóm
+
+- **ID công khai có tiền tố** (đúng contract & `audit_logs.target_id` của seed): người dùng `u7`, sản phẩm `p7`, danh mục `c3`, đánh giá `r12`, địa chỉ `a5`. Kích thước dùng `variant_code` (`s16`). Dùng `parseId('p', value)` trong `src/utils/ids.js` để đọc (nhận cả `p7` lẫn `7`) và `toApiId('p', 7)` để xuất.
+- **Lỗi** luôn là `{ code, message, details? }`. Ném bằng `throw new HttpError(status, code, message)`; bọc handler bằng `asyncHandler`.
+- **`req.user`** sau `requireAuth`: `{ id (số, dùng làm tham số SQL), publicId: 'u7', role, fullName, email, phone, status, isStaff, mustChangePassword, permissions[] }`. Quyền/khoá tài khoản được **tải lại từ DB mỗi request** nên có hiệu lực ngay.
+- **Gắn quyền cho route của bạn:**
+  ```js
+  router.use(requireAuth);
+  router.get('/orders', requirePermission('orders.view'), handler);
+  router.patch('/orders/:id', requirePermission('orders.update'), handler);
+  ```
+  (`admin` luôn qua; `mustChangePassword` bị chặn `PASSWORD_CHANGE_REQUIRED`; khách gọi `/admin/*` bị `FORBIDDEN`.)
+- **Ghi nhật ký:** `recordAudit({ userId: req.user.id, action, targetType, targetId, detail }, req)` trong `src/utils/audit.js` – tự lọc mọi khoá chứa `pass|token|secret|hash|otp`, không bao giờ làm hỏng request chính.
+- Thêm router của bạn tại `src/routes/index.js`. Mọi truy vấn dùng `?` placeholder; **không đưa thẳng `req.query`/`req.body` (object/mảng) vào SQL** – mysql2 sẽ bung object thành mệnh đề SQL (xem `qstr()` trong `catalogService.js`).
+
+## 4. Hành vi đáng chú ý
+
+- **Tìm kiếm** không dấu, không phân biệt hoa thường, nhiều từ khoá (AND), kể cả `đ` (`dao` tìm ra "Đào"). Lọc: `category`, `occasion`, `flavor`, `minPrice`, `maxPrice`, `featured`, `inStockOnly`. Sắp xếp theo danh sách trắng: `popular|newest|price-asc|price-desc|rating`. Phân trang `page`, `pageSize` (mặc định 12, tối đa 48) → `{items,total,page,pageSize,totalPages}`.
+- Khách chỉ thấy bánh đang bán **và** thuộc danh mục đang hiện. Bánh hết hàng xếp cuối; ẩn hẳn khi `inStockOnly=1` hoặc cài đặt `show_out_of_stock = 0`.
+- **Admin sản phẩm:** `PUT` kiểu gộp (trường không gửi thì giữ nguyên). Đổi giá gốc → giá từng size tính lại. Sửa `sizeStocks` trên form → ghi `inventory_movements` để tồn luôn khớp sổ cái. Kích thước không bao giờ bị xoá cứng (chỉ `is_active = 0`). Xoá bánh đã có đơn **hoặc** đã có lịch sử kho ⇒ chỉ ẩn (`hiddenInstead: true`) để giữ lịch sử. Hỗ trợ thêm `sizes[]`, `occasions[]`, `flavorOptions[]`, `gallery[]` (form hiện tại của FE chưa gửi các trường này).
+- **Ảnh:** nhận PNG/JPEG/WebP, kiểm tra bằng "chữ ký" file (không tin Content-Type/đuôi), tối đa `UPLOAD_MAX_MB`, tên file ngẫu nhiên, không nhận SVG. Ảnh cũ không còn ai dùng (kể cả snapshot trong `order_items`) sẽ được dọn.
+- **Bảo mật:** bcrypt, đăng nhập chống dò email (so khớp hash giả), rate-limit đăng nhập/đăng ký/quên mật khẩu/đánh giá, OTP lưu dạng HMAC (không lưu mã gốc), sai OTP 5 lần thì huỷ mã, helmet, CORS theo danh sách, JSON giới hạn 5 MB (đủ cho ảnh nén Base64 trong form sản phẩm/danh mục).
+
+## 5. Hạn chế đã biết / việc nên làm tiếp
+
+1. **Gửi email OTP chưa có**: `src/utils/mailer.js` chỉ in ra console. Khi `NODE_ENV != production` và `EXPOSE_RESET_CODE=true`, API trả thêm `demoCode` để demo. Muốn dùng thật hãy cắm `nodemailer` vào đó.
+2. **Đăng xuất là stateless**: `POST /auth/logout` trả 204, token cũ vẫn hợp lệ tới khi hết hạn (`JWT_EXPIRES_IN`, mặc định 7 ngày). Khoá tài khoản/đổi quyền thì có hiệu lực ngay. Nếu cần thu hồi từng token cần thêm bảng/cột (vd. `token_version`).
+3. FE `forgot-password.js` luôn hiển thị `(Mã mô phỏng: ${res.demoCode})` – khi `demoCode` không có (production) sẽ hiện chữ `undefined`; nên sửa FE để ẩn dòng đó.
+4. Thông tin `forgot-password` trả `404 USER_NOT_FOUND` theo đúng contract (cho phép dò email đã đăng ký); đổi sang luôn trả `ok` nếu muốn chặt hơn.
+5. In-memory: bộ đếm sai OTP mất khi restart; rate-limit tính theo từng tiến trình (chạy nhiều instance cần store chung như Redis).
+
+## 6. Ghi chú về `database/01_schema.sql`
+
+Bản gốc có dòng `CONSTRAINT chk_pdep_not_self CHECK (perm_key <> requires_perm_key)` trong bảng `permission_dependencies` khiến MySQL 8.0 báo `ERROR 3823` (cột nằm trong khoá ngoại có `CASCADE`). **Dòng này đã được xoá** để nạp được; ràng buộc "quyền không phụ thuộc chính nó" nếu cần thì kiểm tra ở tầng backend hoặc dùng trigger.
