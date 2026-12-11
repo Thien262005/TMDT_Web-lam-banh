@@ -4,7 +4,10 @@ import { confirmDialog } from '../../components/dialog.js';
 import { showToast } from '../../components/toast.js';
 import {
   getCartItems,
+  isCartItemSelected,
   setCartQuantity,
+  setCartItemSelected,
+  setAllCartItemsSelected,
   removeCartItem,
   getSavedCouponCode,
   saveCouponCode,
@@ -67,22 +70,29 @@ function render() {
     return;
   }
 
-  const subtotal = items.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
-  // Kiểm tra lại điều kiện tối thiểu của mã đang áp nếu khách giảm số lượng
-  if (activeCoupon && subtotal < activeCoupon.minOrder) {
+  const outOfStockSet = new Set(outOfStockKeys);
+  const selectableItems = items.filter((item) => !outOfStockSet.has(item.key));
+  const selectedItems = selectableItems.filter(isCartItemSelected);
+  const selectedQty = selectedItems.reduce((sum, item) => sum + item.quantity, 0);
+  const selectedSubtotal = selectedItems.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
+
+  // Kiểm tra lại điều kiện tối thiểu của mã đang áp nếu khách bỏ chọn hoặc giảm số lượng
+  if (selectedItems.length > 0 && activeCoupon && selectedSubtotal < activeCoupon.minOrder) {
     couponError = `Mã ${activeCoupon.code} cần đơn tối thiểu ${formatVND(activeCoupon.minOrder)}.`;
     activeCoupon = null;
     saveCouponCode('');
   }
 
-  const totals = calculateCartTotals(items, activeCoupon, shipping);
-  const needMoreForFreeShip = Math.max(0, shipping.freeFrom - totals.subtotal);
-  const hasOutOfStock = outOfStockKeys.length > 0;
+  const totals = calculateCartTotals(selectedItems, activeCoupon, shipping);
+  const needMoreForFreeShip = selectedItems.length > 0 ? Math.max(0, shipping.freeFrom - totals.subtotal) : 0;
+  const allSelectableChecked = selectableItems.length > 0 && selectedItems.length === selectableItems.length;
+  const partiallyChecked = selectedItems.length > 0 && selectedItems.length < selectableItems.length;
 
   const itemsHtml = items.map((item) => {
     const href = item.type === 'custom' ? '/thiet-ke-banh' : '/san-pham/' + encodeURIComponent(item.slug);
     const maxStock = getCartItemMaxStock(item);
-    const isOut = outOfStockKeys.includes(item.key);
+    const isOut = outOfStockSet.has(item.key);
+    const isChecked = !isOut && isCartItemSelected(item);
     const atMax = !isOut && maxStock < 99 && item.quantity >= maxStock;
     const stockNote = isOut
       ? '<div style="margin-top:.375rem"><span class="badge badge-red">Hết hàng – vui lòng xoá</span></div>'
@@ -90,7 +100,10 @@ function render() {
         ? `<div class="muted" style="font-size:.75rem;margin-top:.25rem">Tồn kho hiện có: ${maxStock}</div>`
         : '';
     return `
-      <article class="cart-item" data-key="${escapeHtml(item.key)}">
+      <article class="cart-item ${isChecked ? 'is-selected' : 'is-unselected'}" data-key="${escapeHtml(item.key)}">
+        <label class="cart-item-check" title="${isOut ? 'Sản phẩm đã hết hàng' : 'Chọn sản phẩm để đặt mua'}">
+          <input type="checkbox" data-select="${escapeHtml(item.key)}" aria-label="Chọn mua ${escapeHtml(item.name)}" ${isChecked ? 'checked' : ''} ${isOut ? 'disabled' : ''}>
+        </label>
         <a href="${href}">
           <img class="cart-item-img" src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" width="176" height="220" style="${isOut ? 'opacity:.55;filter:grayscale(30%)' : ''}">
         </a>
@@ -134,7 +147,16 @@ function render() {
   root.innerHTML = `
     ${noticeHtml}
     <div class="cart-layout">
-      <section aria-label="Danh sách bánh trong giỏ" class="cart-list">${itemsHtml}</section>
+      <section aria-label="Danh sách bánh trong giỏ" class="cart-list">
+        <div class="cart-toolbar">
+          <label class="check" style="cursor:pointer;font-weight:600">
+            <input type="checkbox" id="cart-select-all" ${allSelectableChecked ? 'checked' : ''} ${selectableItems.length === 0 ? 'disabled' : ''}>
+            <span>Chọn tất cả (${selectableItems.length} sản phẩm)</span>
+          </label>
+          <span class="muted" style="font-size:.875rem">Đã chọn <strong>${selectedItems.length}</strong> / ${items.length} món</span>
+        </div>
+        ${itemsHtml}
+      </section>
 
       <aside class="card stack" aria-labelledby="summary-head">
         <h2 id="summary-head" style="font-size:1.375rem">Tóm tắt đơn hàng</h2>
@@ -157,31 +179,43 @@ function render() {
         </form>
 
         <ul class="breakdown-list" style="margin:0;padding-top:.75rem;border-top:1px solid var(--border)">
-          <li><span>Tạm tính</span><strong>${formatVND(totals.subtotal)}</strong></li>
-          <li><span>Phí giao hàng dự kiến</span><strong>${totals.shippingFee === 0 ? 'Miễn phí' : formatVND(totals.shippingFee)}</strong></li>
+          <li><span>Tạm tính (${selectedQty} sản phẩm)</span><strong>${formatVND(totals.subtotal)}</strong></li>
+          <li><span>Phí giao hàng dự kiến</span><strong>${selectedItems.length === 0 ? '—' : (totals.shippingFee === 0 ? 'Miễn phí' : formatVND(totals.shippingFee))}</strong></li>
           ${totals.discount > 0 ? `<li><span>Giảm giá</span><strong style="color:var(--success)">-${formatVND(totals.discount)}</strong></li>` : ''}
         </ul>
 
-        ${needMoreForFreeShip > 0 ? `<p class="muted" style="font-size:.875rem;margin:0">Mua thêm <strong>${formatVND(needMoreForFreeShip)}</strong> để được miễn phí giao hàng.</p>` : ''}
+        ${selectedItems.length === 0
+          ? '<p class="muted" style="font-size:.875rem;margin:0">Đánh dấu chọn sản phẩm bạn muốn mua để tính tổng thanh toán.</p>'
+          : (needMoreForFreeShip > 0 ? `<p class="muted" style="font-size:.875rem;margin:0">Mua thêm <strong>${formatVND(needMoreForFreeShip)}</strong> để được miễn phí giao hàng.</p>` : '')}
 
         <div class="row" style="justify-content:space-between;padding-top:.75rem;border-top:2px solid var(--border)">
           <strong>Tổng cộng</strong>
           <strong class="price" style="font-size:1.5rem">${formatVND(totals.total)}</strong>
         </div>
 
-        ${hasOutOfStock
-          ? `<button type="button" class="btn btn-secondary btn-lg btn-block" disabled aria-disabled="true">${icon('production_quantity_limits')}Xoá sản phẩm hết hàng để tiếp tục</button>`
-          : `<a href="/thanh-toan" class="btn btn-berry btn-lg btn-block">${icon('shopping_bag')}Tiến hành thanh toán</a>`}
+        ${selectedItems.length === 0
+          ? `<button type="button" class="btn btn-secondary btn-lg btn-block" disabled aria-disabled="true">${icon(selectableItems.length === 0 ? 'production_quantity_limits' : 'check_box_outline_blank')}${selectableItems.length === 0 ? 'Xoá sản phẩm hết hàng để tiếp tục' : 'Chọn sản phẩm để thanh toán'}</button>`
+          : `<a href="/thanh-toan" class="btn btn-berry btn-lg btn-block">${icon('shopping_bag')}Tiến hành thanh toán (${selectedItems.length})</a>`}
         <a href="/banh-kem" class="btn btn-ghost btn-block">${icon('arrow_back')}Tiếp tục chọn bánh</a>
       </aside>
     </div>`;
 
-  bindEvents();
+  const selectAllEl = qs('#cart-select-all');
+  if (selectAllEl) selectAllEl.indeterminate = partiallyChecked;
+
+  bindEvents(outOfStockKeys);
 }
 
 async function applyCoupon(code) {
-  const items = getCartItems();
-  const subtotal = items.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
+  const { items, outOfStockKeys } = reconcileCartWithStock();
+  const outSet = new Set(outOfStockKeys);
+  const selectedItems = items.filter((i) => !outSet.has(i.key) && isCartItemSelected(i));
+  if (selectedItems.length === 0) {
+    couponError = 'Vui lòng đánh dấu chọn ít nhất 1 sản phẩm trước khi áp mã giảm giá.';
+    render();
+    return;
+  }
+  const subtotal = selectedItems.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
   couponError = '';
   try {
     activeCoupon = await validateCoupon(code, subtotal);
@@ -195,7 +229,21 @@ async function applyCoupon(code) {
   render();
 }
 
-function bindEvents() {
+function bindEvents(outOfStockKeys = []) {
+  root.onchange = (event) => {
+    if (event.target.id === 'cart-select-all') {
+      couponError = '';
+      setAllCartItemsSelected(event.target.checked, outOfStockKeys);
+      render();
+      return;
+    }
+    const sel = event.target.closest('[data-select]');
+    if (sel) {
+      couponError = '';
+      setCartItemSelected(sel.dataset.select, sel.checked);
+      render();
+    }
+  };
   root.onclick = async (event) => {
     const inc = event.target.closest('[data-inc]');
     if (inc) {
@@ -268,9 +316,11 @@ function bindEvents() {
   publicCoupons = coupons;
 
   const savedCode = getSavedCouponCode();
-  const items = getCartItems();
-  if (savedCode && items.length) {
-    const subtotal = items.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
+  const { items, outOfStockKeys } = reconcileCartWithStock();
+  const outSet = new Set(outOfStockKeys);
+  const selectedItems = items.filter((i) => !outSet.has(i.key) && isCartItemSelected(i));
+  if (savedCode && selectedItems.length) {
+    const subtotal = selectedItems.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
     try {
       activeCoupon = await validateCoupon(savedCode, subtotal);
     } catch (error) {

@@ -1,5 +1,4 @@
 // routes/index.js – gom tất cả router dưới tiền tố /api.
-// Các thành viên khác chỉ cần thêm 1 dòng `router.use(...)` cho phần của mình ở mục "MODULE KHÁC".
 import { Router } from 'express';
 import authRoutes from './auth.routes.js';
 import catalogRoutes from './catalog.routes.js';
@@ -7,6 +6,14 @@ import adminCatalogRoutes from './admin.catalog.routes.js';
 import adminRolesRoutes from './admin.roles.routes.js';
 import adminAuditRoutes from './admin.audit.routes.js';
 import customCakeRoutes from './customCake.routes.js';
+// --- Người C: Giỏ hàng + Đơn hàng + Thanh toán ---
+import cartRoutes from './cart.routes.js';
+import orderRoutes from './order.routes.js';
+import adminOrderRoutes from './admin.order.routes.js';
+import { couponPublicRouter, couponAdminRouter } from './coupon.routes.js';
+import inventoryPublicRoutes from './inventory.public.routes.js';
+import { settingsPublicRouter, settingsAdminRouter } from './settings.routes.js';
+import adminInventoryRoutes from './admin.inventory.routes.js';
 
 const router = Router();
 
@@ -20,8 +27,15 @@ router.use('/admin', adminAuditRoutes);     // /admin/audit-logs             (au
 router.use('/custom-cake', customCakeRoutes); // /custom-cake/options (công khai)
 router.use('/', catalogRoutes);             // /categories, /filters, /products...
 
-// --- MODULE KHÁC (Người A/C/D...): thêm router của bạn tại đây, ví dụ:
-// router.use('/orders', orderRoutes);
-// router.use('/admin', adminOrderRoutes);   // nhớ dùng requireAuth + requirePermission(...)
+// --- Người C: Giỏ hàng + Đơn hàng + Thanh toán ---
+router.use('/cart', cartRoutes);            // /cart (GET/POST/PATCH/DELETE) + /cart/inventory-check
+router.use('/orders', orderRoutes);         // /orders (POST/GET) + /orders/:id/cancel
+router.use('/admin', adminOrderRoutes);     // /admin/stats, /admin/orders*, /admin/customers*
+router.use('/coupons', couponPublicRouter); // /coupons/public, /coupons/validate
+router.use('/admin', couponAdminRouter);    // /admin/coupons* (marketing.manage)
+router.use('/inventory', inventoryPublicRoutes); // /inventory/check-cart, /inventory/custom-capacity
+router.use('/', settingsPublicRouter);          // /settings/public, /banners, /testimonials, /newsletter
+router.use('/admin', settingsAdminRouter);       // /admin/settings*, /admin/banners*
+router.use('/admin', adminInventoryRoutes);     // /admin/inventory*, /admin/inventory/logs, /adjust
 
 export default router;
