@@ -29,8 +29,8 @@ const router = Router();
 router.get('/stats',
   requireAuth, requirePermission('dashboard.view'),
   asyncHandler(async (req, res) => {
-    const range = typeof req.query.range === 'string' ? req.query.range : '30d';
-    const groupBy = typeof req.query.groupBy === 'string' ? req.query.groupBy : 'day';
+    const range = typeof req.query.range === 'string' ? req.query.range : '12m';
+    const groupBy = typeof req.query.groupBy === 'string' ? req.query.groupBy : 'month';
     const data = await adminGetStats({ range, groupBy });
     res.json(data);
   }),

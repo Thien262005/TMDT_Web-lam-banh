@@ -45,3 +45,7 @@ export const changePasswordLimiter = make({
   windowMs: 15 * 60 * 1000, limit: 10, skipSuccessfulRequests: true,
   message: 'Bạn đổi mật khẩu quá nhiều lần. Vui lòng thử lại sau 15 phút.',
 });
+export const chatLimiter = make({
+  windowMs: 60 * 1000, limit: 25,
+  message: 'Bạn gửi tin nhắn quá nhanh. Vui lòng chờ một lát rồi thử lại.',
+});

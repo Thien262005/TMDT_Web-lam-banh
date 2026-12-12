@@ -8,6 +8,7 @@ import { validateCoupon, incrementCouponUsage, calcDiscount } from './couponServ
 import { clearCart, removeOrderedItems } from './cartService.js';
 import { recordAudit } from '../utils/audit.js';
 import { getBankInfo } from './settingsService.js';
+import { getDashboardStats } from './statisticsService.js';
 
 /* ======================================================================
    Tiện ích
@@ -631,97 +632,9 @@ export async function adminUpdateOrder(rawId, { status, paymentStatus, note = ''
 }
 
 /* ======================================================================
-   ADMIN: Thống kê (GET /admin/stats)
+   ADMIN: Thống kê (GET /admin/stats) – uỷ quyền về statisticsService
    ====================================================================== */
 
-export async function adminGetStats({ range = '30d', groupBy = 'day' } = {}) {
-  // Tính khoảng thời gian
-  const rangeMap = { '7d': 7, '30d': 30, '90d': 90, '12m': 365 };
-  const days = rangeMap[range] ?? 30;
-
-  // KPIs
-  const kpi = await queryOne(
-    `SELECT
-       COALESCE(SUM(CASE WHEN status <> 'cancelled' THEN total_amount ELSE 0 END), 0) AS revenue,
-       COUNT(CASE WHEN status <> 'cancelled' THEN 1 END) AS orderCount,
-       COUNT(CASE WHEN status = 'pending' THEN 1 END) AS pendingCount
-     FROM orders
-     WHERE created_at >= DATE_SUB(NOW(), INTERVAL ? DAY)`,
-    [days],
-  );
-
-  const newCustomers = await queryOne(
-    `SELECT COUNT(*) AS cnt FROM users
-     WHERE role = 'customer' AND created_at >= DATE_SUB(NOW(), INTERVAL ? DAY)`,
-    [days],
-  );
-
-  // Biểu đồ theo ngày hoặc tháng
-  const dateFmt = groupBy === 'month' ? '%Y-%m' : '%Y-%m-%d';
-  const chartRows = await query(
-    `SELECT DATE_FORMAT(created_at, ?) AS label,
-            COALESCE(SUM(CASE WHEN status <> 'cancelled' THEN total_amount ELSE 0 END), 0) AS value
-     FROM orders
-     WHERE created_at >= DATE_SUB(NOW(), INTERVAL ? DAY)
-     GROUP BY label ORDER BY label ASC`,
-    [dateFmt, days],
-  );
-
-  // Thống kê theo trạng thái
-  const statusRows = await query(
-    `SELECT status, COUNT(*) AS cnt FROM orders
-     WHERE created_at >= DATE_SUB(NOW(), INTERVAL ? DAY)
-     GROUP BY status`,
-    [days],
-  );
-  const statusCounts = Object.fromEntries(statusRows.map((r) => [r.status, Number(r.cnt)]));
-
-  // Top sản phẩm
-  const topProducts = await query(
-    `SELECT oi.product_id, oi.product_name, oi.product_image,
-            SUM(oi.quantity) AS sold, SUM(oi.line_total) AS revenue
-     FROM order_items oi
-     INNER JOIN orders o ON o.id = oi.order_id
-     WHERE o.created_at >= DATE_SUB(NOW(), INTERVAL ? DAY) AND o.status <> 'cancelled'
-     GROUP BY oi.product_id, oi.product_name, oi.product_image
-     ORDER BY sold DESC LIMIT 5`,
-    [days],
-  );
-
-  // Đơn gần nhất
-  const recentOrders = await query(
-    `SELECT id, order_code, customer_name, customer_phone, total_amount, status, payment_status, created_at
-     FROM orders ORDER BY created_at DESC LIMIT 10`,
-  );
-
-  return {
-    kpis: {
-      revenue: Number(kpi?.revenue ?? 0),
-      orderCount: Number(kpi?.orderCount ?? 0),
-      newCustomers: Number(newCustomers?.cnt ?? 0),
-      pendingCount: Number(kpi?.pendingCount ?? 0),
-    },
-    chart: {
-      labels: chartRows.map((r) => r.label),
-      values: chartRows.map((r) => Number(r.value)),
-    },
-    statusCounts,
-    topProducts: topProducts.map((r) => ({
-      productId: r.product_id ? toApiId('p', r.product_id) : null,
-      productName: r.product_name,
-      productImage: r.product_image,
-      sold: Number(r.sold),
-      revenue: Number(r.revenue),
-    })),
-    recentOrders: recentOrders.map((r) => ({
-      id: toApiId('o', r.id),
-      orderCode: r.order_code,
-      customerName: r.customer_name,
-      customerPhone: r.customer_phone,
-      total: Number(r.total_amount),
-      status: r.status,
-      paymentStatus: r.payment_status,
-      createdAt: String(r.created_at),
-    })),
-  };
+export async function adminGetStats({ range = '12m', groupBy = 'month' } = {}) {
+  return getDashboardStats({ range, groupBy });
 }

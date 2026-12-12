@@ -1,6 +1,6 @@
 // server.js – điểm khởi chạy:  npm start
 import { env } from './config/env.js';
-import { pool } from './config/db.js';
+import { pool, closeAllPools } from './config/db.js';
 import { createApp } from './app.js';
 
 try {
@@ -15,6 +15,6 @@ const server = createApp().listen(env.port, () => {
   console.log(`Tiệm Bánh Mây chạy tại http://localhost:${env.port}  (API: /api, môi trường: ${env.nodeEnv})`);
 });
 
-const shutdown = () => server.close(() => pool.end().then(() => process.exit(0)));
+const shutdown = () => server.close(() => closeAllPools().then(() => process.exit(0)));
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);

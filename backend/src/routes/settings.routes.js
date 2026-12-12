@@ -26,6 +26,11 @@ settingsPublicRouter.get('/settings/public', asyncHandler(async (req, res) => {
   res.json(await getPublicSettings());
 }));
 
+// Alias chuẩn hoá theo tài liệu thiết kế (/api/public/settings)
+settingsPublicRouter.get('/public/settings', asyncHandler(async (req, res) => {
+  res.json(await getPublicSettings());
+}));
+
 settingsPublicRouter.get('/banners', asyncHandler(async (req, res) => {
   res.json(await listPublicBanners());
 }));

@@ -43,6 +43,19 @@ export const env = {
     database: process.env.DB_NAME || 'tiem_banh_may',
   },
 
+  aiDb: {
+    user: (process.env.AI_DB_USER || '').trim(),
+    password: process.env.AI_DB_PASSWORD || '',
+  },
+
+  ai: {
+    provider: (process.env.AI_PROVIDER || 'gemini').trim().toLowerCase(),
+    apiKey: (process.env.AI_API_KEY || process.env.GEMINI_API_KEY || '').trim(),
+    model: (process.env.AI_MODEL || 'gemini-2.5-flash').trim(),
+    timeoutMs: Math.min(60000, Math.max(3000, toInt(process.env.AI_TIMEOUT_MS, 15000))),
+    baseUrl: (process.env.AI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta').trim().replace(/\/+$/, ''),
+  },
+
   jwtSecret,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   bcryptRounds: Math.min(14, Math.max(8, toInt(process.env.BCRYPT_ROUNDS, 10))),

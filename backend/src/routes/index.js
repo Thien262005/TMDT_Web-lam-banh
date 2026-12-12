@@ -14,6 +14,9 @@ import { couponPublicRouter, couponAdminRouter } from './coupon.routes.js';
 import inventoryPublicRoutes from './inventory.public.routes.js';
 import { settingsPublicRouter, settingsAdminRouter } from './settings.routes.js';
 import adminInventoryRoutes from './admin.inventory.routes.js';
+// --- Người D: Thống kê + AI + Setting ---
+import adminStatisticsRoutes from './admin.statistics.routes.js';
+import chatRoutes from './chat.routes.js';
 
 const router = Router();
 
@@ -37,5 +40,9 @@ router.use('/inventory', inventoryPublicRoutes); // /inventory/check-cart, /inve
 router.use('/', settingsPublicRouter);          // /settings/public, /banners, /testimonials, /newsletter
 router.use('/admin', settingsAdminRouter);       // /admin/settings*, /admin/banners*
 router.use('/admin', adminInventoryRoutes);     // /admin/inventory*, /admin/inventory/logs, /adjust
+
+// --- Người D: Thống kê + AI + Setting ---
+router.use('/admin', adminStatisticsRoutes);    // /admin/statistics/*
+router.use('/chat', chatRoutes);                // /chat/customer, /chat/admin
 
 export default router;
