@@ -741,7 +741,7 @@ export async function handleAdminChat(body, user) {
   const classified = await classifyIntent(question, history);
   const result = await execIntent(classified, question, user);
 
-  let reply = result.fallbackReply;
+  let reply = result.fallbackReply || result.reply || '';
   let usedAi = false;
 
   if (!result.denied) {
