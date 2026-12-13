@@ -2,6 +2,7 @@
 // Dữ liệu từ bảng custom_cake_options (chỉ dòng is_active = 1), hình dạng khớp CUSTOM_CAKE_OPTIONS của FE.
 import { pool, query } from '../config/db.js';
 import { HttpError } from '../utils/httpError.js';
+import { parseVnDateTime } from '../utils/time.js';
 
 // option_type -> [khoá trả về, có trường price hay không]
 const GROUPS = {
@@ -76,6 +77,7 @@ export async function priceAndValidateCustomCake(rawOptions, {
   orderDeliveryDate = '',
   orderDeliverySlot = '',
   requireSchedule = true,
+  nowMs = Date.now(),
 } = {}) {
   if (!rawOptions || typeof rawOptions !== 'object' || Array.isArray(rawOptions)) {
     throw new HttpError(400, 'INVALID_CUSTOM_OPTION', 'Thiếu cấu hình tuỳ chọn bánh thiết kế riêng (customOptions).');
@@ -203,11 +205,11 @@ export async function priceAndValidateCustomCake(rawOptions, {
     const slotMeta = parseMeta(matchedSlot.meta_json);
     const startHour = Number(slotMeta.startHour);
     const hh = Number.isFinite(startHour) ? String(startHour).padStart(2, '0') : '08';
-    const deliveryAt = new Date(`${effectiveDate}T${hh}:00:00`);
+    const deliveryAt = parseVnDateTime(effectiveDate, hh, '00', '00');
     if (Number.isNaN(deliveryAt.getTime())) {
       throw new HttpError(400, 'INVALID_DELIVERY_DATE', 'Ngày giờ giao bánh không hợp lệ.');
     }
-    const earliestMs = Date.now() + effectiveLeadHours * 3600 * 1000;
+    const earliestMs = Number(nowMs) + effectiveLeadHours * 3600 * 1000;
     if (deliveryAt.getTime() < earliestMs) {
       throw new HttpError(
         400,

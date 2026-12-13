@@ -438,3 +438,73 @@ describe('M17 – Production guards, /health, Helmet CSP & cache headers', () =>
     assert.ok(weakAccounts.some((x) => x.includes('admin@bakery.vn')), 'Phải phát hiện admin@bakery.vn dùng mật khẩu seed');
   });
 });
+
+describe('Timezone +07:00 – Nhất quán giờ Việt Nam ở biên nửa đêm giữa DB và Backend', () => {
+  it('toVnDateString, toVnDateTimeString, getVnYearMonth và parseVnDateTime xử lý đúng biên nửa đêm +07:00 (độc lập múi giờ host)', async () => {
+    const {
+      toVnDateString,
+      toVnDateTimeString,
+      getVnYearMonth,
+      parseVnDateTime,
+    } = await import('../src/utils/time.js');
+
+    // 17:30 UTC ngày 13/12 = 00:30 (+07:00) ngày 14/12
+    const justAfterMidnightVn = new Date('2026-12-13T17:30:00.000Z');
+    assert.equal(toVnDateString(justAfterMidnightVn), '2026-12-14');
+    assert.equal(toVnDateTimeString(justAfterMidnightVn), '2026-12-14 00:30:00');
+
+    // 17:15 UTC ngày 31/12/2026 = 00:15 (+07:00) ngày 01/01/2027 (vượt biên tháng + năm)
+    const newYearMidnightVn = new Date('2026-12-31T17:15:00.000Z');
+    assert.equal(toVnDateString(newYearMidnightVn), '2027-01-01');
+    const ym = getVnYearMonth(newYearMidnightVn);
+    assert.equal(ym.year, 2027);
+    assert.equal(ym.month, 1);
+    assert.equal(ym.ym, '2027-01');
+
+    // 08:00 (+07:00) ngày 14/12 = 01:00 UTC ngày 14/12
+    const deliveryMorning = parseVnDateTime('2026-12-14', '08', '00', '00');
+    assert.equal(deliveryMorning.toISOString(), '2026-12-14T01:00:00.000Z');
+  });
+
+  it('cả pool ghi và aiPool chỉ đọc đều đặt session time_zone = +07:00 và CURDATE() khớp toVnDateString()', async () => {
+    const { toVnDateString } = await import('../src/utils/time.js');
+    const { aiQueryOne } = await import('../src/config/db.js');
+
+    const [writeRows] = await pool.query('SELECT @@session.time_zone AS tz, DATE_FORMAT(CURDATE(), "%Y-%m-%d") AS today');
+    assert.equal(writeRows[0].tz, '+07:00');
+    assert.equal(writeRows[0].today, toVnDateString(new Date()));
+
+    const aiRow = await aiQueryOne('SELECT @@session.time_zone AS tz');
+    assert.equal(aiRow.tz, '+07:00');
+  });
+
+  it('priceAndValidateCustomCake kiểm tra thời gian đặt trước theo đúng giờ +07:00 tại biên nửa đêm', async () => {
+    const { priceAndValidateCustomCake } = await import('../src/services/customCakeService.js');
+    const baseSelection = {
+      sizeId: '16cm-1',
+      spongeId: 'vani',
+      creamId: 'whipping',
+      colorId: 'kem-sua',
+      fillingId: 'none',
+      toppingIds: [],
+      deliveryDate: '2026-12-14',
+      deliverySlot: '08:00 – 10:00',
+    };
+
+    // 00:30 (+07:00) ngày 14/12 -> giao 08:00 (+07:00) ngày 14/12 (cách 7.5 giờ >= 4 giờ) -> HỢP LỆ
+    const okRes = await priceAndValidateCustomCake(baseSelection, {
+      minLeadHoursBase: 4,
+      nowMs: new Date('2026-12-13T17:30:00.000Z').getTime(),
+    });
+    assert.ok(okRes.unitPrice > 0);
+
+    // 05:30 (+07:00) ngày 14/12 -> giao 08:00 (+07:00) ngày 14/12 (chỉ cách 2.5 giờ < 4 giờ) -> BỊ CHẶN
+    await assert.rejects(
+      () => priceAndValidateCustomCake(baseSelection, {
+        minLeadHoursBase: 4,
+        nowMs: new Date('2026-12-13T22:30:00.000Z').getTime(),
+      }),
+      (err) => err && err.code === 'LEAD_TIME_TOO_SHORT',
+    );
+  });
+});

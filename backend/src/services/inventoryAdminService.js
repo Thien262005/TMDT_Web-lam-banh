@@ -5,6 +5,7 @@ import { pool, query, queryOne, withTransaction } from '../config/db.js';
 import { HttpError } from '../utils/httpError.js';
 import { toApiId, parseId } from '../utils/ids.js';
 import { recordAudit } from '../utils/audit.js';
+import { toVnDateTimeString } from '../utils/time.js';
 
 // Map lý do giữa enum DB (inventory_movements.reason) và khoá FE (INVENTORY_REASONS)
 const REASON_DB_TO_FE = { restock: 'import', adjustment: 'audit', damaged: 'damaged', sale: 'sale', cancel_restore: 'cancel_return' };
@@ -124,7 +125,7 @@ export async function adminAdjustStock(body, actorId, req = null) {
 
     const log = {
       id: toApiId('inv', ins.insertId),
-      createdAt: new Date().toISOString().slice(0, 19).replace('T', ' '),
+      createdAt: toVnDateTimeString(),
       productId: toApiId('p', v.pid),
       productName: v.name,
       sizeId: v.variant_code,

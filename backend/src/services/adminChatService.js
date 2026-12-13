@@ -11,6 +11,7 @@ import { parseId, toApiId } from '../utils/ids.js';
 import { escapeLike, removeAccents, sqlNoD } from '../utils/text.js';
 import { assertValid, cleanText, isPlainObject, requiredText } from '../utils/validate.js';
 import { generateGemini } from './aiService.js';
+import { toVnDateString, getVnYearMonth } from '../utils/time.js';
 import {
   resolveOwnedOrNewSession,
   assertSessionMessageLimit,
@@ -54,8 +55,7 @@ function detectSecurityOrMutationBlock(text) {
 }
 
 function getCurrentYearMonth() {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  return getVnYearMonth().ym;
 }
 
 function getPrevYearMonth(ym) {
@@ -335,7 +335,7 @@ async function execIntent(classified, question, user) {
         : 'Hôm nay chưa ghi nhận đơn hàng hoàn thành và đã thanh toán nào.',
       table: {
         headers: ['Ngày', 'Đơn hoàn thành (đã TT)', 'Doanh thu', 'Trung bình/đơn'],
-        rows: [[String(row?.order_date || new Date().toISOString().slice(0, 10)), String(cnt), formatVnd(rev), formatVnd(row?.avg_order_value ?? 0)]],
+        rows: [[String(row?.order_date || toVnDateString()), String(cnt), formatVnd(rev), formatVnd(row?.avg_order_value ?? 0)]],
       },
       relatedData: { completedOrderCount: cnt, netRevenue: rev },
     };

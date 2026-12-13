@@ -4,6 +4,7 @@ import { pool, query, queryOne } from '../config/db.js';
 import { HttpError } from '../utils/httpError.js';
 import { toApiId } from '../utils/ids.js';
 import { assertValid, cleanText, isPlainObject, toIntInRange } from '../utils/validate.js';
+import { toVnDateString } from '../utils/time.js';
 
 const COUPON_CODE_RE = /^[A-Z0-9_-]{3,32}$/;
 const VALID_COUPON_TYPES = new Set(['percent', 'fixed', 'shipping']);
@@ -101,7 +102,7 @@ function toDto(row) {
 
 /* ---------- Danh sách mã giảm giá hiển thị công khai (đang hoạt động) ---------- */
 export async function getPublicCoupons() {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = toVnDateString();
   const rows = await query(
     `SELECT * FROM coupons
      WHERE is_active = 1 AND starts_at <= ? AND expires_at >= ?
@@ -122,7 +123,7 @@ export async function validateCoupon(code, subtotal, conn = pool, { forUpdate = 
   const row = await queryOne(sql, [trimmed], conn);
   if (!row) throw new HttpError(404, 'COUPON_NOT_FOUND', 'Mã giảm giá không tồn tại.');
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = toVnDateString();
   if (!row.is_active || today < String(row.starts_at).slice(0, 10) || today > String(row.expires_at).slice(0, 10)) {
     throw new HttpError(400, 'COUPON_EXPIRED', 'Mã giảm giá đã hết hạn hoặc chưa đến ngày áp dụng.');
   }

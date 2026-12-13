@@ -7,6 +7,7 @@ import { query, queryOne } from '../config/db.js';
 import { toApiId } from '../utils/ids.js';
 import { clampInt, cleanText, validationError } from '../utils/validate.js';
 import { DEFAULT_PRODUCT_IMAGE } from './catalogService.js';
+import { toVnDateString, getVnYearMonth } from '../utils/time.js';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -92,7 +93,7 @@ function resolvePeriod(params = {}, defaultRange = '30d') {
     endDate = mr.endDate;
     range = 'custom';
   } else if (startDate || endDate) {
-    const today = toLocalDateStr(new Date());
+    const today = toVnDateString();
     startDate = startDate || addDaysStr(endDate, -29);
     endDate = endDate || today;
     if (startDate > endDate) {
@@ -100,7 +101,7 @@ function resolvePeriod(params = {}, defaultRange = '30d') {
     }
     range = 'custom';
   } else if (range !== 'all') {
-    const today = toLocalDateStr(new Date());
+    const today = toVnDateString();
     endDate = today;
     if (range === '7d') {
       startDate = addDaysStr(today, -6);
@@ -109,9 +110,9 @@ function resolvePeriod(params = {}, defaultRange = '30d') {
     } else if (range === '90d') {
       startDate = addDaysStr(today, -89);
     } else if (range === '12m') {
-      const now = new Date();
-      const firstOfWindow = new Date(now.getFullYear(), now.getMonth() - 11, 1);
-      startDate = toLocalDateStr(firstOfWindow);
+      const { year, month } = getVnYearMonth();
+      const firstOfWindow = new Date(Date.UTC(year, month - 12, 1));
+      startDate = firstOfWindow.toISOString().slice(0, 10);
     }
   }
 
