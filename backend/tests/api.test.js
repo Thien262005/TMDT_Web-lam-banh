@@ -1,6 +1,7 @@
 // Test tích hợp: chạy trên MySQL THẬT đã nạp seed (database/01..03). Cần MySQL đang chạy.
 //   npm test
 // Test tự dọn dữ liệu mình tạo ra. Ảnh upload ghi vào thư mục tạm, không đụng public/uploads.
+import './_testEnv.js';
 import { before, after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

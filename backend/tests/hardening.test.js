@@ -1,11 +1,14 @@
 // hardening.test.js – kiểm thử hồi quy cho các bản vá backend M10..M13, M15, M17
+import { setMockGeminiHandler } from './_testEnv.js';
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 
+import { env } from '../src/config/env.js';
 import { createApp } from '../src/app.js';
 import { pool, closeAllPools } from '../src/config/db.js';
 import { deleteUploadFile } from '../src/utils/images.js';
+import { generateGemini } from '../src/services/aiService.js';
 
 let server;
 let baseUrl;
@@ -48,6 +51,43 @@ before(async () => {
 after(async () => {
   if (server) await new Promise((resolve) => server.close(resolve));
   await closeAllPools();
+});
+
+describe('Test Isolation – Không đọc backend/.env thật và chặn gọi mạng ngoài', () => {
+  it('env.ai.apiKey luôn rỗng ở chế độ test và mọi gọi mạng ngoài đều bị chặn hoặc giả lập', async () => {
+    assert.equal(env.nodeEnv, 'test');
+    assert.equal(env.ai.apiKey, '');
+    await assert.rejects(
+      () => fetch('https://example.com/should-be-blocked'),
+      /TEST_NETWORK_BLOCKED/,
+    );
+
+    // Giả lập Gemini trả JSON hợp lệ trong bộ nhớ (không gọi ra mạng thật)
+    const prevKey = env.ai.apiKey;
+    env.ai.apiKey = 'mock-key-in-memory-only';
+    setMockGeminiHandler(async () => new Response(JSON.stringify({
+      candidates: [{
+        content: {
+          parts: [
+            { thought: true, text: 'Suy luận nội bộ không được ghép vào JSON' },
+            { text: '{"reply":"Phản hồi giả lập","productIds":[],"actions":[]}' },
+          ],
+        },
+      }],
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+
+    try {
+      const res = await generateGemini({
+        messages: [{ role: 'user', text: 'Xin chào' }],
+        expectJson: true,
+      });
+      assert.equal(res.ok, true);
+      assert.equal(res.json.reply, 'Phản hồi giả lập');
+    } finally {
+      setMockGeminiHandler(null);
+      env.ai.apiKey = prevKey;
+    }
+  });
 });
 
 describe('M10 – Banner validation, safe image storage, audit_logs', () => {

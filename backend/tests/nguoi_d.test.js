@@ -1,6 +1,7 @@
 // Test tích hợp cho phần Người D (Thống kê + AI Customer + AI Admin + Settings/VietQR).
 // Chạy trên MySQL THẬT đã nạp seed (database/01_schema.sql -> 02_seed.sql -> 03_views.sql):
 //   npm run test:nguoi-d
+import './_testEnv.js';
 import { before, after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

@@ -1,5 +1,6 @@
 // security.test.js – kiểm thử tích hợp bảo mật đơn hàng, thanh toán, tra cứu và định giá bánh thiết kế riêng.
 // Chạy trên MySQL/MariaDB thật đã nạp database/01..03. Tự dọn sạch toàn bộ dữ liệu tạo ra sau khi chạy.
+import './_testEnv.js';
 import { before, after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';

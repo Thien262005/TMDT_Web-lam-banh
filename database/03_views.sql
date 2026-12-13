@@ -209,18 +209,19 @@ GRANT SELECT ON tiem_banh_may.v_custom_cake_load_daily TO 'ai_readonly'@'localho
 GRANT SELECT ON tiem_banh_may.v_product_stock TO 'ai_readonly'@'localhost';
 GRANT SELECT ON tiem_banh_may.v_coupon_performance TO 'ai_readonly'@'localhost';
 
--- Nếu backend Node.js chạy trong container Docker hoặc máy chủ khác localhost,
--- bỏ chú thích các dòng bên dưới và đổi mật khẩu mạnh tương ứng:
--- CREATE USER IF NOT EXISTS 'ai_readonly'@'%'
---   IDENTIFIED BY 'CHANGE_ME_STRONG_PASSWORD_2026!';
--- GRANT SELECT ON tiem_banh_may.v_revenue_daily TO 'ai_readonly'@'%';
--- GRANT SELECT ON tiem_banh_may.v_revenue_monthly TO 'ai_readonly'@'%';
--- GRANT SELECT ON tiem_banh_may.v_top_products TO 'ai_readonly'@'%';
--- GRANT SELECT ON tiem_banh_may.v_order_status_counts TO 'ai_readonly'@'%';
--- GRANT SELECT ON tiem_banh_may.v_customer_summary TO 'ai_readonly'@'%';
--- GRANT SELECT ON tiem_banh_may.v_low_stock TO 'ai_readonly'@'%';
--- GRANT SELECT ON tiem_banh_may.v_custom_cake_load_daily TO 'ai_readonly'@'%';
--- GRANT SELECT ON tiem_banh_may.v_product_stock TO 'ai_readonly'@'%';
--- GRANT SELECT ON tiem_banh_may.v_coupon_performance TO 'ai_readonly'@'%';
+-- Hỗ trợ kết nối từ host Windows/Linux vào MySQL chạy trong Docker (bridge IP như 172.17.0.1)
+-- hoặc máy chủ khác; vẫn chỉ cấp đúng quyền SELECT trên 9 view báo cáo.
+-- LƯU Ý BẢO MẬT: Đổi mật khẩu và giới hạn host cụ thể trước khi triển khai production!
+CREATE USER IF NOT EXISTS 'ai_readonly'@'%'
+  IDENTIFIED BY 'CHANGE_ME_STRONG_PASSWORD_2026!';
+GRANT SELECT ON tiem_banh_may.v_revenue_daily TO 'ai_readonly'@'%';
+GRANT SELECT ON tiem_banh_may.v_revenue_monthly TO 'ai_readonly'@'%';
+GRANT SELECT ON tiem_banh_may.v_top_products TO 'ai_readonly'@'%';
+GRANT SELECT ON tiem_banh_may.v_order_status_counts TO 'ai_readonly'@'%';
+GRANT SELECT ON tiem_banh_may.v_customer_summary TO 'ai_readonly'@'%';
+GRANT SELECT ON tiem_banh_may.v_low_stock TO 'ai_readonly'@'%';
+GRANT SELECT ON tiem_banh_may.v_custom_cake_load_daily TO 'ai_readonly'@'%';
+GRANT SELECT ON tiem_banh_may.v_product_stock TO 'ai_readonly'@'%';
+GRANT SELECT ON tiem_banh_may.v_coupon_performance TO 'ai_readonly'@'%';
 
 FLUSH PRIVILEGES;

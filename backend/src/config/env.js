@@ -5,7 +5,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 
-dotenv.config({ quiet: true });
+// Khi chạy kiểm thử tự động (NODE_ENV=test), không tự đọc backend/.env thật để tránh rò rỉ khoá AI/DB thật.
+if (process.env.NODE_ENV !== 'test') {
+  dotenv.config({ quiet: true });
+}
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 

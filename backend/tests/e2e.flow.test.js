@@ -1,27 +1,23 @@
 // e2e.flow.test.js – kiểm thử tích hợp end-to-end đầy đủ trên CSDL MySQL/MariaDB thật (tiem_banh_may_e2e).
 // Tự tạo DB riêng `tiem_banh_may_e2e`, nạp 01_schema -> 02_seed -> 03_views, chạy toàn bộ luồng HTTP, rồi tự xoá DB khi kết thúc.
 // KHÔNG đụng tới DB chính `tiem_banh_may`. Không cần thêm thư viện ngoài.
+import './_testEnv.js';
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import dotenv from 'dotenv';
 import mysql from 'mysql2/promise';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..', '..');
 const dbDir = path.join(repoRoot, 'database');
 
-dotenv.config({ path: path.join(repoRoot, 'backend', '.env'), quiet: true });
-
 const E2E_DB = 'tiem_banh_may_e2e';
 process.env.NODE_ENV = 'test';
 process.env.DB_NAME = E2E_DB;
-process.env.JWT_SECRET = process.env.JWT_SECRET && process.env.JWT_SECRET.length >= 32
-  ? process.env.JWT_SECRET
-  : 'e2e_test_jwt_secret_key_must_be_at_least_32_characters_long_2026';
+process.env.JWT_SECRET = 'e2e_test_jwt_secret_key_must_be_at_least_32_characters_long_2026';
 process.env.PAYMENT_SANDBOX = 'true';
 process.env.SEPAY_WEBHOOK_SECRET = 'e2e_sepay_webhook_secret_2026';
 process.env.RATE_LIMIT_DISABLED = 'true';
