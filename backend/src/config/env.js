@@ -71,4 +71,22 @@ export const env = {
   // Chỉ cho phép trả mã OTP trong response khi KHÔNG phải production
   exposeResetCode: !isProduction && toBool(process.env.EXPOSE_RESET_CODE, true),
   rateLimitDisabled: toBool(process.env.RATE_LIMIT_DISABLED, false),
+
+  payment: {
+    // Mặc định false; production luôn tắt kể cả khi env đặt true
+    sandbox: !isProduction && toBool(process.env.PAYMENT_SANDBOX, false),
+    sepayWebhookSecret: (process.env.SEPAY_WEBHOOK_SECRET || '').trim(),
+    vietqrExpireMinutes: Math.max(1, toInt(process.env.PAYMENT_VIETQR_EXPIRE_MINUTES, 15)),
+    bankExpireMinutes: Math.max(5, toInt(process.env.PAYMENT_BANK_EXPIRE_MINUTES, 1440)),
+  },
 };
+
+// Đọc động theo process.env để hỗ trợ cấu hình lại trong test tự động, đồng thời vẫn ép tắt ở production
+export function isPaymentSandboxEnabled() {
+  if ((process.env.NODE_ENV || 'development') === 'production') return false;
+  return toBool(process.env.PAYMENT_SANDBOX, false);
+}
+
+export function getSepayWebhookSecret() {
+  return (process.env.SEPAY_WEBHOOK_SECRET || '').trim();
+}

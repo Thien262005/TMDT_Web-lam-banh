@@ -2,6 +2,7 @@
 // Trừ tồn kho nguyên tử trong transaction (không trừ nửa chừng).
 // Giới hạn bánh làm theo đơn theo ngày (maxCustomCakesPerDay từ bảng settings).
 import { pool, query, queryOne, withTransaction } from '../config/db.js';
+import { env } from '../config/env.js';
 import { HttpError } from '../utils/httpError.js';
 import { toApiId, parseId } from '../utils/ids.js';
 import { validateCoupon, incrementCouponUsage, calcDiscount } from './couponService.js';
@@ -89,7 +90,7 @@ function orderDto(o, items = [], timeline = []) {
 
 /* ---------- Đọc chi tiết 1 đơn ---------- */
 
-async function fetchOrderById(orderId) {
+export async function fetchOrderById(orderId, { includeInternal = false } = {}) {
   const o = await queryOne('SELECT * FROM orders WHERE id = ? LIMIT 1', [orderId]);
   if (!o) return null;
   const items = await query(`
@@ -101,10 +102,17 @@ async function fetchOrderById(orderId) {
     SELECT * FROM order_status_history
     WHERE order_id = ? ORDER BY created_at ASC`, [orderId]);
   const pay = await queryOne(
-    'SELECT payment_method, amount, reference_code, bank_code, account_no, status FROM payments WHERE order_id = ? ORDER BY id DESC LIMIT 1',
+    `SELECT payment_method, amount, reference_code, bank_code, account_no, status,
+            provider, expires_at, confirmed_at
+     FROM payments WHERE order_id = ? ORDER BY id DESC LIMIT 1`,
     [orderId],
   );
-  const dto = orderDto(o, items.map(itemDto), timeline.map(timelineDto));
+  const timelineMapped = timeline.map((r) => {
+    const t = timelineDto(r);
+    if (!includeInternal) delete t.changedBy;
+    return t;
+  });
+  const dto = orderDto(o, items.map(itemDto), timelineMapped);
   // Thông tin thanh toán để FE hiển thị nội dung chuyển khoản / VietQR của đúng đơn này
   dto.payment = pay
     ? {
@@ -115,6 +123,9 @@ async function fetchOrderById(orderId) {
           ? { bankId: pay.bank_code, accountNo: pay.account_no, accountName: null }
           : null,
         status: pay.status,
+        expiresAt: pay.expires_at ? String(pay.expires_at) : null,
+        confirmedAt: pay.confirmed_at ? String(pay.confirmed_at) : null,
+        ...(includeInternal && pay.provider ? { provider: pay.provider } : {}),
       }
     : null;
   return dto;
@@ -134,11 +145,11 @@ async function getSetting(key, defaultVal, conn = pool) {
 }
 
 export async function createOrder(body, userId, req = null) {
+  // Bỏ qua mọi trường paymentStatus / paid / paidAt / paidAmount do client gửi lên.
   const {
     items: rawItems = [],
     couponCode,
     paymentMethod,
-    paymentStatus = 'unpaid',
     customer = {},
     shippingAddress = '',
     note = '',
@@ -150,12 +161,12 @@ export async function createOrder(body, userId, req = null) {
   if (!['cod', 'bank', 'vietqr'].includes(paymentMethod)) {
     throw new HttpError(400, 'INVALID_PAYMENT_METHOD', 'Phương thức thanh toán không hợp lệ.');
   }
-  if (!['unpaid', 'paid'].includes(paymentStatus)) {
-    throw new HttpError(400, 'INVALID_PAYMENT_STATUS', 'Trạng thái thanh toán không hợp lệ.');
-  }
   if (!deliveryDate || !/^\d{4}-\d{2}-\d{2}$/.test(deliveryDate)) {
     throw new HttpError(400, 'INVALID_DELIVERY_DATE', 'Ngày giao hàng không hợp lệ.');
   }
+
+  // Server tự quyết định trạng thái thanh toán ban đầu: bank/VietQR và COD đều khởi tạo 'unpaid'.
+  const serverPaymentStatus = 'unpaid';
 
   const createdId = await withTransaction(async (conn) => {
     /* ---- 1. Validate và tính giá server-side từ CSDL ---- */
@@ -333,7 +344,7 @@ export async function createOrder(body, userId, req = null) {
         customer.fullName ?? '', customer.phone ?? '', customer.email ?? '',
         shippingAddress, deliveryDate, deliverySlot, note,
         serverSubtotal, serverShipping, discountAmount, serverTotal,
-        paymentMethod, paymentStatus,
+        paymentMethod, serverPaymentStatus,
       ],
     );
     const orderId = orderResult.insertId;
@@ -393,17 +404,21 @@ export async function createOrder(body, userId, req = null) {
       [orderId, 'pending', userId ?? null, 'Đơn hàng mới được tạo.'],
     );
 
-    /* ---- 11. Tạo bản ghi payments (đủ thông tin đối soát từng đơn) ---- */
+    /* ---- 11. Tạo bản ghi payments (nội dung chuyển khoản duy nhất, số tiền server, thời hạn expires_at) ---- */
     const bankInfo = await getBankInfo();
     const refCode = `TBM ${orderCode}`;
+    const expireMinutes = paymentMethod === 'vietqr'
+      ? env.payment.vietqrExpireMinutes
+      : paymentMethod === 'bank'
+        ? env.payment.bankExpireMinutes
+        : null;
     await conn.query(
-      `INSERT INTO payments (order_id, payment_method, amount, reference_code, bank_code, account_no, status, confirmed_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, IF(? = 'paid', NOW(), NULL))`,
-      [orderId, paymentMethod, serverTotal, refCode,
-       paymentMethod === 'cod' ? null : bankInfo.bankId,
-       paymentMethod === 'cod' ? null : bankInfo.accountNo,
-       paymentStatus === 'paid' ? 'paid' : 'pending',
-       paymentStatus],
+      `INSERT INTO payments (order_id, payment_method, amount, reference_code, bank_code, account_no, status, expires_at, confirmed_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'pending', ${expireMinutes ? 'DATE_ADD(NOW(), INTERVAL ? MINUTE)' : 'NULL'}, NULL)`,
+      expireMinutes
+        ? [orderId, paymentMethod, serverTotal, refCode,
+           bankInfo.bankId, bankInfo.accountNo, expireMinutes]
+        : [orderId, paymentMethod, serverTotal, refCode, null, null],
     );
 
     /* ---- 12. Xoá các dòng đã đặt khỏi cart_items (nếu user đăng nhập) ---- */
@@ -611,7 +626,7 @@ export async function adminListOrders({ q = '', status = 'all', dateFrom = '', d
 
   const items = [];
   for (const o of rows) {
-    items.push(await fetchOrderById(o.id));
+    items.push(await fetchOrderById(o.id, { includeInternal: true }));
   }
 
   return { items, total, page: p, pageSize: ps, totalPages: Math.max(1, Math.ceil(total / ps)) };
@@ -626,6 +641,13 @@ export async function adminUpdateOrder(rawId, { status, paymentStatus, note = ''
   }
   if (paymentStatus !== undefined && paymentStatus !== '' && !VALID_PAYMENT_STATUSES.has(paymentStatus)) {
     throw new HttpError(400, 'INVALID_PAYMENT_STATUS', 'Trạng thái thanh toán không hợp lệ.');
+  }
+  if (paymentStatus === 'paid') {
+    throw new HttpError(
+      400,
+      'USE_CONFIRM_PAYMENT_ENDPOINT',
+      'Vui lòng xác nhận thanh toán qua POST /api/admin/orders/:id/confirm-payment kèm số tiền và mã tham chiếu.',
+    );
   }
 
   const updatedId = await withTransaction(async (conn) => {
@@ -670,13 +692,6 @@ export async function adminUpdateOrder(rawId, { status, paymentStatus, note = ''
         'UPDATE orders SET payment_status = ?, updated_at = NOW() WHERE id = ?',
         [paymentStatus, orderId],
       );
-      // Cập nhật bản ghi payments nếu chuyển sang paid (idempotent: chỉ đổi từ pending -> paid)
-      if (paymentStatus === 'paid') {
-        await conn.query(
-          "UPDATE payments SET status = 'paid', confirmed_at = NOW() WHERE order_id = ? AND status = 'pending'",
-          [orderId],
-        );
-      }
     }
 
     if ((status && status !== prevStatus) || (paymentStatus && paymentStatus !== prevPay)) {
@@ -691,7 +706,7 @@ export async function adminUpdateOrder(rawId, { status, paymentStatus, note = ''
     return orderId;
   });
   // Fetch sau khi transaction đã COMMIT
-  return fetchOrderById(updatedId);
+  return fetchOrderById(updatedId, { includeInternal: true });
 }
 
 /* ======================================================================

@@ -243,9 +243,29 @@ WHERE id = ?;
 INSERT INTO order_status_history (order_id, status, changed_by_user_id, note)
 VALUES (LAST_INSERT_ID(), 'pending', ?, 'Khách hàng đặt đơn');
 
--- Bước 4g. Tạo bản ghi thanh toán tương ứng
-INSERT INTO payments (order_id, payment_method, amount, reference_code, bank_code, account_no, status)
-VALUES (LAST_INSERT_ID(), ?, ?, CONCAT('TBM ', ?), ?, ?, 'pending');
+-- Bước 4g. Tạo bản ghi thanh toán tương ứng (luôn ở trạng thái pending; không tin paymentStatus từ client)
+INSERT INTO payments (order_id, payment_method, amount, reference_code, bank_code, account_no, status, expires_at)
+VALUES (
+  LAST_INSERT_ID(), ?, ?, CONCAT('TBM ', ?), ?, ?, 'pending',
+  CASE
+    WHEN ? = 'vietqr' THEN DATE_ADD(NOW(), INTERVAL 15 MINUTE)
+    WHEN ? = 'bank'   THEN DATE_ADD(NOW(), INTERVAL 1440 MINUTE)
+    ELSE NULL
+  END
+);
+
+-- Bước 4g2. Xác nhận thanh toán nguyên tử & idempotent (Admin / Sandbox / Webhook SePay)
+-- Kiểm tra trùng mã giao dịch cổng thanh toán trước (UNIQUE uq_payments_provider_tx):
+-- SELECT id, order_id, status FROM payments WHERE provider = ? AND provider_tx_id = ? LIMIT 1;
+-- Sau đó khoá dòng thanh toán + đơn hàng:
+-- SELECT p.*, o.order_code, o.status AS order_status, o.payment_status AS order_payment_status
+-- FROM payments p INNER JOIN orders o ON o.id = p.order_id
+-- WHERE p.reference_code = ? LIMIT 1 FOR UPDATE;
+-- Kiểm tra: o.status <> 'cancelled', p.expires_at IS NULL OR p.expires_at >= NOW(), p.amount = ?;
+-- Nếu p.status = 'paid' -> trả idempotent (không cập nhật lại confirmed_at).
+-- UPDATE payments SET status = 'paid', provider = ?, provider_tx_id = COALESCE(?, provider_tx_id), confirmed_at = NOW()
+-- WHERE id = ? AND status = 'pending';
+-- UPDATE orders SET payment_status = 'paid', updated_at = NOW() WHERE id = ?;
 
 -- Bước 4h. Xoá giỏ hàng của người dùng sau khi đặt thành công (nếu đã đăng nhập)
 DELETE FROM cart_items WHERE user_id = ?;

@@ -453,23 +453,23 @@ INSERT INTO order_status_history (order_id, status, changed_by_user_id, note, cr
   (16, 'completed', 1, 'Khách đã nhận bánh thành công', '2026-11-24 14:25:00');
 
 -- 17. BẢN GHI THANH TOÁN (payments)
-INSERT INTO payments (order_id, payment_method, amount, reference_code, bank_code, account_no, status, confirmed_at, created_at) VALUES
-  (1, 'vietqr', 681000, 'TBM DH260001', 'VCB', '0123456789', 'paid', '2026-09-06 09:10:00', '2026-09-05 09:10:00'),
-  (2, 'cod', 662000, 'TBM DH260002', NULL, NULL, 'paid', '2026-09-19 15:40:00', '2026-09-18 15:40:00'),
-  (3, 'bank', 3230000, 'TBM DH260003', 'VCB', '0123456789', 'paid', '2026-10-03 11:05:00', '2026-10-02 11:05:00'),
-  (4, 'vietqr', 743000, 'TBM DH260004', 'VCB', '0123456789', 'paid', '2026-10-15 19:20:00', '2026-10-14 19:20:00'),
-  (5, 'cod', 495000, 'TBM DH260005', NULL, NULL, 'paid', '2026-10-28 08:30:00', '2026-10-27 08:30:00'),
-  (6, 'bank', 410000, 'TBM DH260006', 'VCB', '0123456789', 'expired', NULL, '2026-11-03 13:15:00'),
-  (7, 'vietqr', 903000, 'TBM DH260007', 'VCB', '0123456789', 'paid', '2026-11-11 10:00:00', '2026-11-10 10:00:00'),
-  (8, 'cod', 440000, 'TBM DH260008', NULL, NULL, 'paid', '2026-11-20 17:45:00', '2026-11-19 17:45:00'),
-  (9, 'bank', 2130000, 'TBM DH260009', 'VCB', '0123456789', 'paid', '2026-12-01 01:50:00', '2026-11-30 09:50:00'),
-  (10, 'vietqr', 525000, 'TBM DH260010', 'VCB', '0123456789', 'paid', '2026-12-01 22:25:00', '2026-12-01 14:25:00'),
-  (11, 'cod', 830000, 'TBM DH260011', NULL, NULL, 'pending', NULL, '2026-12-01 20:05:00'),
-  (12, 'vietqr', 760000, 'TBM DH260012', 'VCB', '0123456789', 'paid', '2026-12-02 08:40:00', '2026-12-02 08:40:00'),
-  (13, 'bank', 728000, 'TBM DH260013', 'VCB', '0123456789', 'pending', NULL, '2026-12-02 16:10:00'),
-  (14, 'cod', 580000, 'TBM DH260014', NULL, NULL, 'pending', NULL, '2026-12-03 07:55:00'),
-  (15, 'bank', 5030000, 'TBM DH260015', 'VCB', '0123456789', 'pending', NULL, '2026-12-03 10:30:00'),
-  (16, 'vietqr', 730000, 'TBM DH260016', 'VCB', '0123456789', 'paid', '2026-11-24 14:25:00', '2026-11-22 10:15:00');
+INSERT INTO payments (order_id, payment_method, amount, reference_code, bank_code, account_no, status, provider, provider_tx_id, expires_at, confirmed_at, created_at) VALUES
+  (1, 'vietqr', 681000, 'TBM DH260001', 'VCB', '0123456789', 'paid', 'sepay', 'SP-SEED-260001', '2026-09-05 09:25:00', '2026-09-06 09:10:00', '2026-09-05 09:10:00'),
+  (2, 'cod', 662000, 'TBM DH260002', NULL, NULL, 'paid', 'admin', NULL, NULL, '2026-09-19 15:40:00', '2026-09-18 15:40:00'),
+  (3, 'bank', 3230000, 'TBM DH260003', 'VCB', '0123456789', 'paid', 'sepay', 'SP-SEED-260003', '2026-10-03 11:05:00', '2026-10-03 11:05:00', '2026-10-02 11:05:00'),
+  (4, 'vietqr', 743000, 'TBM DH260004', 'VCB', '0123456789', 'paid', 'sepay', 'SP-SEED-260004', '2026-10-14 19:35:00', '2026-10-15 19:20:00', '2026-10-14 19:20:00'),
+  (5, 'cod', 495000, 'TBM DH260005', NULL, NULL, 'paid', 'admin', NULL, NULL, '2026-10-28 08:30:00', '2026-10-27 08:30:00'),
+  (6, 'bank', 410000, 'TBM DH260006', 'VCB', '0123456789', 'expired', NULL, NULL, '2026-11-04 13:15:00', NULL, '2026-11-03 13:15:00'),
+  (7, 'vietqr', 903000, 'TBM DH260007', 'VCB', '0123456789', 'paid', 'sepay', 'SP-SEED-260007', '2026-11-10 10:15:00', '2026-11-11 10:00:00', '2026-11-10 10:00:00'),
+  (8, 'cod', 440000, 'TBM DH260008', NULL, NULL, 'paid', 'admin', NULL, NULL, '2026-11-20 17:45:00', '2026-11-19 17:45:00'),
+  (9, 'bank', 2130000, 'TBM DH260009', 'VCB', '0123456789', 'paid', 'admin', NULL, '2026-12-01 09:50:00', '2026-12-01 01:50:00', '2026-11-30 09:50:00'),
+  (10, 'vietqr', 525000, 'TBM DH260010', 'VCB', '0123456789', 'paid', 'sepay', 'SP-SEED-260010', '2026-12-01 14:40:00', '2026-12-01 22:25:00', '2026-12-01 14:25:00'),
+  (11, 'cod', 830000, 'TBM DH260011', NULL, NULL, 'pending', NULL, NULL, NULL, NULL, '2026-12-01 20:05:00'),
+  (12, 'vietqr', 760000, 'TBM DH260012', 'VCB', '0123456789', 'paid', 'sepay', 'SP-SEED-260012', '2026-12-02 08:55:00', '2026-12-02 08:40:00', '2026-12-02 08:40:00'),
+  (13, 'bank', 728000, 'TBM DH260013', 'VCB', '0123456789', 'pending', NULL, NULL, '2026-12-03 16:10:00', NULL, '2026-12-02 16:10:00'),
+  (14, 'cod', 580000, 'TBM DH260014', NULL, NULL, 'pending', NULL, NULL, NULL, NULL, '2026-12-03 07:55:00'),
+  (15, 'bank', 5030000, 'TBM DH260015', 'VCB', '0123456789', 'pending', NULL, NULL, '2026-12-04 10:30:00', NULL, '2026-12-03 10:30:00'),
+  (16, 'vietqr', 730000, 'TBM DH260016', 'VCB', '0123456789', 'paid', 'sepay', 'SP-SEED-260016', '2026-11-22 10:30:00', '2026-11-24 14:25:00', '2026-11-22 10:15:00');
 
 -- 17b. NHẬT KÝ TỒN KHO (inventory_movements): mỗi đơn có dòng sale, đơn huỷ có thêm cancel_restore;
 -- tồn hiện tại = tồn đầu kỳ + nhập - bán + hoàn (stock_after của dòng cuối = product_variants.stock)

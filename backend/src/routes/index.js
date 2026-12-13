@@ -10,6 +10,7 @@ import customCakeRoutes from './customCake.routes.js';
 import cartRoutes from './cart.routes.js';
 import orderRoutes from './order.routes.js';
 import adminOrderRoutes from './admin.order.routes.js';
+import { paymentPublicRouter, webhookRouter } from './payment.routes.js';
 import { couponPublicRouter, couponAdminRouter } from './coupon.routes.js';
 import inventoryPublicRoutes from './inventory.public.routes.js';
 import { settingsPublicRouter, settingsAdminRouter } from './settings.routes.js';
@@ -33,6 +34,8 @@ router.use('/', catalogRoutes);             // /categories, /filters, /products.
 // --- Người C: Giỏ hàng + Đơn hàng + Thanh toán ---
 router.use('/cart', cartRoutes);            // /cart (GET/POST/PATCH/DELETE) + /cart/inventory-check
 router.use('/orders', orderRoutes);         // /orders (POST/GET) + /orders/:id/cancel
+router.use('/payments', paymentPublicRouter); // /payments/:code/simulate (chỉ bật khi PAYMENT_SANDBOX=true)
+router.use('/webhooks', webhookRouter);       // /webhooks/sepay (không JWT, HMAC-SHA256)
 router.use('/admin', adminOrderRoutes);     // /admin/stats, /admin/orders*, /admin/customers*
 router.use('/coupons', couponPublicRouter); // /coupons/public, /coupons/validate
 router.use('/admin', couponAdminRouter);    // /admin/coupons* (marketing.manage)

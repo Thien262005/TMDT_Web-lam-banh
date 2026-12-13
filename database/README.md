@@ -321,8 +321,11 @@ erDiagram
         BIGINT order_id FK
         ENUM payment_method
         BIGINT amount
-        VARCHAR reference_code
+        VARCHAR reference_code UK
         ENUM status
+        VARCHAR provider
+        VARCHAR provider_tx_id UK
+        DATETIME expires_at
         DATETIME confirmed_at
     }
 
@@ -673,9 +676,12 @@ erDiagram
 | `order_id` | `BIGINT UNSIGNED` | NOT NULL, FK -> `orders.id` (CASCADE) | Đơn hàng liên quan |
 | `payment_method` | `ENUM('cod','bank','vietqr')` | NOT NULL | Phương thức thanh toán |
 | `amount` | `BIGINT` | NOT NULL, CHECK `>= 0` | Số tiền giao dịch (VND) |
-| `reference_code` | `VARCHAR(64)` | NOT NULL, INDEX | Nội dung chuyển khoản (`TBM DH260001`) |
+| `reference_code` | `VARCHAR(64)` | NOT NULL, UNIQUE | Nội dung chuyển khoản duy nhất (`TBM DH260001`) |
 | `bank_code` / `account_no` | `VARCHAR` | NULL | Ngân hàng & STK nhận (`VCB`, `0123456789`) |
 | `status` | `ENUM('pending','paid','failed','expired')` | NOT NULL, DEFAULT `'pending'` | Trạng thái giao dịch |
+| `provider` | `VARCHAR(32)` | NULL | Nguồn xác nhận thanh toán (`admin` \| `sandbox` \| `sepay`) |
+| `provider_tx_id` | `VARCHAR(100)` | NULL, UNIQUE `(provider, provider_tx_id)` | Mã giao dịch duy nhất từ cổng thanh toán để chống xử lý trùng (idempotent) |
+| `expires_at` | `DATETIME` | NULL, INDEX `(status, expires_at)` | Thời hạn thanh toán (`NULL` với COD); quá hạn không cho xác nhận |
 | `confirmed_at` / `created_at` | `DATETIME` | NULL / NOT NULL | Thời điểm xác nhận / tạo giao dịch |
 
 #### 20. `inventory_movements` – Nhật ký biến động tồn kho
@@ -761,6 +767,7 @@ erDiagram
 | `CRUD /admin/roles`, `PATCH /admin/roles/:code/permissions`, `GET/POST /admin/staff`, `POST /admin/staff/:id/reset-password`, `PATCH /admin/staff/:id/role`, `toggle-lock` | `roles`, `permissions`, `permission_dependencies`, `role_permissions`, `users`, `audit_logs` |
 | `GET /admin/audit-logs` | `audit_logs`, `users` |
 | `CRUD /admin/products`, `/admin/categories`, `/admin/coupons`, `/admin/banners`, `/admin/settings` | `products` (+ bảng con), `categories`, `coupons`, `banners`, `settings`, `inventory_movements` |
+| `POST /admin/orders/:id/confirm-payment`, `POST /payments/:code/simulate`, `POST /webhooks/sepay` | `payments`, `orders`, `audit_logs` |
 | `GET/PATCH /admin/orders`, `GET/PATCH /admin/customers` | `orders`, `order_items`, `order_status_history`, `payments`, `product_variants`, `inventory_movements`, `users`, `addresses`, `v_customer_summary` |
 | `POST /chat/admin` | `chat_sessions`, `chat_messages` + truy vấn bằng user `ai_readonly` trên 7 view `v_*` |
 

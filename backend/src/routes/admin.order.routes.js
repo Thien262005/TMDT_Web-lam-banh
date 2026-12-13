@@ -15,6 +15,7 @@ import {
   adminUpdateOrder,
   adminGetStats,
 } from '../services/orderService.js';
+import { adminConfirmPayment } from '../services/paymentService.js';
 import {
   adminListCustomers,
   adminGetCustomer,
@@ -57,6 +58,14 @@ router.patch('/orders/:id',
   asyncHandler(async (req, res) => {
     const { status, paymentStatus, note } = req.body;
     const order = await adminUpdateOrder(req.params.id, { status, paymentStatus, note }, req.user.id, req);
+    res.json(order);
+  }),
+);
+
+router.post('/orders/:id/confirm-payment',
+  requireAuth, requirePermission('orders.view'), requirePermission('orders.update'),
+  asyncHandler(async (req, res) => {
+    const order = await adminConfirmPayment(req.params.id, req.body, req.user.id, req);
     res.json(order);
   }),
 );

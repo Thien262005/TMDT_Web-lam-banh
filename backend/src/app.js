@@ -27,7 +27,13 @@ export function createApp() {
   }));
 
   // 5 MB: đủ cho ảnh nén Base64 (tối đa UPLOAD_MAX_MB ~2 MB => ~2,7 MB chuỗi) trong JSON sản phẩm/danh mục.
-  app.use(express.json({ limit: '5mb' }));
+  // Lưu lại rawBody chính xác từng byte để xác thực chữ ký HMAC-SHA256 cho webhook thanh toán (SePay).
+  app.use(express.json({
+    limit: '5mb',
+    verify(req, _res, buf) {
+      req.rawBody = buf.toString('utf8');
+    },
+  }));
 
   app.use('/api', routes);
   app.use('/api', notFoundHandler);
