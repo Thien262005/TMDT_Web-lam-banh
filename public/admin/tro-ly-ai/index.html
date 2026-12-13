@@ -18,16 +18,28 @@
   <a class="skip-link" href="#main">Bỏ qua, đến nội dung chính</a>
   <div id="admin-shell">
     <div id="admin-page-content" class="stack">
-      <div class="row" style="justify-content:space-between">
+      <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:.75rem">
         <div>
           <h1 style="font-size:2rem;margin:0">Trợ lý AI phân tích bán hàng</h1>
           <p class="muted" style="margin:.25rem 0 0">Hỏi nhanh doanh thu, sản phẩm bán chạy, đơn chờ xử lý hoặc khách hàng thân thiết.</p>
         </div>
-        <button type="button" class="btn btn-secondary btn-sm" id="admin-chat-reset"><span class="material-symbols-outlined icon-sm" aria-hidden="true">refresh</span>Cuộc trò chuyện mới</button>
+        <div class="row" style="gap:.5rem">
+          <button type="button" class="btn btn-secondary btn-sm" id="admin-chat-history-btn" aria-expanded="false" aria-controls="admin-chat-history"><span class="material-symbols-outlined icon-sm" aria-hidden="true">history</span>Lịch sử chat</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="admin-chat-reset"><span class="material-symbols-outlined icon-sm" aria-hidden="true">add_comment</span>Cuộc trò chuyện mới</button>
+        </div>
       </div>
 
       <section class="card admin-chat-card" aria-label="Khung hỏi đáp phân tích dữ liệu">
-        <div class="admin-chat-log" id="admin-chat-log" aria-live="polite"></div>
+        <div class="admin-chat-body">
+          <div class="admin-chat-log" id="admin-chat-log" aria-live="polite"></div>
+          <aside class="admin-chat-history" id="admin-chat-history" aria-label="Lịch sử trò chuyện AI" hidden>
+            <div class="admin-chat-history-head">
+              <strong><span class="material-symbols-outlined icon-sm" aria-hidden="true">history</span>Lịch sử trò chuyện</strong>
+              <button type="button" class="icon-btn" id="admin-chat-history-close" aria-label="Đóng lịch sử"><span class="material-symbols-outlined icon-sm" aria-hidden="true">close</span></button>
+            </div>
+            <div class="admin-chat-history-list" id="admin-chat-history-list"></div>
+          </aside>
+        </div>
         <div class="admin-chat-bar">
           <div class="admin-chat-chips" id="admin-chat-chips"></div>
           <form class="row" id="admin-chat-form" style="flex-wrap:nowrap">

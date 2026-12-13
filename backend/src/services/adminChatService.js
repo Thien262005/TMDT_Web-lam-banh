@@ -784,6 +784,9 @@ export async function handleAdminChat(body, user) {
     denied: Boolean(result.denied),
     usedAi,
     aiStatus,
+    aiNotice: aiNotice || null,
+    table: result.table || null,
+    chart: result.chart || null,
     relatedData: result.relatedData || {},
   };
 

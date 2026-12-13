@@ -328,3 +328,82 @@ describe('4. API Cài đặt cửa hàng & VietQR (/api/settings/public, /api/pu
     assert.equal(pub.data.internalNote, undefined);
   });
 });
+
+describe('5. Lịch sử phiên chat AI (/api/chat/customer/sessions & /api/chat/admin/sessions)', () => {
+  let adminToken;
+  let managerToken;
+  let customerToken;
+
+  before(async () => {
+    adminToken = await tokenOf('admin@bakery.vn', 'Admin@123');
+    managerToken = await tokenOf('quanly@bakery.vn', 'Staff@123');
+    customerToken = await tokenOf('khach@bakery.vn', 'Khach@123');
+  });
+
+  it('khách chưa đăng nhập gọi /chat/customer/sessions bị 401; đã đăng nhập gom nhiều tin vào cùng sessionId, đọc lại và xoá được', async () => {
+    assert.equal((await call('GET', '/api/chat/customer/sessions')).status, 401);
+
+    const turn1 = await call('POST', '/api/chat/customer', {
+      token: customerToken,
+      body: { message: 'Gợi ý bánh sinh nhật dưới 500k' },
+    });
+    assert.equal(turn1.status, 200);
+    assert.ok(turn1.data.sessionId);
+
+    const turn2 = await call('POST', '/api/chat/customer', {
+      token: customerToken,
+      body: { message: 'Phí giao hàng bao nhiêu?', sessionId: turn1.data.sessionId },
+    });
+    assert.equal(turn2.status, 200);
+    assert.equal(turn2.data.sessionId, turn1.data.sessionId);
+
+    const listRes = await call('GET', '/api/chat/customer/sessions', { token: customerToken });
+    assert.equal(listRes.status, 200);
+    const found = listRes.data.items.find((s) => s.id === turn1.data.sessionId);
+    assert.ok(found, 'Phiên chat phải xuất hiện trong danh sách');
+    assert.equal(found.messageCount, 4);
+
+    const detailRes = await call('GET', `/api/chat/customer/sessions/${turn1.data.sessionId}`, { token: customerToken });
+    assert.equal(detailRes.status, 200);
+    assert.equal(detailRes.data.messages.length, 4);
+    assert.equal(detailRes.data.messages[0].role, 'user');
+    assert.equal(detailRes.data.messages[1].role, 'assistant');
+
+    // Tài khoản khác không đọc hay xoá được phiên của khách này -> 404
+    const otherRead = await call('GET', `/api/chat/customer/sessions/${turn1.data.sessionId}`, { token: adminToken });
+    assert.equal(otherRead.status, 404);
+    const otherDel = await call('DELETE', `/api/chat/customer/sessions/${turn1.data.sessionId}`, { token: adminToken });
+    assert.equal(otherDel.status, 404);
+
+    // Chủ phiên xoá thành công
+    const delRes = await call('DELETE', `/api/chat/customer/sessions/${turn1.data.sessionId}`, { token: customerToken });
+    assert.equal(delRes.status, 200);
+    assert.equal((await call('GET', `/api/chat/customer/sessions/${turn1.data.sessionId}`, { token: customerToken })).status, 404);
+  });
+
+  it('admin lưu và tải lại phiên chat kèm bảng số liệu; nhân sự khác không xem trộm được phiên của admin', async () => {
+    const turn = await call('POST', '/api/chat/admin', {
+      token: adminToken,
+      body: { question: 'Sản phẩm nào sắp hết hàng?' },
+    });
+    assert.equal(turn.status, 200);
+    assert.ok(turn.data.sessionId);
+
+    const listRes = await call('GET', '/api/chat/admin/sessions', { token: adminToken });
+    assert.equal(listRes.status, 200);
+    assert.ok(listRes.data.items.some((s) => s.id === turn.data.sessionId));
+
+    const detailRes = await call('GET', `/api/chat/admin/sessions/${turn.data.sessionId}`, { token: adminToken });
+    assert.equal(detailRes.status, 200);
+    assert.equal(detailRes.data.messages.length, 2);
+    assert.ok(detailRes.data.messages[1].table, 'Metadata table phải được lưu và trả lại khi mở lịch sử');
+
+    // Quản lý khác (dù có quyền ai.use) cũng không xem được lịch sử chat của admin
+    const crossRead = await call('GET', `/api/chat/admin/sessions/${turn.data.sessionId}`, { token: managerToken });
+    assert.equal(crossRead.status, 404);
+
+    // Khách không gọi được /chat/admin/sessions -> 403
+    const custAttempt = await call('GET', '/api/chat/admin/sessions', { token: customerToken });
+    assert.equal(custAttempt.status, 403);
+  });
+});

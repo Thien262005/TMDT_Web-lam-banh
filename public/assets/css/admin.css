@@ -287,7 +287,39 @@
 
 /* Trợ lý AI trong admin */
 .admin-chat-card { display: flex; flex-direction: column; height: min(72dvh, 44rem); padding: 0; overflow: hidden; }
-.admin-chat-log { flex: 1; overflow-y: auto; padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-4); background: var(--bg); }
+.admin-chat-body { position: relative; flex: 1 1 auto; min-height: 0; display: flex; overflow: hidden; }
+.admin-chat-log { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-4); background: var(--bg); }
+.admin-chat-history {
+  position: absolute; top: 0; right: 0; bottom: 0; z-index: 6;
+  width: min(21rem, 100%);
+  display: flex; flex-direction: column;
+  background: var(--surface); border-left: 1px solid var(--border); box-shadow: var(--shadow-lift);
+}
+.admin-chat-history[hidden] { display: none; }
+.admin-chat-history-head {
+  flex-shrink: 0; display: flex; align-items: center; justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border); background: var(--surface-soft);
+}
+.admin-chat-history-head strong { display: inline-flex; align-items: center; gap: 0.375rem; font-size: var(--fs-sm); }
+.admin-chat-history-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); }
+.admin-chat-history-item {
+  display: flex; align-items: center; gap: var(--space-1);
+  border: 1px solid var(--border); border-radius: var(--radius-field); background: var(--surface);
+  transition: border-color 150ms, background 150ms;
+}
+.admin-chat-history-item:hover { border-color: var(--primary); background: var(--surface-soft); }
+.admin-chat-history-item.is-active { border-color: var(--primary); background: var(--surface-soft); }
+.admin-chat-history-pick {
+  flex: 1 1 auto; min-width: 0; text-align: left;
+  padding: var(--space-2) var(--space-3);
+  border: 0; background: transparent; color: var(--text); cursor: pointer;
+}
+.admin-chat-history-title { display: block; font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.admin-chat-history-meta { display: block; font-size: 0.75rem; color: var(--muted); margin-top: 0.125rem; }
+.admin-chat-history-del { flex-shrink: 0; width: 2.25rem; height: 2.25rem; color: var(--muted); margin-right: 0.25rem; }
+.admin-chat-history-del:hover { color: var(--danger); }
+.admin-chat-history-empty { margin: auto; text-align: center; padding: var(--space-6) var(--space-3); color: var(--muted); font-size: var(--fs-sm); }
 .admin-chat-msg { display: flex; }
 .admin-chat-msg.is-user { justify-content: flex-end; }
 .admin-chat-bubble {

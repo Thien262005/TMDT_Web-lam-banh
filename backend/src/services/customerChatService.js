@@ -487,7 +487,7 @@ export async function handleCustomerChat(body, user = null) {
   }
 
   const metadata = {
-    suggestedProducts: suggestedProducts.map((p) => ({ id: p.id, slug: p.slug, name: p.name, price: p.price })),
+    suggestedProducts: suggestedProducts.map((p) => ({ id: p.id, slug: p.slug, name: p.name, price: p.price, image: p.image })),
     actions,
     usedAi,
   };
