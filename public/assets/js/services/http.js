@@ -1,4 +1,4 @@
-// http.js – gọi API thật bằng fetch (chỉ dùng khi USE_MOCK = false)
+// http.js – gọi API backend bằng fetch
 // Hỗ trợ JSON và FormData, chuẩn hoá mã lỗi backend, xử lý 401/403/lỗi mạng thống nhất.
 import { API_URL } from '../config.js';
 
@@ -12,7 +12,7 @@ export const tokenStore = {
   clear: () => { if (typeof localStorage !== 'undefined') localStorage.removeItem(TOKEN_KEY); },
 };
 
-// Lỗi API thống nhất cho cả mock và real: { status, code, message, details }
+// Lỗi API thống nhất: { status, code, message, details }
 export class ApiError extends Error {
   constructor(status, message, code = 'ERROR', details = null) {
     super(message);
@@ -46,7 +46,6 @@ function clearLocalSession() {
   tokenStore.clear();
   try {
     if (typeof localStorage !== 'undefined') localStorage.removeItem(SESSION_KEY);
-    if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem('tbm_impersonate_origin');
   } catch (e) { /* bỏ qua */ }
 }
 

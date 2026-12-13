@@ -1,17 +1,14 @@
 // admin-layout.js – layout quản trị dùng chung, guard phân quyền admin, sidebar thu gọn, dark/light mode
-import { USE_MOCK, SHOP_NAME } from '../config.js';
+import { SHOP_NAME } from '../config.js';
 import { getCurrentUser, logout, bootstrapSession } from '../services/auth.js';
 import { tokenStore } from '../services/http.js';
 import {
   ADMIN_NAV,
   ADMIN_NAV_GROUPS,
   isStaffRole,
-  getRoleByCode,
   getVisibleAdminNav,
   hasAnyPermission,
   getDefaultAdminPath,
-  getImpersonationOrigin,
-  exitStaffPreview,
 } from '../services/roles.js';
 import { escapeHtml, icon, qs, qsa } from '../utils/dom.js';
 import { installImageFallback } from '../utils/image-fallback.js';
@@ -89,10 +86,8 @@ export function initAdminLayout(pageTitle = 'Quản trị') {
 
   const savedTheme = localStorage.getItem(THEME_KEY) || 'light';
   const collapsed = localStorage.getItem(COLLAPSE_KEY) === '1';
-  const roleObj = USE_MOCK ? getRoleByCode(user.role) : null;
-  const roleLabel = (roleObj && roleObj.name) || user.roleName || user.role;
-  const roleBadge = (roleObj && roleObj.badge) || user.roleBadge || (user.role === 'admin' ? 'badge-berry' : 'badge-gray');
-  const origin = USE_MOCK ? getImpersonationOrigin() : null;
+  const roleLabel = user.roleName || user.role;
+  const roleBadge = user.roleBadge || (user.role === 'admin' ? 'badge-berry' : 'badge-gray');
   const isForcePasswordMode = Boolean(user.mustChangePassword && currentPath === '/admin/doi-mat-khau');
 
   const currentNav = ADMIN_NAV.find((item) => isNavCurrent(item.href));
@@ -102,13 +97,6 @@ export function initAdminLayout(pageTitle = 'Quản trị') {
   const mainContent = qs('#admin-page-content');
   const contentHtml = mainContent ? mainContent.innerHTML : '';
   const contentClass = mainContent && mainContent.className ? ' ' + mainContent.className.trim() : '';
-
-  const previewBanner = origin
-    ? `<div class="admin-preview-bar" role="status">
-        <span>${icon('visibility', 'icon-sm')}Đang xem thử với tài khoản <strong>${escapeHtml(user.fullName)}</strong> (${escapeHtml(roleLabel)})</span>
-        <button type="button" class="btn btn-sm btn-secondary" id="exit-preview-btn">${icon('undo', 'icon-sm')}Quay lại ${escapeHtml(origin.fullName)}</button>
-      </div>`
-    : '';
 
   shell.className = 'admin-shell' + (collapsed ? ' is-collapsed' : '');
   shell.innerHTML = `
@@ -125,7 +113,6 @@ export function initAdminLayout(pageTitle = 'Quản trị') {
     </aside>
 
     <div class="admin-main">
-      ${previewBanner}
       <header class="admin-topbar">
         <div class="row" style="gap:.5rem">
           <button type="button" class="icon-btn admin-mobile-toggle" id="admin-mobile-open" aria-label="Mở menu quản trị" aria-haspopup="dialog">${icon('menu')}</button>
@@ -179,14 +166,6 @@ export function initAdminLayout(pageTitle = 'Quản trị') {
 
   applyTheme(savedTheme);
 
-  const exitBtn = qs('#exit-preview-btn');
-  if (exitBtn) {
-    exitBtn.addEventListener('click', () => {
-      exitStaffPreview();
-      window.location.href = '/admin/phan-quyen';
-    });
-  }
-
   // Bật/tắt chế độ tối
   qs('#admin-theme-btn').addEventListener('click', () => {
     const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
@@ -215,8 +194,8 @@ export function initAdminLayout(pageTitle = 'Quản trị') {
     });
   });
 
-  // Khi chạy API thật và có token: gọi GET /api/auth/me để đồng bộ quyền, trạng thái khoá và mustChangePassword
-  if (!USE_MOCK && tokenStore.get()) {
+  // Khi có token: gọi GET /api/auth/me để đồng bộ quyền, trạng thái khoá và mustChangePassword
+  if (tokenStore.get()) {
     const prevRole = user.role;
     const prevPerms = JSON.stringify(user.permissions || []);
     const prevForce = Boolean(user.mustChangePassword);

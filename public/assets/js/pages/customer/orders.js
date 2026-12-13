@@ -2,7 +2,6 @@
 import { initLayout } from '../../components/layout.js';
 import { confirmDialog } from '../../components/dialog.js';
 import { showToast } from '../../components/toast.js';
-import { USE_MOCK } from '../../config.js';
 import { getCurrentUser } from '../../services/auth.js';
 import { listMyOrders, lookupOrders, getOrderById, cancelOrder } from '../../services/orders.js';
 import { escapeHtml, icon, qs, getPathSegment } from '../../utils/dom.js';
@@ -79,7 +78,7 @@ async function renderOrderDetail(id) {
   qs('#orders-title').textContent = `Chi tiết đơn #${id}`;
   root.innerHTML = '<div class="skeleton" style="height:14rem"></div>';
 
-  if (!USE_MOCK && !getCurrentUser()) {
+  if (!getCurrentUser()) {
     const next = encodeURIComponent(window.location.pathname + window.location.search);
     root.innerHTML = `
       <div class="state-box">
@@ -230,10 +229,10 @@ async function renderOrdersHome() {
     <div class="stack">
       <form class="card row" id="lookup-form" style="justify-content:space-between">
         <div class="field" style="flex:1 1 16rem;margin:0">
-          <label for="lookup-q">${USE_MOCK ? 'Tra cứu nhanh theo mã đơn hoặc số điện thoại' : 'Tra cứu đơn khách vãng lai (mã đơn và số điện thoại)'}</label>
+          <label for="lookup-q">Tra cứu đơn khách vãng lai (mã đơn và số điện thoại)</label>
           <div class="search-inline">
-            <input class="input" id="lookup-q" name="q" type="text" maxlength="30" placeholder="${USE_MOCK ? 'Ví dụ: DH260012 hoặc 0912345678' : 'Mã đơn (vd: DH260012)'}">
-            ${USE_MOCK ? '' : '<input class="input" id="lookup-phone" name="phone" type="tel" maxlength="15" placeholder="Số điện thoại đặt hàng">'}
+            <input class="input" id="lookup-q" name="q" type="text" maxlength="30" placeholder="Mã đơn (vd: DH260012)">
+            <input class="input" id="lookup-phone" name="phone" type="tel" maxlength="15" placeholder="Số điện thoại đặt hàng">
             <button class="btn btn-secondary" type="submit">${icon('search')}Tra cứu</button>
           </div>
         </div>
@@ -275,7 +274,7 @@ async function renderOrdersHome() {
       renderOrderList();
       return;
     }
-    if (!USE_MOCK && !phone) {
+    if (!phone) {
       showToast('Vui lòng nhập cả mã đơn và số điện thoại đặt hàng.', 'error');
       return;
     }

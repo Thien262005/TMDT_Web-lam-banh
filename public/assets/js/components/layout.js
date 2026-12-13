@@ -1,5 +1,5 @@
 // layout.js – header, footer, menu mobile dùng chung cho mọi trang khách
-import { USE_MOCK, SHOP_NAME, HOTLINE, SHOP_EMAIL, SHOP_ADDRESS } from '../config.js';
+import { SHOP_NAME, HOTLINE, SHOP_EMAIL, SHOP_ADDRESS } from '../config.js';
 import { icon, escapeHtml, qs, qsa } from '../utils/dom.js';
 import { formatVND } from '../utils/format.js';
 import { getCurrentUser, logout, bootstrapSession } from '../services/auth.js';
@@ -253,8 +253,8 @@ export function initLayout() {
     showToast(flashError, 'error');
   }
 
-  // Khi chạy API thật và có token: làm mới phiên từ GET /api/auth/me để đồng bộ quyền / trạng thái khoá
-  if (!USE_MOCK && tokenStore.get()) {
+  // Khi có token: làm mới phiên từ GET /api/auth/me để đồng bộ quyền / trạng thái khoá
+  if (tokenStore.get()) {
     const prevSnapshot = JSON.stringify(getCurrentUser());
     bootstrapSession().then((fresh) => {
       const nextSnapshot = JSON.stringify(fresh);

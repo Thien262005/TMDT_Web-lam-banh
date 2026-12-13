@@ -1,4 +1,4 @@
-// constants.js – hằng số nghiệp vụ thuần (dùng chung cả chế độ API thật lẫn mock, không phụ thuộc mocks/)
+// constants.js – hằng số nghiệp vụ dùng chung (phân quyền, kho hàng, nhật ký hoạt động)
 
 export const PERMISSION_GROUPS = [
   {

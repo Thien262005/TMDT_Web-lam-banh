@@ -1,5 +1,4 @@
 // order-success.js – trang đặt hàng thành công (hỗ trợ cả khách vãng lai qua sessionStorage lẫn khách đã đăng nhập)
-import { USE_MOCK } from '../../config.js';
 import { initLayout } from '../../components/layout.js';
 import { getCurrentUser } from '../../services/auth.js';
 import { getOrderById } from '../../services/orders.js';
@@ -34,7 +33,7 @@ function readCachedOrder(id) {
 
   let order = null;
   const user = getCurrentUser();
-  if (USE_MOCK || user) {
+  if (user) {
     try {
       order = await getOrderById(orderId);
     } catch (error) {
@@ -51,7 +50,7 @@ function readCachedOrder(id) {
   }
 
   const code = order.orderCode || order.id;
-  const trackHref = USE_MOCK || user ? `/don-hang/${encodeURIComponent(code)}` : '/don-hang';
+  const trackHref = user ? `/don-hang/${encodeURIComponent(code)}` : '/don-hang';
   const refNote = order.payment?.referenceCode && order.paymentStatus !== 'paid' && order.paymentMethod !== 'cod'
     ? `<li><span>Nội dung chuyển khoản</span><strong><code>${escapeHtml(order.payment.referenceCode)}</code></strong></li>`
     : '';
@@ -77,7 +76,7 @@ function readCachedOrder(id) {
       </ul>
 
       <div class="row">
-        <a href="${trackHref}" class="btn">${icon('receipt_long')}${USE_MOCK || user ? 'Theo dõi đơn hàng' : 'Tra cứu đơn hàng'}</a>
+        <a href="${trackHref}" class="btn">${icon('receipt_long')}${user ? 'Theo dõi đơn hàng' : 'Tra cứu đơn hàng'}</a>
         <a href="/banh-kem" class="btn btn-secondary">Tiếp tục mua sắm</a>
       </div>
     </div>`;

@@ -1,5 +1,4 @@
 // roles.js – trang Phân quyền & Vai trò quản trị: danh sách vai trò, ma trận quyền hạn và nhân sự nội bộ
-import { USE_MOCK } from '../../config.js';
 import { initAdminLayout } from '../../components/admin-layout.js';
 import { confirmDialog } from '../../components/dialog.js';
 import { showToast } from '../../components/toast.js';
@@ -22,8 +21,6 @@ import {
   adminResetStaffPassword,
   validateStrongPassword,
   generateTemporaryPassword,
-  previewAsStaff,
-  getDefaultAdminPath,
 } from '../../services/roles.js';
 import { escapeHtml, icon, qs, qsa } from '../../utils/dom.js';
 import { slugify, formatDate } from '../../utils/format.js';
@@ -199,9 +196,6 @@ if (admin) {
                 <td data-label="Ngày tạo">${escapeHtml(formatDate(u.createdAt))}</td>
                 <td class="col-actions" data-label="Thao tác">
                   <div class="row" style="gap:.375rem;flex-wrap:nowrap">
-                    ${USE_MOCK && !isMe && !u.isLocked
-                      ? `<button type="button" class="btn btn-secondary btn-sm" data-action="preview" data-id="${escapeHtml(u.id)}">${icon('visibility', 'icon-sm')}Thử vai trò</button>`
-                      : ''}
                     ${!isMe
                       ? `<button type="button" class="icon-btn" data-action="reset-pass" data-id="${escapeHtml(u.id)}" aria-label="Đặt lại mật khẩu ${escapeHtml(u.fullName)}" title="Đặt lại mật khẩu tạm">${icon('lock_reset', 'icon-sm')}</button>`
                       : ''}
@@ -304,14 +298,6 @@ if (admin) {
 
   // Event delegation cho bảng Nhân sự
   bindTableActions(qs('#staff-table'), {
-    preview(userId) {
-      try {
-        const target = previewAsStaff(userId);
-        window.location.href = getDefaultAdminPath(target);
-      } catch (error) {
-        showToast(error.message, 'error');
-      }
-    },
     async 'reset-pass'(userId, btn) {
       const u = staffList.find((x) => x.id === userId);
       if (!u) return;
