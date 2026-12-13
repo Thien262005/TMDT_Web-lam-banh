@@ -70,8 +70,12 @@ export async function generateGemini({
   const modelPath = encodeURIComponent(env.ai.model);
   const url = `${env.ai.baseUrl}/models/${modelPath}:generateContent`;
 
-  // Dòng Gemini 2.5+ tính cả thinking tokens vào maxOutputTokens nên cần ngưỡng đủ rộng để không cắt cụt JSON
-  const effectiveMaxTokens = Math.max(Number(maxOutputTokens) || 700, 2048);
+  // Dòng Gemini 2.5 Flash mặc định bật thinking (có thể mất >15s gây timeout hoặc ăn hết token JSON).
+  // Tắt thinkingBudget=0 cho gemini-2.5-flash* giúp phản hồi JSON nhanh ~1-2 giây và không cắt cụt.
+  const isGemini25Flash = /^gemini-2\.5-flash/i.test(String(env.ai.model || ''));
+  const effectiveMaxTokens = isGemini25Flash
+    ? Math.max(Number(maxOutputTokens) || 700, 1024)
+    : Math.max(Number(maxOutputTokens) || 700, 2048);
 
   const body = {
     contents,
@@ -79,6 +83,7 @@ export async function generateGemini({
       temperature,
       maxOutputTokens: effectiveMaxTokens,
       ...(expectJson ? { responseMimeType: 'application/json' } : {}),
+      ...(isGemini25Flash ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
     },
   };
   if (systemInstruction) {

@@ -404,7 +404,6 @@ export async function handleCustomerChat(body, user = null) {
     originalPrice: p.originalPrice,
     sizes: p.sizes.map((sz) => ({ label: sz.label, servings: sz.servings, price: sz.price, stock: p.trackStock ? sz.stock : 'made_to_order' })),
     shortDescription: p.shortDescription,
-    description: p.description,
     rating: p.rating,
     soldCount: p.sold,
     isBestseller: p.isBestseller,
