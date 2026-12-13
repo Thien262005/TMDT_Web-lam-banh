@@ -1,9 +1,13 @@
-// image.js – đọc/nén ảnh upload và hiển thị khung xem trước an toàn (không vỡ khi ảnh gốc thiếu)
+// image.js – đọc/nén ảnh upload (mock Base64 hoặc multipart POST /api/admin/upload ở API thật) và hiển thị xem trước an toàn
+import { USE_MOCK } from '../config.js';
+import { http } from '../services/http.js';
+
+const ALLOWED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 
 // Tự động nén/thu nhỏ ảnh bằng canvas; giới hạn file đầu vào 1 MB để vừa localStorage
 export function readResizedImage(file, maxWidth = 700, maxBytes = 1024 * 1024) {
   return new Promise((resolve, reject) => {
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
       reject(new Error('Chỉ hỗ trợ ảnh PNG, JPG hoặc WebP.'));
       return;
     }
@@ -28,6 +32,36 @@ export function readResizedImage(file, maxWidth = 700, maxBytes = 1024 * 1024) {
     };
     reader.readAsDataURL(file);
   });
+}
+
+// Chuẩn hoá ảnh cho form quản trị (sản phẩm, danh mục, banner):
+// - Chế độ mock: nén thành Data URL Base64 lưu localStorage.
+// - Chế độ API thật: tải lên multipart/form-data tới POST /api/admin/upload và trả về đường dẫn '/uploads/...'.
+export async function uploadAdminImage(file, {
+  maxWidth = 700,
+  maxMockBytes = 1024 * 1024,
+  maxUploadBytes = 2 * 1024 * 1024,
+  onProgress = null,
+} = {}) {
+  if (!file || !ALLOWED_IMAGE_TYPES.includes(file.type)) {
+    throw new Error('Chỉ hỗ trợ ảnh PNG, JPG hoặc WebP.');
+  }
+  const limit = USE_MOCK ? maxMockBytes : maxUploadBytes;
+  if (file.size > limit) {
+    throw new Error(`Kích thước ảnh tối đa ${Math.max(1, Math.round(limit / 1024 / 1024))} MB.`);
+  }
+  if (USE_MOCK) {
+    if (typeof onProgress === 'function') onProgress('Đang nén ảnh...');
+    return readResizedImage(file, maxWidth, maxMockBytes);
+  }
+  if (typeof onProgress === 'function') onProgress('Đang tải ảnh lên máy chủ...');
+  const formData = new FormData();
+  formData.append('file', file);
+  const res = await http.upload('/admin/upload', formData);
+  if (!res || !res.url) {
+    throw new Error('Máy chủ không trả về đường dẫn ảnh hợp lệ.');
+  }
+  return res.url;
 }
 
 // Vẽ ảnh xem trước trong hộp thoại admin: nếu file chưa tồn tại thì hiện placeholder icon bánh, không gây lỗi null

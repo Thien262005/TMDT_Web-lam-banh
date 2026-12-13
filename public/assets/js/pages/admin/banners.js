@@ -4,7 +4,7 @@ import { confirmDialog } from '../../components/dialog.js';
 import { showToast } from '../../components/toast.js';
 import { adminListBanners, adminSaveBanner, adminToggleBanner, adminDeleteBanner } from '../../services/settings.js';
 import { escapeHtml, icon, qs } from '../../utils/dom.js';
-import { readResizedImage, renderPreviewImage } from '../../utils/image.js';
+import { uploadAdminImage, renderPreviewImage } from '../../utils/image.js';
 import { bindTableActions, openDialogWithFocus } from '../../utils/table-actions.js';
 import { validateRequired, validateForm, attachLiveValidation, clearFormErrors } from '../../utils/validate.js';
 
@@ -66,34 +66,63 @@ if (admin) {
   qs('#add-banner-btn').addEventListener('click', (e) => openModal(null, e.currentTarget));
   qs('#bn-cancel').addEventListener('click', () => dialog.close());
 
+  let isUploadingImage = false;
   qs('#bn-file').addEventListener('change', async (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
+    const prevSrc = qs('#bn-img-val').value;
+    const submitBtn = form.querySelector('button[type="submit"]');
+    const localPreviewUrl = typeof URL !== 'undefined' && URL.createObjectURL ? URL.createObjectURL(file) : '';
+    isUploadingImage = true;
+    e.target.disabled = true;
+    if (submitBtn) submitBtn.disabled = true;
+    if (localPreviewUrl) renderPreviewImage(previewBox, localPreviewUrl, 'Đang tải ảnh lên...');
     try {
-      const dataUrl = await readResizedImage(file, 1000, 1024 * 1024);
-      qs('#bn-img-val').value = dataUrl;
-      renderPreviewImage(previewBox, dataUrl, 'Banner vừa tải');
+      const imageUrl = await uploadAdminImage(file, {
+        maxWidth: 1000,
+        maxMockBytes: 1024 * 1024,
+        maxUploadBytes: 2 * 1024 * 1024,
+        onProgress: (msg) => { previewBox.setAttribute('title', msg); },
+      });
+      qs('#bn-img-val').value = imageUrl;
+      renderPreviewImage(previewBox, imageUrl, 'Banner vừa tải');
+      showToast('Đã tải ảnh banner thành công.');
     } catch (error) {
       e.target.value = '';
+      qs('#bn-img-val').value = prevSrc;
+      renderPreviewImage(previewBox, prevSrc, 'Xem trước banner');
       showToast(error.message, 'error');
+    } finally {
+      if (localPreviewUrl && URL.revokeObjectURL) URL.revokeObjectURL(localPreviewUrl);
+      isUploadingImage = false;
+      e.target.disabled = false;
+      if (submitBtn) submitBtn.disabled = false;
     }
   });
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (isUploadingImage) {
+      showToast('Ảnh đang được tải lên, vui lòng đợi trong giây lát.', 'info');
+      return;
+    }
     if (!validateForm(form, rules)) return;
-    await adminSaveBanner({
-      id: form.elements.id.value || undefined,
-      title: form.elements.title.value.trim(),
-      subtitle: form.elements.subtitle.value.trim(),
-      link: form.elements.link.value.trim() || '/banh-kem',
-      order: Number(form.elements.order.value) || 1,
-      image: qs('#bn-img-val').value,
-      isActive: form.elements.isActive.checked,
-    });
-    dialog.close();
-    showToast('Đã lưu banner.');
-    loadTable();
+    try {
+      await adminSaveBanner({
+        id: form.elements.id.value || undefined,
+        title: form.elements.title.value.trim(),
+        subtitle: form.elements.subtitle.value.trim(),
+        link: form.elements.link.value.trim() || '/banh-kem',
+        order: Number(form.elements.order.value) || 1,
+        image: qs('#bn-img-val').value,
+        isActive: form.elements.isActive.checked,
+      });
+      dialog.close();
+      showToast('Đã lưu banner.');
+      loadTable();
+    } catch (error) {
+      showToast(error.message || 'Không lưu được banner.', 'error');
+    }
   });
 
   bindTableActions(qs('#banners-table'), {
