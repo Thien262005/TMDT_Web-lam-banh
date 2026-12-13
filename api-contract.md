@@ -108,9 +108,15 @@ Lỗi:
 - `409 DAILY_CAPACITY_FULL`: `{ "code": "DAILY_CAPACITY_FULL", "message": "Ngày ... đã kín lịch bánh làm theo đơn...", "details": { "deliveryDate": "2026-12-10", "current": 10, "requested": 1, "limit": 10 } }`.
 
 ### GET /payments/:code/status (công khai, rate-limit theo IP)
-Kiểm tra trạng thái thanh toán theo mã tham chiếu khó đoán (`referenceCode`, dạng `TBM DH260017 A1B2C3` — từ chối mã đơn tuần tự `DH...`).
+Kiểm tra trạng thái thanh toán theo mã tham chiếu khó đoán (`referenceCode`, dạng `TBM DH260017 A1B2C3` — từ chối mã đơn tuần tự `DH...`). Nếu đơn chuyển khoản/VietQR quá `expires_at` và chưa thanh toán, server tự huỷ đơn, chuyển `payments.status = expired` và hoàn tồn kho ngay lập tức.
 200: `{ "orderCode": "DH260017", "status": "pending|paid|expired|failed", "amount": 68000, "expiresAt": "2026-12-13 18:15:00" }` (tuyệt đối không trả thông tin khách hàng).
 Lỗi: `404 PAYMENT_NOT_FOUND`, `429 TOO_MANY_REQUESTS`.
+
+### POST /payments/:code/cancel (công khai, rate-limit theo IP, idempotent)
+Cho phép cả khách vãng lai lẫn khách đăng nhập huỷ đúng đơn chuyển khoản/VietQR chưa thanh toán bằng mã tham chiếu khó đoán (`referenceCode`, từ chối mã đơn tuần tự `DH...`). Chạy trong transaction với khoá dòng `FOR UPDATE`, hoàn tồn kho đúng 1 lần (`inventory_movements` `cancel_restore`) và ghi `audit_logs` (`order.cancel`).
+Body: `{ "reason": "Khách đóng cửa sổ thanh toán trước khi chuyển khoản" }` (tuỳ chọn).
+200: `{ "ok": true, "alreadyCancelled": false, "orderCode": "DH260017", "status": "cancelled" }` (gọi lặp trả `alreadyCancelled: true`, không hoàn tồn thêm).
+Lỗi: `404 PAYMENT_NOT_FOUND` (mã sai / mã đơn tuần tự), `400 ALREADY_PAID` (đơn đã thanh toán), `400 CANNOT_CANCEL`, `429 TOO_MANY_REQUESTS`.
 
 ### POST /payments/:code/simulate (chỉ bật khi `PAYMENT_SANDBOX=true`, production luôn trả 404)
 Mô phỏng xác nhận "Tôi đã chuyển khoản" trong môi trường dev.
@@ -139,11 +145,22 @@ Lỗi: `404 ORDER_NOT_FOUND` (thông báo chung chung khi sai mã hoặc sai SĐ
 ### POST /orders/:id/cancel
 Body: `{ "reason": "..." }`. 200: object `order` đã đổi sang `cancelled`. Lỗi: 400 `CANNOT_CANCEL`.
 
-## Trợ lý AI
+## Trợ lý AI & Lịch sử phiên chat (mã phiên khó đoán `cs_<44 ký tự>`, giới hạn 60 tin/phiên, rate-limit)
 
-### POST /chat/customer
-Body: `{ "message": "Gợi ý bánh sinh nhật dưới 500k", "history": [...] }`
-200: `{ "reply": "...", "products": [...], "actions": [{ "label": "...", "href": "..." }] }`
+### POST /chat/customer (công khai hoặc JWT, `chatLimiter`)
+Body: `{ "message": "Gợi ý bánh sinh nhật dưới 500k", "history": [...], "sessionId": "cs_..." }` (`message` tối đa 500 ký tự).
+200: `{ "sessionId": "cs_...", "reply": "...", "products": [...], "actions": [{ "label": "...", "href": "..." }], "usedAi": true, "aiStatus": "ok" }`
+Lỗi: `400 VALIDATION_ERROR`, `400 CHAT_SESSION_LIMIT` (vượt 60 tin/phiên), `404 CHAT_SESSION_NOT_FOUND` (mã phiên sai/thuộc người khác), `429 TOO_MANY_REQUESTS`.
+
+### GET /chat/customer/sessions (bắt buộc token, `chatLimiter`)
+Trả danh sách phiên chat gần nhất của chính người dùng đang đăng nhập (`user_id = req.user.id`, `scope = 'customer'`). Khách vãng lai gọi bị `401`.
+200: `{ "items": [{ "id": "cs_...", "scope": "customer", "title": "...", "lastMessage": "...", "messageCount": 4, "createdAt": "...", "updatedAt": "..." }] }`.
+
+### GET /chat/customer/sessions/:id (`optionalAuth`, `chatLimiter`)
+Đọc chi tiết tin nhắn trong phiên (kèm `products` và `actions`). Phiên gắn `user_id` chỉ đúng chủ sở hữu đọc được; phiên khách vãng lai chỉ đọc được khi truyền đúng mã phiên khó đoán; mọi truy cập trái phép trả `404 CHAT_SESSION_NOT_FOUND`.
+
+### DELETE /chat/customer/sessions/:id (bắt buộc token, `chatLimiter`)
+Xoá phiên chat của chính chủ sở hữu (cascade `chat_messages`). Phiên của người khác hoặc mã sai trả `404`.
 
 ## Quản trị (cần token nhân sự `is_staff = 1` + quyền tương ứng)
 
@@ -218,10 +235,13 @@ Query: `date` (tuỳ chọn, `YYYY-MM-DD`).
   200: `{ "items": [{ "id": "aud_1", "createdAt": "...", "userId": "u1", "actorName": "...", "actorRole": "admin", "action": "role.permission_toggle", "targetType": "role", "targetId": "staff", "targetLabel": "...", "detail": {...}, "result": "success|failed", "ip": "..." }], "total": 24, "page": 1, "pageSize": 12, "totalPages": 2, "actors": [{ "id": "u1", "name": "..." }] }`.
   *(Quy tắc bảo mật: `detail` phải lọc bỏ mọi trường liên quan tới `password`, `token`, `secret`, `hash`, `otp`.)*
 
-### POST /chat/admin (cần quyền `ai.use`)
-Body: `{ "question": "Doanh thu tuần này?", "history": [...] }` (chấp nhận cả `message`).
-200: `{ "sessionId": "cs1", "reply": "...", "intent": "...", "chart": { "title": "...", "labels": [], "values": [] }, "table": { "headers": [], "rows": [[]] }, "relatedData": {...}, "denied": false, "usedAi": false, "aiStatus": "ok|AI_NOT_CONFIGURED|AI_QUOTA_EXCEEDED|AI_TIMEOUT|AI_PROVIDER_ERROR", "aiNotice": "..." }`
-Lỗi: `403 FORBIDDEN` (thiếu `ai.use`), `503 AI_READONLY_NOT_CONFIGURED` (ở `NODE_ENV=production` nếu chưa cấu hình `AI_DB_USER`).
+### POST /chat/admin (cần quyền `ai.use`, `chatLimiter`)
+Body: `{ "question": "Doanh thu tuần này?", "history": [...], "sessionId": "cs_..." }` (chấp nhận cả `message`, tối đa 500 ký tự).
+200: `{ "sessionId": "cs_...", "reply": "...", "intent": "...", "chart": { "title": "...", "labels": [], "values": [] }, "table": { "headers": [], "rows": [[]] }, "relatedData": {...}, "denied": false, "usedAi": false, "aiStatus": "ok|AI_NOT_CONFIGURED|AI_QUOTA_EXCEEDED|AI_TIMEOUT|AI_PROVIDER_ERROR", "aiNotice": "..." }`
+Lỗi: `403 FORBIDDEN` (thiếu `ai.use`), `400 CHAT_SESSION_LIMIT`, `404 CHAT_SESSION_NOT_FOUND`, `503 AI_READONLY_NOT_CONFIGURED` (ở `NODE_ENV=production` nếu chưa cấu hình `AI_DB_USER`).
+
+### GET /chat/admin/sessions | GET /chat/admin/sessions/:id | DELETE /chat/admin/sessions/:id (cần quyền `ai.use`, `chatLimiter`)
+Liệt kê, mở lại (kèm đầy đủ `table` và `chart` đã lưu trong `metadata_json`) và xoá phiên chat phân tích của chính nhân sự đang đăng nhập (`user_id = req.user.id`, `scope = 'admin'`). Nhân sự khác (dù có `ai.use`) gọi tới phiên không phải của mình đều nhận `404 CHAT_SESSION_NOT_FOUND`.
 **Quy tắc bảo mật Backend cho AI Admin:**
 - Phải kiểm tra quyền `ai.use` trước tiên (thiếu -> `403 FORBIDDEN`).
 - Chỉ bật công cụ / truy vấn ứng với quyền người dùng sở hữu (`dashboard.view` -> `v_revenue_*`; `inventory.view` -> `v_low_stock`, `v_product_stock`; `orders.view` -> `v_order_status_counts`, `v_custom_cake_load_daily`; `customers.manage` -> `v_customer_summary`; `marketing.manage` -> `v_coupon_performance`). Thiếu quyền -> trả `{ "reply": "Vai trò của bạn chưa có quyền xem thông tin này...", "denied": true }` và tuyệt đối không gửi số liệu cho mô hình AI.

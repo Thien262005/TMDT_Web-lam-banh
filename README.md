@@ -67,12 +67,19 @@ Luôn dùng `--default-character-set=utf8mb4` để không bị lỗi tiếng Vi
   cmd /c "C:\xampp\mysql\bin\mysql.exe -u root --default-character-set=utf8mb4 < database\03_views.sql"
   cmd /c "C:\xampp\mysql\bin\mysql.exe -u root --default-character-set=utf8mb4 < database\04_demo_history.sql"
   ```
-- **Docker (`tbm-mysql`):**
+- **Docker (`tbm-mysql`) — Windows PowerShell (tự đọc `DB_PASSWORD` từ `backend\.env`, khuyến nghị):**
+  ```powershell
+  $pw = (Select-String -Path backend\.env -Pattern '^DB_PASSWORD=' | Select-Object -First 1).Line.Substring(12).Trim()
+  foreach ($f in '00_reset_dev.sql','01_schema.sql','02_seed.sql','03_views.sql','04_demo_history.sql') {
+    Write-Host "Dang nap $f..."
+    cmd /c "docker exec -i -e MYSQL_PWD=$pw tbm-mysql mysql -uroot --default-character-set=utf8mb4 < database\$f"
+  }
+  ```
+- **Docker (`tbm-mysql`) — Linux / macOS / Git Bash:**
   ```bash
-  docker exec -i tbm-mysql mysql -uroot -proot --default-character-set=utf8mb4 < database/01_schema.sql
-  docker exec -i tbm-mysql mysql -uroot -proot --default-character-set=utf8mb4 < database/02_seed.sql
-  docker exec -i tbm-mysql mysql -uroot -proot --default-character-set=utf8mb4 < database/03_views.sql
-  docker exec -i tbm-mysql mysql -uroot -proot --default-character-set=utf8mb4 < database/04_demo_history.sql
+  for f in 00_reset_dev.sql 01_schema.sql 02_seed.sql 03_views.sql 04_demo_history.sql; do
+    docker exec -i tbm-mysql mysql -uroot -proot --default-character-set=utf8mb4 < "database/$f"
+  done
   ```
 - **Linux / macOS / Git Bash:**
   ```bash
@@ -118,6 +125,7 @@ Mở `backend/.env` và kiểm tra các biến chính:
 | `PAYMENT_SANDBOX` | `true` | Bật nút mô phỏng "Tôi đã chuyển khoản" ở dev (`production` tự chặn) |
 | `EXPIRE_SWEEP_SECONDS` | `60` | Chu kỳ quét tự huỷ đơn VietQR/chuyển khoản quá hạn `expires_at` và hoàn tồn (đặt `0` để tắt) |
 | `AI_API_KEY` | *(tuỳ chọn)* | Khoá Google Gemini API; để trống chatbot vẫn chạy bằng phân tích DB thật |
+| `AI_MODEL` / `AI_TIMEOUT_MS` | `gemini-3.5-flash` / `25000` | Model Gemini Flash hiện hành (tự đặt `thinkingLevel: minimal` để trả JSON nhanh) |
 
 #### Bước 4: Khởi động server & mở trình duyệt
 ```bash
@@ -162,13 +170,14 @@ Khi thấy log `Tiệm Bánh Mây chạy tại http://localhost:4000`, kiểm tr
 # 1. Frontend DTO adapters (3 bài test) — chạy ở thư mục gốc
 node --test tests/adapters.test.mjs
 
-# 2. Backend integration, security, hardening & E2E tests — chạy trong thư mục backend/
-#    (yêu cầu DB sạch chỉ nạp 01_schema -> 02_seed -> 03_views)
+# 2. Backend integration, security, hardening, E2E & unit tests (123 bài test) — chạy trong thư mục backend/
+#    Bộ test tự cô lập hoàn toàn khỏi backend/.env và chặn gọi mạng ngoài (tests/_testEnv.js),
+#    chỉ cần truyền TEST_DB_* trỏ tới DB sạch nạp 01_schema -> 02_seed -> 03_views.
 cd backend
-npm test                    # api.test.js + security.test.js + hardening.test.js + e2e.flow.test.js
-npm run test:e2e            # E2E riêng trên DB tạm tự tạo/tự xoá `tiem_banh_may_e2e`
-npm run test:nguoi-d        # 15 test Thống kê, AI Khách/Admin (ai_readonly), Cài đặt
-node --test tests/order.unit.test.js   # 22 unit test thuần logic đơn hàng & mã giảm giá
+npm test                              # 83 test: api (48) + security (14) + hardening (16) + e2e (5)
+npm run test:e2e                      # 5 kịch bản E2E HTTP trên DB tạm tự tạo/tự xoá `tiem_banh_may_e2e`
+npm run test:nguoi-d                  # 18 test Thống kê, AI Khách/Admin (ai_readonly), Lịch sử chat, Cài đặt
+node --test tests/order.unit.test.js  # 22 unit test thuần logic đơn hàng & mã giảm giá
 ```
 
 ---

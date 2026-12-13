@@ -17,8 +17,8 @@ Node.js 18+ / Express 4 / MySQL 8 & MariaDB 10.4+ (`mysql2`), JWT + bcrypt, RBAC
 | Đánh giá | `GET/POST /api/products/:id/reviews` |
 | Quản trị sản phẩm & danh mục | `CRUD /api/admin/products*`, `CRUD /api/admin/categories*`, `POST /api/admin/upload` |
 | Giỏ hàng & Tồn kho | `CRUD /api/cart*`, `POST /api/inventory/check-cart`, `GET /api/inventory/custom-capacity`, `GET /api/admin/inventory*`, `POST /api/admin/inventory/adjust` |
-| Đơn hàng, Thanh toán, Khách hàng & Mã giảm giá | `POST /api/orders`, `GET /api/orders/my\|:id\|next-code`, `POST /api/orders/lookup`, `POST /api/orders/:id/cancel`, `POST /api/payments/:code/simulate`, `POST /api/webhooks/sepay`, `GET/PATCH /api/admin/orders*`, `POST /api/admin/orders/:id/confirm-payment`, `GET/PATCH /api/admin/customers*`, `GET /api/coupons/public`, `POST /api/coupons/validate`, `CRUD /api/admin/coupons*` |
-| Thống kê, Trợ lý AI & Cài đặt | `GET /api/admin/stats`, `GET /api/admin/statistics/*`, `POST /api/chat/customer`, `POST /api/chat/admin`, `GET /api/settings/public`, `/banners`, `/testimonials`, `POST /api/newsletter`, `GET/PUT /api/admin/settings`, `CRUD /api/admin/banners*` |
+| Đơn hàng, Thanh toán, Khách hàng & Mã giảm giá | `POST /api/orders`, `GET /api/orders/my\|:id\|next-code`, `POST /api/orders/lookup`, `POST /api/orders/:id/cancel`, `GET /api/payments/:code/status`, `POST /api/payments/:code/cancel`, `POST /api/payments/:code/simulate`, `POST /api/webhooks/sepay`, tác vụ tự huỷ quá hạn (`EXPIRE_SWEEP_SECONDS`), `GET/PATCH /api/admin/orders*`, `POST /api/admin/orders/:id/confirm-payment`, `GET/PATCH /api/admin/customers*`, `GET /api/coupons/public`, `POST /api/coupons/validate`, `CRUD /api/admin/coupons*` |
+| Thống kê, Trợ lý AI & Cài đặt | `GET /api/admin/stats`, `GET /api/admin/statistics/*`, `POST /api/chat/customer`, `GET/DELETE /api/chat/customer/sessions*`, `POST /api/chat/admin`, `GET/DELETE /api/chat/admin/sessions*`, `GET /api/settings/public`, `/banners`, `/testimonials`, `POST /api/newsletter`, `GET/PUT /api/admin/settings`, `CRUD /api/admin/banners*` |
 | Hệ thống & SEO động | `GET /health`, `GET /api/health`, `GET /robots.txt`, `GET /sitemap.xml` (sinh từ `SITE_URL` + DB) |
 
 ## 2. Chạy
@@ -34,9 +34,9 @@ cd backend
 npm install
 cp .env.example .env          # rồi điền DB_PASSWORD và JWT_SECRET (>= 32 ký tự)
 npm start                     # http://localhost:4000  (cũng phục vụ luôn giao diện trong ../public)
-npm test                      # Toàn bộ test tích hợp (api + security + hardening + e2e) trên DB sạch (01..03)
+npm test                      # 83 test (api 48 + security 14 + hardening 16 + e2e 5), cô lập khỏi .env qua tests/_testEnv.js
 npm run test:e2e              # 5 kịch bản E2E HTTP trên DB tạm tự tạo/tự xoá tiem_banh_may_e2e
-npm run test:nguoi-d          # 15 test tích hợp Thống kê / AI (ai_readonly) / Cài đặt
+npm run test:nguoi-d          # 18 test tích hợp Thống kê / AI (ai_readonly) / Lịch sử chat / Cài đặt
 node --test tests/order.unit.test.js  # 22 unit test thuần cho logic đơn hàng & giảm giá
 ```
 
