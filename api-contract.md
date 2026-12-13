@@ -1,0 +1,302 @@
+# API Contract (FE cần BE Node.js/Express cung cấp)
+
+Base URL: `API_URL` trong `public/assets/js/config.js` (vd `http://localhost:4000/api`). JSON UTF-8. Xác thực: header `Authorization: Bearer <token>`.
+Lỗi thống nhất: `{ "code": "STRING_CODE", "message": "Thông báo tiếng Việt" }` kèm HTTP status.
+
+_Cập nhật đầy đủ: danh mục, sản phẩm, thiết kế bánh, tồn kho, RBAC (12 quyền + phụ thuộc quyền), mật khẩu tạm, nhật ký hoạt động và AI phân quyền._
+
+## Danh mục & sản phẩm (công khai)
+
+### GET /categories
+200:
+```json
+[{ "id": "c1", "slug": "banh-sinh-nhat", "name": "Bánh sinh nhật", "description": "...", "image": "/assets/images/banh-kem-dau-tay.jpg", "isActive": true }]
+```
+
+### GET /filters
+200:
+```json
+{
+  "occasions": [{ "slug": "sinh-nhat", "name": "Sinh nhật" }],
+  "flavors": [{ "slug": "dau-tay", "name": "Dâu tây" }]
+}
+```
+
+### GET /products
+Query: `q`, `category` (slug), `occasion`, `flavor`, `minPrice`, `maxPrice`, `inStockOnly` (`1|0`), `sort` (`popular|newest|price-asc|price-desc|rating`), `page`=1, `pageSize`=12, `featured` (`bestseller|new`).
+200:
+```json
+{
+  "items": [{
+    "id": "p1", "slug": "banh-kem-dau-tay-tuoi", "name": "Bánh kem dâu tây tươi", "categorySlug": "banh-sinh-nhat",
+    "occasions": ["sinh-nhat"], "flavor": "dau-tay", "price": 420000, "originalPrice": 480000,
+    "image": "/assets/images/banh-kem-dau-tay.jpg", "gallery": ["/assets/images/banh-kem-dau-tay.jpg"],
+    "shortDescription": "...", "description": "...",
+    "sizes": [{ "id": "s16", "label": "16 cm (4–6 người)", "priceDelta": 0, "stock": 14 }],
+    "flavorOptions": [{ "id": "dau-tay", "label": "Dâu tây" }],
+    "trackStock": true, "lowStockThreshold": 5,
+    "rating": 4.9, "reviewCount": 128, "sold": 640, "isNew": false, "isBestseller": true, "isActive": true, "createdAt": "2026-02-10"
+  }],
+  "total": 14, "page": 1, "pageSize": 12, "totalPages": 2
+}
+```
+
+### GET /products/:slug
+200: một object sản phẩm như trên. 404: `{ "code": "PRODUCT_NOT_FOUND", "message": "Không tìm thấy sản phẩm." }`
+
+### GET /products/:slug/related
+Query: `limit`=4. 200: mảng sản phẩm cùng danh mục.
+
+### GET /products/:id/reviews
+200: `[{ "id": "r1", "productId": "p1", "author": "Nguyễn Thu Hà", "rating": 5, "comment": "...", "createdAt": "2026-11-18" }]`
+
+### POST /products/:id/reviews
+Body: `{ "author": "...", "rating": 5, "comment": "..." }`
+201: object đánh giá vừa tạo.
+
+## Thiết kế bánh theo yêu cầu
+
+### GET /custom-cake/options
+200: `{ "sizes": [...], "sponges": [...], "creams": [...], "colors": [...], "fillings": [...], "toppings": [...], "timeSlots": [...] }`
+
+## Xác thực
+
+### POST /auth/login
+Body: `{ "email": "khach@bakery.vn", "password": "Khach@123" }`
+200: `{ "user": { "id": "u2", "role": "customer", "fullName": "...", "email": "...", "phone": "...", "isLocked": false, "mustChangePassword": false, "isStaff": false, "permissions": [], "addresses": [] }, "token": "jwt..." }`
+Lỗi: 401 `INVALID_CREDENTIALS`, 403 `ACCOUNT_LOCKED`.
+*(Ghi chú: nhân sự mới tạo hoặc vừa đặt lại mật khẩu trả `mustChangePassword: true`; Frontend bắt buộc chuyển hướng sang `/admin/doi-mat-khau` cho đến khi đổi xong.)*
+
+### GET /auth/me (cần token)
+200: object `user`. 401 `UNAUTHORIZED`.
+
+### POST /auth/logout (cần token)
+204.
+
+### POST /auth/register
+Body: `{ "fullName": "...", "email": "...", "phone": "0912345678", "password": "..." }`
+201: `{ "user": {...}, "token": "jwt..." }`. Lỗi: 409 `EMAIL_EXISTS`.
+
+### POST /auth/forgot-password
+Body: `{ "email": "..." }`. 200: `{ "ok": true }`. Lỗi: 404 `USER_NOT_FOUND`.
+
+### POST /auth/reset-password
+Body: `{ "email": "...", "code": "246810", "newPassword": "..." }`. 200: `{ "ok": true }`.
+
+### PATCH /auth/me (cần token)
+Body: `{ "fullName": "...", "phone": "..." }`. 200: object `user`.
+
+### POST /auth/change-password (cần token)
+Body: `{ "currentPassword": "...", "newPassword": "..." }`. 200: `{ "ok": true, "user": { ..., "mustChangePassword": false } }`.
+Lỗi: `400 WEAK_PASSWORD` (dưới 8 ký tự hoặc thiếu chữ/số), `400 SAME_PASSWORD`, `400 WRONG_PASSWORD`.
+
+### PUT /auth/addresses (cần token)
+Body: `{ "addresses": [...] }`. 200: object `user`.
+
+## Đơn hàng
+
+### POST /orders
+Body: `{ "items": [...], "subtotal": 420000, "discount": 0, "couponCode": null, "shippingFee": 30000, "total": 450000, "paymentMethod": "cod|bank|vietqr", "paymentStatus": "unpaid|paid", "customer": {...}, "shippingAddress": "...", "note": "...", "deliveryDate": "2026-12-05", "deliverySlot": "10:00 – 12:00" }`
+201: object `order` (đã trừ tồn kho nguyên tử cho các mục `trackStock = true` và ghi nhật ký `sale`).
+Lỗi:
+- `409 OUT_OF_STOCK`: `{ "code": "OUT_OF_STOCK", "message": "Không đủ tồn kho...", "details": { "shortages": [{ "productId": "p7", "productName": "...", "sizeId": "s16", "sizeLabel": "16 cm", "requested": 5, "available": 3 }] } }` (tuyệt đối không trừ nửa chừng).
+- `409 DAILY_CAPACITY_FULL`: `{ "code": "DAILY_CAPACITY_FULL", "message": "Ngày ... đã kín lịch bánh làm theo đơn...", "details": { "deliveryDate": "2026-12-10", "current": 10, "requested": 1, "limit": 10 } }`.
+
+### GET /orders/:id
+200: chi tiết đơn hàng kèm `timeline`. 404: `ORDER_NOT_FOUND`.
+
+### GET /orders/my
+Query: `phone` (nếu khách tra cứu không đăng nhập). 200: mảng đơn hàng.
+
+### GET /orders/lookup
+Query: `q` (mã đơn hoặc số điện thoại). 200: mảng đơn hàng khớp.
+
+### POST /orders/:id/cancel
+Body: `{ "reason": "..." }`. 200: object `order` đã đổi sang `cancelled`. Lỗi: 400 `CANNOT_CANCEL`.
+
+## Trợ lý AI
+
+### POST /chat/customer
+Body: `{ "message": "Gợi ý bánh sinh nhật dưới 500k", "history": [...] }`
+200: `{ "reply": "...", "products": [...], "actions": [{ "label": "...", "href": "..." }] }`
+
+## Quản trị (cần token nhân sự `is_staff = 1` + quyền tương ứng)
+
+### GET /admin/stats
+Query: `range` (`7d|30d|90d|12m`), `groupBy` (`day|month`).
+200: `{ "kpis": { "revenue": 0, "orderCount": 0, "newCustomers": 0, "pendingCount": 0 }, "chart": { "labels": [], "values": [] }, "statusCounts": {...}, "topProducts": [...], "recentOrders": [...] }`
+
+### GET /admin/products | POST /admin/products | PUT /admin/products/:id | PATCH /admin/products/:id/toggle | DELETE /admin/products/:id
+CRUD sản phẩm và bật/tắt `isActive`. Lỗi: 409 `DUPLICATE_SLUG`.
+
+### GET /admin/categories | POST /admin/categories | PUT /admin/categories/:id | PATCH /admin/categories/:id/toggle | DELETE /admin/categories/:id
+CRUD danh mục. Lỗi: 400 `CATEGORY_IN_USE` nếu còn sản phẩm thuộc danh mục.
+
+### GET /admin/orders | PATCH /admin/orders/:id
+Lọc đơn (`q`, `status`, `dateFrom`, `dateTo`, `page`), cập nhật `{ "status": "...", "paymentStatus": "...", "note": "..." }`.
+
+### GET /admin/customers | GET /admin/customers/:id | PATCH /admin/customers/:id/toggle-lock
+Quản lý khách hàng và khoá/mở tài khoản.
+
+### GET /admin/coupons | POST /admin/coupons | PUT /admin/coupons/:id | PATCH /admin/coupons/:id/toggle | DELETE /admin/coupons/:id
+CRUD mã giảm giá. Lỗi: 409 `DUPLICATE_COUPON`.
+
+### GET /admin/banners | POST /admin/banners | PUT /admin/banners/:id | PATCH /admin/banners/:id/toggle | DELETE /admin/banners/:id
+CRUD banner trang chủ.
+
+### GET /admin/settings | PUT /admin/settings
+Đọc và cập nhật thông tin cửa hàng, ngân hàng VietQR, phí giao hàng, `maxCustomCakesPerDay`, `showOutOfStock`, SEO mặc định.
+
+### GET /admin/inventory
+Query: `q`, `status` (`all|out_of_stock|low_stock|in_stock`), `sort` (`stock-asc|stock-desc|name-asc`).
+200:
+```json
+{
+  "items": [{ "productId": "p9", "productName": "Croissant bơ Pháp", "slug": "croissant-bo-phap", "image": "...", "sizeId": "one", "sizeLabel": "1 cái", "price": 38000, "stock": 24, "threshold": 5, "status": "in_stock" }],
+  "summary": { "totalSkus": 15, "outOfStock": 3, "lowStock": 5, "inStock": 7, "alertCount": 8 }
+}
+```
+
+### POST /admin/inventory/adjust
+Body: `{ "productId": "p9", "sizeId": "one", "delta": 10, "reason": "import|audit|damaged", "note": "Mẻ nướng sáng" }`
+200: `{ "product": {...}, "size": {...}, "log": {...} }`.
+Lỗi: `400 INVALID_DELTA`, `400 REASON_REQUIRED`, `400 NEGATIVE_STOCK`, `400 NOT_TRACKED`.
+
+### GET /admin/inventory/logs
+Query: `productId`, `reason` (`all|import|audit|damaged|sale|cancel_return`), `dateFrom`, `dateTo`, `page`=1, `pageSize`=10.
+200: `{ "items": [{ "id": "inv_1", "createdAt": "...", "productId": "p9", "productName": "...", "sizeId": "one", "sizeLabel": "1 cái", "delta": 10, "stockAfter": 34, "reason": "import", "note": "...", "orderId": null, "actor": "..." }], "total": 9, "page": 1, "pageSize": 10, "totalPages": 1 }`.
+
+### POST /inventory/check-cart (công khai)
+Body: `{ "items": [{ "productId": "p7", "sizeId": "s16", "sizeLabel": "16 cm", "quantity": 5 }] }`
+200: `{ "ok": false, "shortages": [{ "productId": "p7", "productName": "Cheesecake chanh dây", "sizeId": "s16", "sizeLabel": "16 cm", "requested": 5, "available": 3 }] }`.
+
+### GET /inventory/custom-capacity (công khai)
+Query: `date` (tuỳ chọn, `YYYY-MM-DD`).
+- Có `date`: `{ "date": "2026-12-10", "count": 4, "limit": 10, "remaining": 6, "isFull": false }`.
+- Không truyền `date`: `{ "limit": 10, "byDate": { "2026-12-10": { "date": "2026-12-10", "count": 4, "limit": 10, "remaining": 6, "isFull": false } } }`.
+
+### Phân quyền & Vai trò (cần quyền `roles.manage`)
+- `GET /admin/roles`: danh sách vai trò nội bộ kèm `permissions[]` và `userCount`.
+- `POST /admin/roles` | `PUT /admin/roles/:code`: tạo / cập nhật vai trò (`{ "code", "name", "description", "badge", "permissions": [...] }`). Lỗi: `409 DUPLICATE_ROLE`, `400 EMPTY_PERMISSIONS`, `400 INVALID_PERMISSION_DEPENDENCY` (kèm `details.violations`), `400 SYSTEM_ROLE`.
+- `PATCH /admin/roles/:code/permissions`: bật/tắt 1 quyền trên ma trận (`{ "permKey": "orders.update" }`) — tự động bật quyền cha / bỏ quyền con theo `permission_dependencies`, trả về `{ "role", "addedParents": [...], "removedChildren": [...] }`.
+- `DELETE /admin/roles/:code`: xoá vai trò. Lỗi: `400 SYSTEM_ROLE`, `400 ROLE_IN_USE`.
+- `GET /admin/staff`: danh sách nhân sự nội bộ (`q`, `role`, `status`).
+- `POST /admin/staff`: tạo nhân sự mới (`{ "fullName", "email", "phone", "password", "role" }`) — tự gán `mustChangePassword = true`. Lỗi: `400 WEAK_PASSWORD`, `409 EMAIL_EXISTS`.
+- `POST /admin/staff/:id/reset-password`: đặt lại mật khẩu tạm mới (12 ký tự nếu bỏ trống `password`), tự gán `mustChangePassword = true`, trả `{ "user", "temporaryPassword" }` một lần duy nhất. Lỗi: `400 CANNOT_RESET_SELF`, `400 WEAK_PASSWORD`, `404 USER_NOT_FOUND`.
+- `PATCH /admin/staff/:id/role`: đổi vai trò (`{ "role": "manager" }`). Lỗi: `400 CANNOT_CHANGE_SELF`, `400 LAST_ADMIN`.
+- `PATCH /admin/staff/:id/toggle-lock`: khoá/mở tài khoản nhân sự. Lỗi: `400 CANNOT_LOCK_SELF`, `400 LAST_ADMIN`.
+
+### Nhật ký hoạt động (cần quyền `audit.view`)
+- `GET /admin/audit-logs`: Query `actorId`, `action`, `dateFrom`, `dateTo`, `page`=1, `pageSize`=12.
+  200: `{ "items": [{ "id": "aud_1", "createdAt": "...", "userId": "u1", "actorName": "...", "actorRole": "admin", "action": "role.permission_toggle", "targetType": "role", "targetId": "staff", "targetLabel": "...", "detail": {...}, "result": "success|failed", "ip": "..." }], "total": 24, "page": 1, "pageSize": 12, "totalPages": 2, "actors": [{ "id": "u1", "name": "..." }] }`.
+  *(Quy tắc bảo mật: `detail` phải lọc bỏ mọi trường liên quan tới `password`, `token`, `secret`, `hash`, `otp`.)*
+
+### POST /chat/admin (cần quyền `ai.use`)
+Body: `{ "question": "Doanh thu tuần này?", "history": [...] }`
+200: `{ "reply": "...", "chart": { "title": "...", "labels": [], "values": [] }, "table": { "headers": [], "rows": [[]] }, "denied": false }`
+**Quy tắc bảo mật Backend cho AI Admin:**
+- Phải kiểm tra quyền `ai.use` trước tiên (thiếu -> `403 FORBIDDEN`).
+- Chỉ bật công cụ / truy vấn ứng với quyền người dùng sở hữu (`dashboard.view` -> `v_revenue_*`; `inventory.view` -> `v_low_stock`; `orders.view` -> `v_order_status_counts`; `customers.manage` -> `v_customer_summary`). Thiếu quyền -> trả `{ "reply": "Vai trò của bạn chưa có quyền xem thông tin này...", "denied": true }` và tuyệt đối không gửi số liệu cho mô hình AI.
+- Mọi truy vấn phân tích của AI phải chạy qua kết nối MySQL chỉ đọc `ai_readonly`.
+
+## Cài đặt, ưu đãi & bản tin
+
+### GET /settings/public
+200: `{ "shopName": "Tiệm Bánh Mây", "phone": "...", "email": "...", "address": "...", "openingHours": [{ "day": "...", "hours": "07:00 – 21:00" }], "shipping": { "baseFee": 30000, "freeFrom": 500000, "minLeadHours": 4 }, "maxCustomCakesPerDay": 10, "showOutOfStock": true, "seo": { "title": "...", "description": "..." } }`
+
+### GET /banners
+200: `[{ "id": "b1", "title": "...", "subtitle": "...", "image": "...", "link": "/banh-kem", "order": 1 }]`
+
+### GET /testimonials
+200: `[{ "id": "t1", "name": "...", "text": "...", "rating": 5, "product": "..." }]`
+
+### GET /coupons/public
+200: `[{ "id": "cp1", "code": "CHAOBAN10", "description": "...", "type": "percent", "value": 10, "maxDiscount": 60000, "minOrder": 200000, "startsAt": "2026-01-01", "expiresAt": "2027-12-31" }]`
+
+### POST /coupons/validate
+Body: `{ "code": "CHAOBAN10", "subtotal": 420000 }`
+200: object coupon. Lỗi: 400 `EMPTY_COUPON`, `COUPON_EXPIRED`, `COUPON_LIMIT`, `COUPON_MIN_ORDER`; 404 `COUPON_NOT_FOUND`.
+
+### POST /newsletter
+Body: `{ "email": "ten@gmail.com" }`
+200: `{ "ok": true }`
+
+---
+
+## Phân quyền cho backend
+
+Mọi kiểm tra ẩn nút/route trên Frontend chỉ phục vụ trải nghiệm người dùng. Backend Node.js/Express **bắt buộc** thực thi kiểm tra quyền ở tầng middleware cho mọi route `/api/admin/*` và `/api/chat/admin`.
+
+### 1. Danh sách 12 `permission_key` & ràng buộc phụ thuộc
+
+| `permission_key` | Nhóm | Quyền cha bắt buộc (`permission_dependencies`) | Endpoint áp dụng |
+|---|---|---|---|
+| `dashboard.view` | Tổng quan & Phân tích | — | `GET /admin/stats` |
+| `ai.use` | Tổng quan & Phân tích | `dashboard.view` | `POST /chat/admin` (cùng lọc chủ đề theo từng quyền) |
+| `products.manage` | Sản phẩm & Kho hàng | — | `GET/POST/PUT/PATCH/DELETE /admin/products*`, `/admin/categories*` |
+| `inventory.view` | Sản phẩm & Kho hàng | — | `GET /admin/inventory`, `GET /admin/inventory/logs`, `GET /admin/products` (chỉ đọc) |
+| `inventory.adjust` | Sản phẩm & Kho hàng | `inventory.view` | `POST /admin/inventory/adjust` |
+| `orders.view` | Đơn hàng & Khách hàng | — | `GET /admin/orders`, `GET /orders/:id` |
+| `orders.update` | Đơn hàng & Khách hàng | `orders.view` | `PATCH /admin/orders/:id` |
+| `customers.manage` | Đơn hàng & Khách hàng | `orders.view` | `GET /admin/customers*`, `PATCH /admin/customers/:id/toggle-lock` |
+| `marketing.manage` | Marketing & Hệ thống | — | `CRUD /admin/coupons*`, `CRUD /admin/banners*` |
+| `settings.manage` | Marketing & Hệ thống | — | `GET/PUT /admin/settings` |
+| `roles.manage` | Marketing & Hệ thống | — | `CRUD /admin/roles*`, `CRUD /admin/staff*` |
+| `audit.view` | Marketing & Hệ thống | — | `GET /admin/audit-logs` |
+
+- Khi lưu vai trò (`POST/PUT /admin/roles`), backend kiểm tra tổ hợp quyền với bảng `permission_dependencies` trong transaction; nếu thiếu quyền cha -> `ROLLBACK` và trả `400 INVALID_PERMISSION_DEPENDENCY`.
+- Không cho tự khoá (`CANNOT_LOCK_SELF`), tự đổi vai trò (`CANNOT_CHANGE_SELF`), hoặc khoá/hạ quyền Quản trị viên hoạt động cuối cùng (`LAST_ADMIN`, dùng `SELECT COUNT(*) ... FOR UPDATE` trong `database/queries.sql` mục `9g`).
+
+### 2. Luồng lấy quyền khi đăng nhập & kiểm tra `mustChangePassword`
+
+1. Khi gọi `POST /auth/login` (hoặc `GET /auth/me`), backend truy vấn `users JOIN roles LEFT JOIN role_permissions` (`database/queries.sql` mục `9a`) để lấy `role`, `is_staff`, `must_change_password` và mảng `permissions[]`.
+2. Ký JWT chứa `{ sub: user.id, role: user.role, isStaff: Boolean(is_staff) }`. **Không chỉ tin danh sách quyền cũ trong JWT** — khi middleware xác thực chạy, tải lại `status`, `must_change_password` và `permissions` hiện hành từ DB (hoặc cache ngắn hạn có xoá cache khi admin sửa vai trò/khoá nhân sự) để việc thu hồi quyền hoặc khoá tài khoản có hiệu lực tức thì.
+3. Nếu `user.must_change_password === 1`, middleware chỉ cho phép truy cập duy nhất `POST /auth/change-password` và `POST /auth/logout`; mọi route `/api/admin/*` khác trả `403 PASSWORD_CHANGE_REQUIRED`.
+
+### 3. Middleware mẫu cho Express (`requireAuth`, `requirePermission`, `requireAnyPermission`)
+
+```js
+// middlewares/rbac.js
+export function requirePermission(...requiredKeys) {
+  return (req, res, next) => {
+    if (!req.user) {
+      return res.status(401).json({ code: 'UNAUTHORIZED', message: 'Vui lòng đăng nhập để tiếp tục.' });
+    }
+    if (req.user.status === 'locked') {
+      return res.status(403).json({ code: 'ACCOUNT_LOCKED', message: 'Tài khoản đã bị khoá.' });
+    }
+    if (req.user.mustChangePassword) {
+      return res.status(403).json({ code: 'PASSWORD_CHANGE_REQUIRED', message: 'Vui lòng đổi mật khẩu tạm trước khi sử dụng hệ thống.' });
+    }
+    if (!req.user.isStaff) {
+      return res.status(403).json({ code: 'FORBIDDEN', message: 'Tài khoản khách hàng không có quyền quản trị.' });
+    }
+    const perms = new Set(req.user.permissions || []);
+    const ok = req.user.role === 'admin' || requiredKeys.every((k) => perms.has(k));
+    if (!ok) {
+      return res.status(403).json({
+        code: 'FORBIDDEN',
+        message: 'Bạn không có quyền thực hiện thao tác này.',
+        details: { required: requiredKeys },
+      });
+    }
+    return next();
+  };
+}
+
+// Ví dụ gắn lên route:
+// router.get('/admin/orders', requireAuth, requirePermission('orders.view'), orderCtrl.list);
+// router.patch('/admin/orders/:id', requireAuth, requirePermission('orders.update'), orderCtrl.update);
+// router.get('/admin/audit-logs', requireAuth, requirePermission('audit.view'), auditCtrl.list);
+```
+
+### 4. Mã lỗi xác thực & phân quyền chuẩn
+
+| HTTP | `code` | Ý nghĩa |
+|---|---|---|
+| `401` | `UNAUTHORIZED` | Thiếu header `Authorization: Bearer <token>`, token hết hạn hoặc không hợp lệ |
+| `403` | `FORBIDDEN` | Đã đăng nhập nhưng thiếu quyền `permission_key` yêu cầu hoặc là tài khoản `customer` gọi `/admin/*` |
+| `403` | `ACCOUNT_LOCKED` | Tài khoản đang ở trạng thái `locked` |
+| `403` | `PASSWORD_CHANGE_REQUIRED` | Tài khoản nội bộ có `must_change_password = 1`, chưa đổi mật khẩu tạm |
+| `400` | `INVALID_PERMISSION_DEPENDENCY` | Tập quyền gửi lên thiếu quyền cha bắt buộc |
+| `400` | `CANNOT_CHANGE_SELF` / `CANNOT_LOCK_SELF` / `LAST_ADMIN` | Vi phạm quy tắc an toàn khi sửa/khoá tài khoản quản trị |

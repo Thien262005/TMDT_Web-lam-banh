@@ -1,0 +1,123 @@
+// aiService.js – tầng tích hợp nhà cung cấp AI (Google Gemini API qua biến môi trường).
+// Không hardcode API key; có timeout, xử lý lỗi / hết hạn mức để tầng gọi fallback an toàn.
+import { env } from '../config/env.js';
+
+export function isAiConfigured() {
+  return Boolean(env.ai.apiKey && env.ai.provider === 'gemini');
+}
+
+function toGeminiContents(messages = []) {
+  return messages
+    .filter((m) => m && typeof m.text === 'string' && m.text.trim())
+    .map((m) => ({
+      role: m.role === 'assistant' || m.role === 'model' ? 'model' : 'user',
+      parts: [{ text: m.text.trim().slice(0, 2000) }],
+    }));
+}
+
+function extractTextFromGeminiResponse(payload) {
+  const parts = payload?.candidates?.[0]?.content?.parts;
+  if (!Array.isArray(parts)) return '';
+  return parts
+    .map((p) => (typeof p?.text === 'string' ? p.text : ''))
+    .join('')
+    .trim();
+}
+
+function stripMarkdownJsonFence(text) {
+  const trimmed = String(text || '').trim();
+  const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed);
+  return fenced ? fenced[1].trim() : trimmed;
+}
+
+/**
+ * Gọi Google Gemini generateContent API.
+ * Luôn trả về object { ok, text?, json?, reason?, status? } thay vì ném lỗi làm sập endpoint.
+ */
+export async function generateGemini({
+  systemInstruction = '',
+  messages = [],
+  temperature = 0.4,
+  maxOutputTokens = 700,
+  expectJson = false,
+} = {}) {
+  if (!isAiConfigured()) {
+    return { ok: false, reason: 'AI_NOT_CONFIGURED' };
+  }
+
+  const contents = toGeminiContents(messages);
+  if (contents.length === 0) {
+    return { ok: false, reason: 'EMPTY_MESSAGES' };
+  }
+
+  const modelPath = encodeURIComponent(env.ai.model);
+  const url = `${env.ai.baseUrl}/models/${modelPath}:generateContent`;
+
+  const body = {
+    contents,
+    generationConfig: {
+      temperature,
+      maxOutputTokens,
+      ...(expectJson ? { responseMimeType: 'application/json' } : {}),
+    },
+  };
+  if (systemInstruction) {
+    body.systemInstruction = { parts: [{ text: systemInstruction }] };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), env.ai.timeoutMs);
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': env.ai.apiKey,
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      let errMsg = `HTTP_${response.status}`;
+      try {
+        const errJson = await response.json();
+        errMsg = errJson?.error?.status || errJson?.error?.message || errMsg;
+      } catch { /* bỏ qua nếu body không phải JSON */ }
+      console.warn(`[AI] Gemini trả lỗi (${response.status}): ${String(errMsg).slice(0, 120)}`);
+      return {
+        ok: false,
+        reason: response.status === 429 ? 'AI_QUOTA_EXCEEDED' : 'AI_PROVIDER_ERROR',
+        status: response.status,
+      };
+    }
+
+    const payload = await response.json();
+    const text = extractTextFromGeminiResponse(payload);
+    if (!text) {
+      return { ok: false, reason: 'AI_EMPTY_RESPONSE' };
+    }
+
+    if (expectJson) {
+      try {
+        const parsed = JSON.parse(stripMarkdownJsonFence(text));
+        return { ok: true, text, json: parsed };
+      } catch {
+        console.warn('[AI] Gemini không trả JSON hợp lệ, chuyển sang fallback.');
+        return { ok: false, reason: 'AI_INVALID_JSON', text };
+      }
+    }
+
+    return { ok: true, text };
+  } catch (error) {
+    const isTimeout = error?.name === 'AbortError';
+    console.warn(`[AI] Lỗi gọi Gemini (${isTimeout ? 'timeout' : 'network'}): ${error?.message || 'unknown'}`);
+    return {
+      ok: false,
+      reason: isTimeout ? 'AI_TIMEOUT' : 'AI_NETWORK_ERROR',
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}

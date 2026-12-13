@@ -43,7 +43,6 @@ CREATE TABLE permission_dependencies (
   PRIMARY KEY (perm_key, requires_perm_key),
   CONSTRAINT fk_pdep_perm FOREIGN KEY (perm_key) REFERENCES permissions(perm_key) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT fk_pdep_req FOREIGN KEY (requires_perm_key) REFERENCES permissions(perm_key) ON DELETE CASCADE ON UPDATE CASCADE,
-  CONSTRAINT chk_pdep_not_self CHECK (perm_key <> requires_perm_key),
   KEY idx_pdep_req (requires_perm_key)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Đồ thị ràng buộc phụ thuộc giữa các quyền (quyền con bắt buộc có quyền cha)';
 

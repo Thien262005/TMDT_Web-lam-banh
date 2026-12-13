@@ -39,6 +39,14 @@ export function getCartItems() {
   return synced;
 }
 
+export function isCartItemSelected(item) {
+  return Boolean(item) && item.selected !== false;
+}
+
+export function getSelectedCartItems() {
+  return getCartItems().filter(isCartItemSelected);
+}
+
 export function saveCartItems(items) {
   writeStorage(CART_KEY, items);
   window.dispatchEvent(new CustomEvent('cart:changed'));
@@ -51,11 +59,13 @@ export function getCartCount() {
 export function addToCart(newItem) {
   const items = getCartItems();
   const qty = Math.max(1, Math.min(99, Number(newItem.quantity) || 1));
+  const selected = newItem.selected !== false;
   const index = items.findIndex((item) => item.key === newItem.key);
   if (index !== -1) {
     items[index].quantity = Math.min(99, items[index].quantity + qty);
+    items[index].selected = selected;
   } else {
-    items.push(Object.assign({}, newItem, { quantity: qty }));
+    items.push(Object.assign({}, newItem, { quantity: qty, selected }));
   }
   saveCartItems(items);
   return items;
@@ -68,8 +78,30 @@ export function setCartQuantity(key, quantity) {
   return items;
 }
 
+export function setCartItemSelected(key, selected) {
+  const items = getCartItems().map((item) => (item.key === key ? Object.assign({}, item, { selected: Boolean(selected) }) : item));
+  saveCartItems(items);
+  return items;
+}
+
+export function setAllCartItemsSelected(selected, excludedKeys = []) {
+  const excluded = new Set(excludedKeys);
+  const items = getCartItems().map((item) =>
+    Object.assign({}, item, { selected: excluded.has(item.key) ? false : Boolean(selected) }),
+  );
+  saveCartItems(items);
+  return items;
+}
+
 export function removeCartItem(key) {
   const items = getCartItems().filter((item) => item.key !== key);
+  saveCartItems(items);
+  return items;
+}
+
+export function removeCartItemsByKeys(keys) {
+  const keySet = new Set(keys || []);
+  const items = getCartItems().filter((item) => !keySet.has(item.key));
   saveCartItems(items);
   return items;
 }
@@ -113,6 +145,10 @@ export function reconcileCartWithStock() {
     if (avail <= 0) {
       outOfStockKeys.push(item.key);
       adjustments.push(`"${prod.name}" (${sz.label}) hiện đã hết hàng, vui lòng xoá khỏi giỏ trước khi thanh toán.`);
+      if (item.selected !== false) {
+        changed = true;
+        return Object.assign({}, item, { selected: false });
+      }
       return item;
     }
     if (item.quantity > avail) {

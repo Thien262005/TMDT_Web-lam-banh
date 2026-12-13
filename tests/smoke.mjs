@@ -152,6 +152,22 @@ await test('Giỏ hàng, đồng bộ giá sau khi admin sửa và áp mã giả
   const totals = cartSvc.calculateCartTotals(synced, cp);
   assert.equal(totals.discount, 60000);
   await expectError(() => couponsSvc.validateCoupon('HETHAN', 500000), 'COUPON_EXPIRED');
+
+  // Chọn từng sản phẩm muốn mua trong giỏ hàng
+  cartSvc.addToCart({ key: 'p9__one', productId: 'p9', slug: 'croissant-bo-phap', name: 'Croissant', sizeId: 'one', sizeLabel: '1 cái', unitPrice: 38000, quantity: 2 });
+  assert.equal(cartSvc.getSelectedCartItems().length, 2);
+  cartSvc.setCartItemSelected('p2__s16', false);
+  const selectedOnly = cartSvc.getSelectedCartItems();
+  assert.equal(selectedOnly.length, 1);
+  assert.equal(selectedOnly[0].key, 'p9__one');
+  assert.equal(cartSvc.calculateCartTotals(selectedOnly, null).subtotal, 76000);
+  cartSvc.removeCartItemsByKeys(selectedOnly.map((i) => i.key));
+  const remaining = cartSvc.getCartItems();
+  assert.equal(remaining.length, 1);
+  assert.equal(remaining[0].key, 'p2__s16');
+  assert.equal(cartSvc.isCartItemSelected(remaining[0]), false);
+  cartSvc.setAllCartItemsSelected(true);
+  assert.equal(cartSvc.getSelectedCartItems().length, 1);
 });
 
 // 6. Đơn hàng: tạo đơn, lọc, cập nhật trạng thái

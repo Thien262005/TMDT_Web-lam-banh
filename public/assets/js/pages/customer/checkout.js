@@ -1,7 +1,14 @@
 // checkout.js – thanh toán với COD, chuyển khoản, VietQR mô phỏng
 import { initLayout } from '../../components/layout.js';
 import { showToast } from '../../components/toast.js';
-import { getCartItems, clearCart, getSavedCouponCode, calculateCartTotals } from '../../services/cart.js';
+import {
+  getCartItems,
+  getSelectedCartItems,
+  removeCartItemsByKeys,
+  saveCouponCode,
+  getSavedCouponCode,
+  calculateCartTotals,
+} from '../../services/cart.js';
 import { validateCoupon } from '../../services/coupons.js';
 import { getPublicSettings } from '../../services/settings.js';
 import { getCurrentUser } from '../../services/auth.js';
@@ -14,7 +21,8 @@ import { validateName, validatePhone, validateEmail, validateRequired, validateF
 initLayout();
 
 const root = qs('#checkout-root');
-let items = getCartItems();
+let allCartItems = getCartItems();
+let items = getSelectedCartItems();
 let settings = { shipping: { baseFee: 30000, freeFrom: 500000, minLeadHours: 4 }, bank: { bankId: 'VCB', accountNo: '0123456789', accountName: 'TIEM BANH MAY' } };
 let activeCoupon = null;
 let totals = { subtotal: 0, shippingFee: 0, discount: 0, total: 0 };
@@ -33,12 +41,13 @@ function defaultDate() {
 
 function renderCheckout() {
   if (items.length === 0) {
+    const hasUnselected = allCartItems.length > 0;
     root.innerHTML = `
       <div class="state-box">
         ${icon('shopping_cart')}
-        <h2>Chưa có bánh nào trong giỏ</h2>
-        <p class="muted">Hãy chọn bánh trước khi thanh toán nhé.</p>
-        <a class="btn" href="/banh-kem">Xem danh sách bánh</a>
+        <h2>${hasUnselected ? 'Bạn chưa chọn bánh nào để thanh toán' : 'Chưa có bánh nào trong giỏ'}</h2>
+        <p class="muted">${hasUnselected ? 'Hãy quay lại giỏ hàng và đánh dấu tích những sản phẩm bạn muốn đặt mua nhé.' : 'Hãy chọn bánh trước khi thanh toán nhé.'}</p>
+        <a class="btn" href="${hasUnselected ? '/gio-hang' : '/banh-kem'}">${hasUnselected ? 'Quay lại giỏ hàng' : 'Xem danh sách bánh'}</a>
       </div>`;
     return;
   }
@@ -285,7 +294,7 @@ function bindFormEvents(addresses, minDate) {
     }
 
     const method = form.elements.paymentMethod.value;
-    const orderCode = previewNextOrderCode();
+    const orderCode = await previewNextOrderCode();
     const payload = {
       orderCode,
       items: items.map((i) => ({
@@ -378,7 +387,8 @@ async function submitFinalOrder(payload) {
   if (qrConfirm) qrConfirm.disabled = true;
   try {
     const order = await createOrder(payload);
-    clearCart();
+    removeCartItemsByKeys(items.map((i) => i.key));
+    saveCouponCode('');
     window.location.href = '/dat-hang-thanh-cong/' + encodeURIComponent(order.id);
   } catch (error) {
     if (qrDialog.open) closeQr();

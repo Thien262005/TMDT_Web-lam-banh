@@ -2,3 +2,10 @@
 .agent/
 
 tools/
+.vs/
+.env
+backend/.env
+node_modules/
+backend/node_modules/
+public/uploads/*
+!public/uploads/.gitkeep

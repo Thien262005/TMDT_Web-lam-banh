@@ -136,8 +136,9 @@ export async function cancelOrder(id, reason = 'Khách hàng yêu cầu huỷ') 
   return orders[idx];
 }
 
-// Sinh mã đơn tạm cho nội dung VietQR trước khi lưu
+// Sinh mã đơn tạm cho nội dung VietQR trước khi lưu (mock) hoặc lấy mã dự kiến từ backend
 export function previewNextOrderCode() {
+  if (!USE_MOCK) return http.get('/orders/next-code').then((r) => r.orderCode);
   return nextOrderId(db.getTable('orders'));
 }
 
