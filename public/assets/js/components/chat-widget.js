@@ -280,6 +280,7 @@ export function initCustomerChat() {
   function togglePanel(open) {
     panel.hidden = !open;
     fab.setAttribute('aria-expanded', String(open));
+    fab.classList.remove('is-scroll-hidden');
     if (open) {
       syncScopeWithUser();
       renderMessages();
@@ -366,4 +367,23 @@ export function initCustomerChat() {
   window.addEventListener('storage', (e) => {
     if (e.key === 'tbm_session') syncScopeWithUser({ forceReload: true });
   });
+
+  // Trên mobile: ẩn nút nổi khi cuộn xuống để không che nội dung, hiện lại khi cuộn lên hoặc về đầu trang
+  let lastScrollY = window.scrollY || 0;
+  window.addEventListener('scroll', () => {
+    const y = window.scrollY || 0;
+    const isMobile = window.innerWidth < 768;
+    if (!isMobile || !panel.hidden || y < 80) {
+      fab.classList.remove('is-scroll-hidden');
+      lastScrollY = y;
+      return;
+    }
+    const delta = y - lastScrollY;
+    if (delta > 12 && y > 140) {
+      fab.classList.add('is-scroll-hidden');
+    } else if (delta < -8) {
+      fab.classList.remove('is-scroll-hidden');
+    }
+    lastScrollY = y;
+  }, { passive: true });
 }

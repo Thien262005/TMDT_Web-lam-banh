@@ -59,7 +59,7 @@
 .mobile-contact { margin-top: auto; padding: var(--space-4); border-radius: var(--radius-card); background: var(--cream-100); font-size: var(--fs-sm); }
 
 /* ===== Footer ===== */
-.site-footer { background: var(--cocoa-900); color: var(--cream-100); margin-top: auto; }
+.site-footer { background: var(--cocoa-900); color: var(--cream-100); margin-top: auto; padding-bottom: 4.5rem; }
 .site-footer a { color: var(--cream-100); text-underline-offset: 4px; }
 .site-footer a:hover { color: var(--white); }
 .site-footer .brand, .site-footer .brand-name { color: var(--cream-50); }
@@ -432,8 +432,14 @@
   min-height: 3rem; padding: 0 var(--space-4);
   border: 0; border-radius: var(--radius-field);
   background: var(--berry-600); color: var(--white); font-weight: 700; box-shadow: var(--shadow-lift);
+  transition: background-color var(--ease), opacity 180ms ease, transform 180ms ease;
 }
 .chat-fab:hover { background: var(--berry-700); }
+.chat-fab.is-scroll-hidden { opacity: 0; pointer-events: none; transform: translateY(1rem); }
+@media (prefers-reduced-motion: reduce) {
+  .chat-fab { transition: none; }
+  .chat-fab.is-scroll-hidden { transform: none; }
+}
 .chat-panel {
   position: fixed; right: var(--space-4); bottom: 4.75rem; z-index: 50;
   width: min(23.5rem, calc(100vw - 2rem)); max-height: min(34rem, calc(100dvh - 6rem));
@@ -539,6 +545,18 @@
 .account-layout > *,
 .checkout-layout > * {
   min-width: 0;
+}
+@media (max-width: 47.99rem) {
+  .chat-fab {
+    width: 3rem; height: 3rem; min-height: 3rem; padding: 0;
+    justify-content: center; border-radius: 50%;
+  }
+  .chat-fab .chat-fab-label { display: none; }
+  .chat-suggestions {
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .chat-suggestions::-webkit-scrollbar { display: none; height: 0; }
 }
 @media (max-width: 30rem) {
   .chat-panel { right: 0.75rem; width: calc(100vw - 1.5rem); bottom: 4.5rem; }
