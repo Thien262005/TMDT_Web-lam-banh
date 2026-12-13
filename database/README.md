@@ -1,11 +1,11 @@
 # Cơ sở dữ liệu MySQL 8.0 – Tiệm Bánh Mây
 
-Tài liệu thiết kế, cài đặt và tra cứu cơ sở dữ liệu quan hệ (`tiem_banh_may`) cho hệ thống thương mại điện tử bán bánh kem **Tiệm Bánh Mây** (chuẩn hoá 3NF, InnoDB, `utf8mb4_unicode_ci`, 31 bảng & 7 view báo cáo, khớp 100% hợp đồng API và dữ liệu mẫu của Frontend).
+Tài liệu thiết kế, cài đặt và tra cứu cơ sở dữ liệu quan hệ (`tiem_banh_may`) cho hệ thống thương mại điện tử bán bánh kem **Tiệm Bánh Mây** (chuẩn hoá 3NF, InnoDB, `utf8mb4_unicode_ci`, 31 bảng & 9 view báo cáo, khớp 100% hợp đồng API và dữ liệu mẫu của Frontend).
 
 ## Mục lục
 1. [Cấu trúc thư mục & Hướng dẫn nạp file](#1-cấu-trúc-thư-mục--hướng-dẫn-nạp-file)
 2. [Sơ đồ thực thể liên kết (ERD)](#2-sơ-đồ-thực-thể-liên-kết-erd)
-3. [Từ điển dữ liệu (31 bảng & 7 view)](#3-từ-điển-dữ-liệu-31-bảng--7-view)
+3. [Từ điển dữ liệu (31 bảng & 9 view)](#3-từ-điển-dữ-liệu-31-bảng--9-view)
 4. [Ánh xạ API Contract sang Bảng và View](#4-ánh-xạ-api-contract-sang-bảng-và-view)
 5. [Bảng quy ước giá trị ENUM khớp Frontend](#5-bảng-quy-ước-giá-trị-enum-khớp-frontend)
 6. [Giải thích các quyết định thiết kế](#6-giải-thích-các-quyết-định-thiết-kế)
@@ -19,7 +19,7 @@ Tài liệu thiết kế, cài đặt và tra cứu cơ sở dữ liệu quan h�
 | (Reset) | [`00_reset_dev.sql`](./00_reset_dev.sql) | Xoá toàn bộ bảng và view để nạp lại sạch (CHỈ dùng môi trường dev) | Khi cần reset |
 | 1 | [`01_schema.sql`](./01_schema.sql) | Tạo database `tiem_banh_may` và 31 bảng chuẩn 3NF kèm khoá ngoại, RBAC (`roles`, `permissions`, `permission_dependencies`, `role_permissions`), `audit_logs`, ràng buộc `CHECK`, tồn kho và chỉ mục | Bắt buộc |
 | 2 | [`02_seed.sql`](./02_seed.sql) | Nạp dữ liệu mẫu khớp FE (5 vai trò, 12 quyền, 4 phụ thuộc quyền, 9 tài khoản gồm 4 nội bộ + 5 khách, 24 dòng nhật ký hoạt động, 6 danh mục, 14 bánh, tồn kho từng size, nhật ký kho, 42 ảnh, 38 tuỳ chọn bánh thiết kế, 16 đơn hàng, 5 mã giảm giá, 29 đánh giá, banner, cài đặt, chat mẫu) | Bắt buộc (dev/demo) |
-| 3 | [`03_views.sql`](./03_views.sql) | Tạo 7 view báo cáo (gồm `v_low_stock`, `v_custom_cake_load_daily`) và tài khoản chỉ đọc `ai_readonly` cho trợ lý AI Admin | Bắt buộc |
+| 3 | [`03_views.sql`](./03_views.sql) | Tạo 9 view báo cáo (gồm `v_low_stock`, `v_custom_cake_load_daily`, `v_product_stock`, `v_coupon_performance`) và tài khoản chỉ đọc `ai_readonly` cho trợ lý AI Admin | Bắt buộc |
 | 4 | [`04_demo_history.sql`](./04_demo_history.sql) | Nạp thêm 8 khách hàng, 300 đơn hàng lịch sử 12 tháng năm 2026 và nhật ký tồn kho tương ứng cho biểu đồ & AI phân tích | Tuỳ chọn (demo) |
 | Tham khảo | [`queries.sql`](./queries.sql) | Tập hợp câu lệnh SQL mẫu dùng `?` (prepared statement), gồm transaction trừ tồn nguyên tử và truy vấn RBAC cho nhóm Backend Node.js | Không chạy trực tiếp |
 
@@ -54,7 +54,7 @@ cmd /c "mysql -u root -p --default-character-set=utf8mb4 < database\04_demo_hist
 1. Mở kết nối tới MySQL 8.0 bằng tài khoản có quyền tạo database và user (vd `root`).
 2. Vào **File > Open SQL Script** (Workbench) hoặc **SQL Editor > Open SQL Script** (DBeaver).
 3. Mở và nhấn **Execute All** lần lượt theo đúng thứ tự: `01_schema.sql` -> `02_seed.sql` -> `03_views.sql` -> (tuỳ chọn) `04_demo_history.sql`.
-4. Làm mới (Refresh) danh sách Schema để thấy `tiem_banh_may` gồm 31 bảng và 7 view.
+4. Làm mới (Refresh) danh sách Schema để thấy `tiem_banh_may` gồm 31 bảng và 9 view.
 5. Khi cần làm lại từ đầu ở môi trường dev, chạy `00_reset_dev.sql` rồi nạp lại từ bước `01_schema.sql`.
 
 ---
@@ -400,7 +400,7 @@ erDiagram
 
 ---
 
-## 3. Từ điển dữ liệu (31 bảng & 7 view)
+## 3. Từ điển dữ liệu (31 bảng & 9 view)
 
 ### Nhóm 1: Phân quyền RBAC & Tài khoản
 
@@ -732,7 +732,7 @@ erDiagram
 | `ip` | `VARCHAR(45)` | NULL | Địa chỉ IPv4/IPv6 của người thực hiện |
 | `created_at` | `DATETIME` | NOT NULL, DEFAULT CURRENT_TIMESTAMP, INDEX `created_at` | Thời điểm ghi nhận |
 
-### Nhóm 7: 7 View báo cáo & phân tích (`03_views.sql`)
+### Nhóm 7: 9 View báo cáo & phân tích (`03_views.sql`)
 
 | View | Quy ước lọc dữ liệu | Cột chính | Mục đích |
 |---|---|---|---|
@@ -743,6 +743,8 @@ erDiagram
 | `v_customer_summary` | `users.role = 'customer'` (ẩn `password_hash`) | `user_id`, `full_name`, `email`, `phone`, `status`, `total_orders`, `completed_orders`, `total_spent`, `last_order_at` | Quản lý khách hàng & xếp hạng khách VIP |
 | `v_low_stock` | `track_stock = 1 AND is_active = 1 AND stock <= low_stock_threshold` | `product_id`, `product_name`, `variant_id`, `size_label`, `stock`, `low_stock_threshold`, `stock_status` (`out_of_stock\|low_stock`) | Cảnh báo Dashboard, trang Kho hàng & AI Admin |
 | `v_custom_cake_load_daily` | `order_items.is_made_to_order = 1 AND orders.status <> 'cancelled'` | `delivery_date`, `cake_count`, `order_count`, `daily_limit`, `remaining`, `is_full` | Chặn ngày kín lịch ở Xưởng thiết kế bánh & AI Admin |
+| `v_product_stock` | `products.is_active = 1` + `LEFT JOIN product_variants (is_active = 1)` | `product_id`, `slug`, `product_name`, `track_stock`, `low_stock_threshold`, `variant_id`, `size_label`, `stock` | AI Admin tra cứu tồn kho theo tên bánh và đếm bánh đang bán qua `ai_readonly` |
+| `v_coupon_performance` | Toàn bộ bảng `coupons` (chỉ cột thống kê) | `coupon_id`, `code`, `type`, `value`, `min_order`, `usage_limit`, `used_count`, `is_active`, `starts_at`, `expires_at` | AI Admin phân tích hiệu quả mã giảm giá qua `ai_readonly` |
 
 ---
 
@@ -769,7 +771,7 @@ erDiagram
 | `CRUD /admin/products`, `/admin/categories`, `/admin/coupons`, `/admin/banners`, `/admin/settings` | `products` (+ bảng con), `categories`, `coupons`, `banners`, `settings`, `inventory_movements` |
 | `POST /admin/orders/:id/confirm-payment`, `POST /payments/:code/simulate`, `POST /webhooks/sepay` | `payments`, `orders`, `audit_logs` |
 | `GET/PATCH /admin/orders`, `GET/PATCH /admin/customers` | `orders`, `order_items`, `order_status_history`, `payments`, `product_variants`, `inventory_movements`, `users`, `addresses`, `v_customer_summary` |
-| `POST /chat/admin` | `chat_sessions`, `chat_messages` + truy vấn bằng user `ai_readonly` trên 7 view `v_*` |
+| `POST /chat/admin` | `chat_sessions`, `chat_messages` + truy vấn bằng user `ai_readonly` trên 9 view `v_*` |
 
 ---
 
@@ -807,8 +809,8 @@ Toàn bộ giá trị `ENUM` được đặt trùng khớp với Frontend (`publ
    - Tách bảng `flavors` (hương vị chính để lọc danh mục), `product_flavors` (biến thể hương vị chọn trên trang chi tiết), `product_variants` (size & giá), `product_images` (gallery ảnh).
    - Bổ sung bảng `testimonials` (phục vụ endpoint `GET /testimonials` của FE) và bảng `newsletter_subscribers` (phục vụ `POST /newsletter`).
    - Sử dụng cột sinh `addresses.default_slot` + `UNIQUE (user_id, default_slot)` để cưỡng chế ở mức CSDL rằng mỗi khách hàng chỉ có tối đa 1 địa chỉ mặc định.
-4. **An toàn cho Trợ lý AI Admin (`ai_readonly` + 7 View + lọc theo quyền người gọi):**
-   - Thay vì cấp quyền đọc trực tiếp các bảng gốc (có chứa `users.password_hash`, `password_reset_tokens`, `audit_logs` hay chi tiết vận hành), trợ lý AI chỉ kết nối bằng tài khoản `ai_readonly` chỉ có quyền `SELECT` trên đúng 7 view tổng hợp (`v_revenue_daily`, `v_revenue_monthly`, `v_top_products`, `v_order_status_counts`, `v_customer_summary`, `v_low_stock`, `v_custom_cake_load_daily`).
+4. **An toàn cho Trợ lý AI Admin (`ai_readonly` + 9 View + lọc theo quyền người gọi):**
+   - Thay vì cấp quyền đọc trực tiếp các bảng gốc (có chứa `users.password_hash`, `password_reset_tokens`, `audit_logs` hay chi tiết vận hành), trợ lý AI chỉ kết nối bằng tài khoản `ai_readonly` chỉ có quyền `SELECT` trên đúng 9 view tổng hợp (`v_revenue_daily`, `v_revenue_monthly`, `v_top_products`, `v_order_status_counts`, `v_customer_summary`, `v_low_stock`, `v_custom_cake_load_daily`, `v_product_stock`, `v_coupon_performance`). Ở `NODE_ENV=production`, thiếu `AI_DB_USER` sẽ tắt Trợ lý AI Admin (`503 AI_READONLY_NOT_CONFIGURED`) và không bao giờ fallback về pool ghi.
    - Trước khi cho AI gọi công cụ hoặc thực thi câu truy vấn trên view, Backend **bắt buộc kiểm tra tập quyền (`permissions`) của người đang đăng nhập**: chỉ cho phép gọi tool doanh thu khi có `dashboard.view`, tồn kho khi có `inventory.view`, đơn hàng khi có `orders.view`, khách hàng khi có `customers.manage`, khuyến mãi khi có `marketing.manage`. Nếu thiếu quyền, từ chối lịch sự và không truy vấn/không lộ bất kỳ số liệu nào.
    - Nhờ kết hợp 2 lớp (lọc tool theo quyền + chỉ đọc qua `ai_readonly`), hệ thống vừa chống rò rỉ dữ liệu liên vai trò vừa tuyệt đối không thể rò rỉ mật khẩu hay thực hiện `UPDATE`/`DELETE`/`DROP`.
 5. **Quản lý tồn kho nguyên tử & chống bán vượt tồn (`product_variants.stock`, `inventory_movements`):**

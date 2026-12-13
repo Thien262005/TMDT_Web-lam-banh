@@ -21,8 +21,6 @@ import {
   adminResetStaffPassword,
   validateStrongPassword,
   generateTemporaryPassword,
-  previewAsStaff,
-  getDefaultAdminPath,
 } from '../../services/roles.js';
 import { escapeHtml, icon, qs, qsa } from '../../utils/dom.js';
 import { slugify, formatDate } from '../../utils/format.js';
@@ -198,9 +196,6 @@ if (admin) {
                 <td data-label="Ngày tạo">${escapeHtml(formatDate(u.createdAt))}</td>
                 <td class="col-actions" data-label="Thao tác">
                   <div class="row" style="gap:.375rem;flex-wrap:nowrap">
-                    ${!isMe && !u.isLocked
-                      ? `<button type="button" class="btn btn-secondary btn-sm" data-action="preview" data-id="${escapeHtml(u.id)}">${icon('visibility', 'icon-sm')}Thử vai trò</button>`
-                      : ''}
                     ${!isMe
                       ? `<button type="button" class="icon-btn" data-action="reset-pass" data-id="${escapeHtml(u.id)}" aria-label="Đặt lại mật khẩu ${escapeHtml(u.fullName)}" title="Đặt lại mật khẩu tạm">${icon('lock_reset', 'icon-sm')}</button>`
                       : ''}
@@ -303,14 +298,6 @@ if (admin) {
 
   // Event delegation cho bảng Nhân sự
   bindTableActions(qs('#staff-table'), {
-    preview(userId) {
-      try {
-        const target = previewAsStaff(userId);
-        window.location.href = getDefaultAdminPath(target);
-      } catch (error) {
-        showToast(error.message, 'error');
-      }
-    },
     async 'reset-pass'(userId, btn) {
       const u = staffList.find((x) => x.id === userId);
       if (!u) return;

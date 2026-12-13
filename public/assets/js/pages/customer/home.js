@@ -90,6 +90,7 @@ qs('#home-bestsellers').addEventListener('click', (event) => {
     flavorLabel: flavor.label,
     note: '',
     unitPrice,
+    trackStock: Boolean(product.trackStock),
     quantity: 1,
   });
   showToast(`Đã thêm "${product.name}" vào giỏ hàng`);

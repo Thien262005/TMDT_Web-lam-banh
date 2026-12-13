@@ -1,4 +1,4 @@
-// checkout.js – thanh toán với COD, chuyển khoản, VietQR mô phỏng
+// checkout.js – thanh toán với COD, chuyển khoản và VietQR từ server
 import { initLayout } from '../../components/layout.js';
 import { showToast } from '../../components/toast.js';
 import {
@@ -12,7 +12,7 @@ import {
 import { validateCoupon } from '../../services/coupons.js';
 import { getPublicSettings } from '../../services/settings.js';
 import { getCurrentUser } from '../../services/auth.js';
-import { createOrder, previewNextOrderCode } from '../../services/orders.js';
+import { createOrder, cancelOrder, cancelPaymentByCode, getPaymentStatus, simulateOrderPayment } from '../../services/orders.js';
 import { checkCartStock, getCustomCakeCountByDate, isMadeToOrderItem } from '../../services/inventory.js';
 import { escapeHtml, icon, qs } from '../../utils/dom.js';
 import { formatVND, formatDate } from '../../utils/format.js';
@@ -27,7 +27,36 @@ let settings = { shipping: { baseFee: 30000, freeFrom: 500000, minLeadHours: 4 }
 let activeCoupon = null;
 let totals = { subtotal: 0, shippingFee: 0, discount: 0, total: 0 };
 let countdownId = null;
-let pendingPayload = null;
+let pollTimerId = null;
+let createdOrder = null;
+let isSubmitting = false;
+
+function saveOrderSummaryForSuccess(order) {
+  if (!order) return;
+  const code = order.orderCode || order.id;
+  try {
+    sessionStorage.setItem('tbm_last_order_' + code, JSON.stringify({
+      id: code,
+      orderCode: code,
+      customer: { fullName: order.customer?.fullName || '' },
+      deliveryDate: order.deliveryDate,
+      deliverySlot: order.deliverySlot,
+      shippingAddress: order.shippingAddress,
+      paymentMethod: order.paymentMethod,
+      paymentStatus: order.paymentStatus,
+      total: order.total,
+      payment: order.payment || null,
+      createdAt: order.createdAt,
+    }));
+  } catch (e) { /* bỏ qua nếu storage đầy */ }
+}
+
+function stopPaymentPolling() {
+  clearInterval(countdownId);
+  countdownId = null;
+  clearTimeout(pollTimerId);
+  pollTimerId = null;
+}
 
 function defaultDate() {
   const minHours = (settings.shipping && settings.shipping.minLeadHours) || 4;
@@ -134,8 +163,10 @@ function renderCheckout() {
             <div class="field">
               <label for="co-slot">Khung giờ giao</label>
               <select class="select" id="co-slot" name="deliverySlot">
-                ${['08:00 – 10:00', '10:00 – 12:00', '14:00 – 16:00', '16:00 – 18:00', '18:00 – 20:00'].map((s) =>
-                  `<option value="${s}" ${s === initSlot ? 'selected' : ''}>${s}</option>`).join('')}
+                ${(Array.isArray(settings.deliverySlots) && settings.deliverySlots.length
+                  ? settings.deliverySlots
+                  : ['08:00 – 10:00', '10:00 – 12:00', '14:00 – 16:00', '16:00 – 18:00', '18:00 – 20:00']).map((s) =>
+                  `<option value="${escapeHtml(s)}" ${s === initSlot ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('')}
               </select>
             </div>
           </div>
@@ -271,6 +302,7 @@ function bindFormEvents(addresses, minDate) {
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (isSubmitting) return;
     clearStockError();
     if (!validateForm(form, rules)) return;
 
@@ -294,9 +326,7 @@ function bindFormEvents(addresses, minDate) {
     }
 
     const method = form.elements.paymentMethod.value;
-    const orderCode = await previewNextOrderCode();
     const payload = {
-      orderCode,
       items: items.map((i) => ({
         type: i.type || 'product',
         productId: i.productId,
@@ -317,7 +347,6 @@ function bindFormEvents(addresses, minDate) {
       shippingFee: totals.shippingFee,
       total: totals.total,
       paymentMethod: method,
-      paymentStatus: 'unpaid',
       customer: {
         fullName: form.elements.fullName.value.trim(),
         phone: form.elements.phone.value.trim(),
@@ -329,19 +358,29 @@ function bindFormEvents(addresses, minDate) {
       deliverySlot: form.elements.deliverySlot.value,
     };
 
-    if (method === 'vietqr') {
-      pendingPayload = payload;
-      openVietQrDialog(payload);
-      return;
-    }
     await submitFinalOrder(payload);
   });
 }
 
-function openVietQrDialog(payload) {
-  const bank = settings.bank || { bankId: 'VCB', accountNo: '0123456789', accountName: 'TIEM BANH MAY' };
-  const addInfo = `TBM ${payload.orderCode}`;
-  const qrUrl = `https://img.vietqr.io/image/${encodeURIComponent(bank.bankId)}-${encodeURIComponent(bank.accountNo)}-compact2.png?amount=${payload.total}&addInfo=${encodeURIComponent(addInfo)}&accountName=${encodeURIComponent(bank.accountName)}`;
+function openServerPaymentDialog(order) {
+  createdOrder = order;
+  const pay = order.payment || {};
+  const bank = Object.assign(
+    { bankId: 'VCB', accountNo: '0123456789', accountName: 'TIEM BANH MAY', qrTemplate: 'compact2' },
+    settings.bank || {},
+    pay.bank || {},
+  );
+  const amount = Number(pay.amount || order.total || 0);
+  const refCode = pay.referenceCode || `TBM ${order.orderCode}`;
+  const template = bank.qrTemplate || 'compact2';
+  const qrUrl = `https://img.vietqr.io/image/${encodeURIComponent(bank.bankId)}-${encodeURIComponent(bank.accountNo)}-${encodeURIComponent(template)}.png?amount=${amount}&addInfo=${encodeURIComponent(refCode)}&accountName=${encodeURIComponent(bank.accountName || '')}`;
+
+  const titleEl = qs('#vietqr-title');
+  if (titleEl) {
+    titleEl.textContent = order.paymentMethod === 'bank'
+      ? `Chuyển khoản cho đơn #${order.orderCode}`
+      : `Quét mã VietQR – Đơn #${order.orderCode}`;
+  }
 
   const img = qs('#vietqr-img');
   const fallback = qs('#vietqr-img-fallback');
@@ -353,45 +392,111 @@ function openVietQrDialog(payload) {
   };
   img.src = qrUrl;
 
-  qs('#vietqr-amount').textContent = formatVND(payload.total);
+  qs('#vietqr-amount').textContent = formatVND(amount);
   qs('#vietqr-info').innerHTML = `
-    <div><strong>Ngân hàng:</strong> ${escapeHtml(bank.bankId)}</div>
+    <div><strong>Mã đơn hàng:</strong> #${escapeHtml(order.orderCode)}</div>
+    <div><strong>Ngân hàng:</strong> ${escapeHtml(bank.bankName || bank.bankId)}</div>
     <div><strong>Số tài khoản:</strong> ${escapeHtml(bank.accountNo)}</div>
-    <div><strong>Chủ tài khoản:</strong> ${escapeHtml(bank.accountName)}</div>
-    <div><strong>Nội dung CK:</strong> ${escapeHtml(addInfo)}</div>`;
+    <div><strong>Chủ tài khoản:</strong> ${escapeHtml(bank.accountName || 'TIEM BANH MAY')}</div>
+    <div><strong>Nội dung CK (chính xác):</strong> <code>${escapeHtml(refCode)}</code></div>`;
 
-  // Đếm ngược 15 phút
-  clearInterval(countdownId);
-  let seconds = 15 * 60;
+  // Nút "Tôi đã chuyển khoản" CHỈ hiện khi server bật PAYMENT_SANDBOX=true
+  const confirmBtn = qs('#vietqr-confirm');
+  if (confirmBtn) {
+    confirmBtn.hidden = !settings.paymentSandbox;
+    confirmBtn.disabled = false;
+  }
+  const cancelBtn = qs('#vietqr-cancel');
+  if (cancelBtn) cancelBtn.textContent = 'Huỷ thanh toán';
+
+  // Đếm ngược theo remainingSeconds từ server (tránh lệch múi giờ / đồng hồ máy khách), fallback expiresAt
+  stopPaymentPolling();
   const timerEl = qs('#vietqr-timer');
-  const tick = () => {
-    const m = String(Math.floor(seconds / 60)).padStart(2, '0');
-    const s = String(seconds % 60).padStart(2, '0');
-    timerEl.textContent = `${m}:${s}`;
-    if (seconds <= 0) {
-      clearInterval(countdownId);
-      timerEl.textContent = 'Hết hạn QR';
+  const hasRemaining = typeof pay.remainingSeconds === 'number' && Number.isFinite(pay.remainingSeconds);
+  const expiresMs = hasRemaining
+    ? (Date.now() + Math.max(0, pay.remainingSeconds) * 1000)
+    : (pay.expiresAt ? new Date(pay.expiresAt).getTime() : (Date.now() + 15 * 60 * 1000));
+  const updateTimer = () => {
+    const leftSec = Math.max(0, Math.floor((expiresMs - Date.now()) / 1000));
+    if (leftSec <= 0) {
+      timerEl.textContent = 'Hết hạn thanh toán';
+      if (confirmBtn) confirmBtn.disabled = true;
+      stopPaymentPolling();
+      return false;
     }
-    seconds--;
+    const h = Math.floor(leftSec / 3600);
+    const m = Math.floor((leftSec % 3600) / 60);
+    const s = leftSec % 60;
+    timerEl.textContent = h > 0
+      ? `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+      : `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    return true;
   };
-  tick();
-  countdownId = setInterval(tick, 1000);
+  updateTimer();
+  countdownId = setInterval(updateTimer, 1000);
 
-  qs('#vietqr-dialog').showModal();
+  // Polling GET /api/payments/:code/status với giãn nhịp (3s -> 4s -> 5s -> 7s -> 10s)
+  const delays = [3000, 4000, 5000, 7000, 10000];
+  let attempt = 0;
+  const poll = async () => {
+    if (!qrDialog.open || !createdOrder) return;
+    try {
+      const st = await getPaymentStatus(refCode);
+      if (st.status === 'paid') {
+        completeOnlinePayment(createdOrder, 'Đã xác nhận thanh toán thành công!');
+        return;
+      }
+      if (st.status === 'expired' || st.status === 'failed') {
+        stopPaymentPolling();
+        timerEl.textContent = st.status === 'expired' ? 'Hết hạn thanh toán' : 'Giao dịch đã huỷ';
+        if (confirmBtn) confirmBtn.disabled = true;
+        return;
+      }
+    } catch (e) { /* bỏ qua lỗi mạng tạm khi polling */ }
+    const waitMs = delays[Math.min(attempt, delays.length - 1)];
+    attempt++;
+    pollTimerId = setTimeout(poll, waitMs);
+  };
+  pollTimerId = setTimeout(poll, delays[0]);
+
+  qrDialog.showModal();
+}
+
+function completeOnlinePayment(order, toastMsg) {
+  stopPaymentPolling();
+  const paidOrder = Object.assign({}, order, { paymentStatus: 'paid' });
+  createdOrder = null;
+  saveOrderSummaryForSuccess(paidOrder);
+  removeCartItemsByKeys(items.map((i) => i.key));
+  saveCouponCode('');
+  if (qrDialog.open) qrDialog.close();
+  if (toastMsg) showToast(toastMsg);
+  window.location.href = '/dat-hang-thanh-cong/' + encodeURIComponent(paidOrder.orderCode || paidOrder.id);
 }
 
 async function submitFinalOrder(payload) {
+  if (isSubmitting) return;
+  isSubmitting = true;
   const btn = qs('#place-order-btn');
   const qrConfirm = qs('#vietqr-confirm');
   if (btn) btn.disabled = true;
   if (qrConfirm) qrConfirm.disabled = true;
   try {
     const order = await createOrder(payload);
+
+    if (order.paymentMethod === 'vietqr' || order.paymentMethod === 'bank') {
+      // Giữ nguyên giỏ hàng cho đến khi thanh toán được xác nhận; nếu khách đóng/huỷ QR sẽ tự huỷ đơn & hoàn tồn
+      openServerPaymentDialog(order);
+      return;
+    }
+
+    // COD: đặt đơn thành công ngay, xoá giỏ và chuyển sang trang xác nhận
+    saveOrderSummaryForSuccess(order);
     removeCartItemsByKeys(items.map((i) => i.key));
     saveCouponCode('');
-    window.location.href = '/dat-hang-thanh-cong/' + encodeURIComponent(order.id);
+    window.location.href = '/dat-hang-thanh-cong/' + encodeURIComponent(order.orderCode || order.id);
   } catch (error) {
-    if (qrDialog.open) closeQr();
+    if (qrDialog.open) qrDialog.close();
     if (error.code === 'OUT_OF_STOCK' && error.details?.shortages?.length) {
       const lines = error.details.shortages.map((s) =>
         `${s.productName} (${s.sizeLabel}): bạn đặt ${s.requested}, kho hiện chỉ còn ${s.available}.`,
@@ -399,24 +504,74 @@ async function submitFinalOrder(payload) {
       showStockError('Không thể đặt hàng do thiếu tồn kho:', lines, true);
     } else if (error.code === 'DAILY_CAPACITY_FULL') {
       showStockError(error.message, ['Vui lòng đổi sang ngày giao khác.'], false);
+    } else if (error.code === 'LEAD_TIME_TOO_SHORT') {
+      showStockError(error.message, ['Vui lòng chọn ngày hoặc khung giờ giao muộn hơn.'], false);
+    } else if (String(error.code || '').startsWith('COUPON_')) {
+      showStockError(error.message, ['Bạn có thể quay lại giỏ hàng để gỡ hoặc đổi mã giảm giá.'], true);
+    } else if (error.code === 'INVALID_CUSTOM_OPTION') {
+      showStockError(error.message, ['Vui lòng quay lại giỏ hàng hoặc trang thiết kế bánh để chọn lại tuỳ chọn.'], true);
     } else {
       showStockError(error.message || 'Không thể tạo đơn hàng lúc này.', [], false);
     }
     showToast(error.message, 'error');
     if (btn) btn.disabled = false;
     if (qrConfirm) qrConfirm.disabled = false;
+  } finally {
+    isSubmitting = false;
   }
 }
 
 const qrDialog = qs('#vietqr-dialog');
-const closeQr = () => { clearInterval(countdownId); qrDialog.close(); };
+let isCancellingQr = false;
+const closeQr = async () => {
+  if (isCancellingQr) return;
+  stopPaymentPolling();
+  const orderToCancel = createdOrder;
+  createdOrder = null;
+  if (qrDialog.open) qrDialog.close();
+
+  const placeBtn = qs('#place-order-btn');
+  if (orderToCancel && orderToCancel.paymentStatus !== 'paid') {
+    isCancellingQr = true;
+    try {
+      const refCode = orderToCancel.payment?.referenceCode;
+      if (refCode) {
+        await cancelPaymentByCode(refCode, 'Khách đóng cửa sổ thanh toán trước khi chuyển khoản');
+      } else {
+        await cancelOrder(
+          orderToCancel.orderCode,
+          'Khách đóng cửa sổ thanh toán trước khi chuyển khoản',
+          orderToCancel.customer?.phone || '',
+        );
+      }
+    } catch (e) { /* đơn có thể đã hết hạn hoặc đã huỷ trước đó */ }
+    isCancellingQr = false;
+    if (placeBtn) placeBtn.disabled = false;
+    showToast('Đã huỷ phiên thanh toán chưa hoàn tất. Giỏ hàng của bạn vẫn được giữ nguyên.');
+  } else if (placeBtn) {
+    placeBtn.disabled = false;
+  }
+};
 qs('#vietqr-close').addEventListener('click', closeQr);
 qs('#vietqr-cancel').addEventListener('click', closeQr);
-qrDialog.addEventListener('close', () => clearInterval(countdownId));
-qs('#vietqr-confirm').addEventListener('click', () => {
-  if (!pendingPayload) return;
-  pendingPayload.paymentStatus = 'paid';
-  submitFinalOrder(pendingPayload);
+qrDialog.addEventListener('cancel', (e) => {
+  e.preventDefault();
+  closeQr();
+});
+qrDialog.addEventListener('close', stopPaymentPolling);
+window.addEventListener('pagehide', stopPaymentPolling);
+qs('#vietqr-confirm').addEventListener('click', async () => {
+  if (!createdOrder || !createdOrder.payment) return;
+  const confirmBtn = qs('#vietqr-confirm');
+  if (confirmBtn) confirmBtn.disabled = true;
+  try {
+    const pay = createdOrder.payment;
+    await simulateOrderPayment(pay.referenceCode, { amount: pay.amount, referenceCode: pay.referenceCode });
+    completeOnlinePayment(createdOrder, 'Đã xác nhận thanh toán thành công!');
+  } catch (error) {
+    showToast(error.message || 'Không thể xác nhận thanh toán lúc này.', 'error');
+    if (confirmBtn) confirmBtn.disabled = false;
+  }
 });
 
 (async function start() {

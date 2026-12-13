@@ -1,17 +1,13 @@
-// roles.js – dịch vụ phân quyền RBAC: kiểm tra quyền, quản lý vai trò, ma trận quyền và nhân sự nội bộ
-import { USE_MOCK } from '../config.js';
+// roles.js – dịch vụ phân quyền RBAC: kiểm tra quyền từ server, quản lý vai trò, ma trận quyền và nhân sự nội bộ
 import { http, ApiError } from './http.js';
-import { db, wait, newId } from '../mocks/db.js';
 import {
   PERMISSION_GROUPS,
   ALL_PERMISSIONS,
   ALL_PERMISSION_KEYS,
   PERMISSION_DEPENDENCIES,
   PERMISSION_LABEL_MAP,
-} from '../mocks/roles.js';
-import { getCurrentUser } from './auth.js';
-import { recordAuditLog } from './audit.js';
-import { removeAccents, slugify } from '../utils/format.js';
+} from '../utils/constants.js';
+import { slugify } from '../utils/format.js';
 
 export {
   PERMISSION_GROUPS,
@@ -94,30 +90,20 @@ export function applyPermissionToggle(currentKeys = [], permKey, checked) {
   return { permissions: Array.from(next), addedParents, removedChildren };
 }
 
-const SESSION_KEY = 'tbm_session';
-const IMPERSONATE_KEY = 'tbm_impersonate_origin';
-
-// Bất kỳ vai trò nào khác 'customer' đều là tài khoản nội bộ được vào khu vực /admin
+// Bất kỳ vai trò nào khác 'customer' đều là tài khoản nội bộ được vào /admin
 export function isStaffRole(role) {
   return Boolean(role && role !== 'customer');
 }
 
-export function getRoleByCode(code) {
-  if (!code) return null;
-  const list = db.getTable('roles');
-  return list.find((r) => r.code === code) || null;
-}
-
 export function getUserPermissions(user) {
-  if (!user || !isStaffRole(user.role)) return [];
+  if (!user || (!user.isStaff && !isStaffRole(user.role))) return [];
   if (user.role === 'admin') return ALL_PERMISSION_KEYS.slice();
-  const role = getRoleByCode(user.role);
-  return role && Array.isArray(role.permissions) ? role.permissions : [];
+  return Array.isArray(user.permissions) ? user.permissions : [];
 }
 
 export function hasPermission(user, permKey) {
   if (!permKey) return true;
-  if (!user || !isStaffRole(user.role)) return false;
+  if (!user || (!user.isStaff && !isStaffRole(user.role))) return false;
   if (user.role === 'admin') return true;
   return getUserPermissions(user).includes(permKey);
 }
@@ -165,29 +151,6 @@ export function canAccessAdminPath(user, pathname) {
   return hasAnyPermission(user, nav.perms);
 }
 
-// Kiểm tra quyền ở tầng service (mô phỏng middleware requirePermission của backend)
-export function requirePermission(permKey) {
-  const user = getCurrentUser();
-  if (!user) {
-    throw new ApiError(401, 'Vui lòng đăng nhập để tiếp tục.', 'UNAUTHORIZED');
-  }
-  if (!hasPermission(user, permKey)) {
-    throw new ApiError(403, 'Bạn không có quyền thực hiện thao tác này.', 'FORBIDDEN', { required: [permKey] });
-  }
-  return user;
-}
-
-export function requireAnyPermission(permKeys = []) {
-  const user = getCurrentUser();
-  if (!user) {
-    throw new ApiError(401, 'Vui lòng đăng nhập để tiếp tục.', 'UNAUTHORIZED');
-  }
-  if (!hasAnyPermission(user, permKeys)) {
-    throw new ApiError(403, 'Bạn không có quyền thực hiện thao tác này.', 'FORBIDDEN', { required: permKeys });
-  }
-  return user;
-}
-
 // Trả về trang quản trị đầu tiên mà người dùng có quyền truy cập
 export function getDefaultAdminPath(user) {
   if (!user || !isStaffRole(user.role)) return '/';
@@ -198,18 +161,10 @@ export function getDefaultAdminPath(user) {
 /* ---------- Quản lý Vai trò (CRUD) ---------- */
 
 export async function adminListRoles() {
-  if (!USE_MOCK) return http.get('/admin/roles');
-  requirePermission('roles.manage');
-  await wait(100);
-  const roles = db.getTable('roles');
-  const users = db.getTable('users');
-  return roles.map((r) => Object.assign({}, r, {
-    userCount: users.filter((u) => u.role === r.code).length,
-  }));
+  return http.get('/admin/roles');
 }
 
 export async function adminSaveRole(data) {
-  if (USE_MOCK) requirePermission('roles.manage');
   const cleanName = String(data.name || '').trim();
   if (!cleanName) throw new ApiError(400, 'Vui lòng nhập tên vai trò.', 'INVALID_NAME');
   const cleanCode = slugify(data.code || cleanName).replace(/-/g, '_');
@@ -232,144 +187,29 @@ export async function adminSaveRole(data) {
       { violations: depCheck.violations },
     );
   }
-
-  if (!USE_MOCK) {
-    return data.isEdit ? http.put('/admin/roles/' + encodeURIComponent(cleanCode), { name: cleanName, description: data.description, badge: data.badge, permissions: perms }) : http.post('/admin/roles', { code: cleanCode, name: cleanName, description: data.description, badge: data.badge, permissions: perms });
-  }
-  await wait(120);
-
-  const list = db.getTable('roles');
-  const idx = list.findIndex((r) => r.code === (data.originalCode || cleanCode));
-  if (data.isEdit) {
-    if (idx === -1) throw new ApiError(404, 'Không tìm thấy vai trò.', 'ROLE_NOT_FOUND');
-    const prev = list[idx];
-    if (prev.code === 'admin') {
-      throw new ApiError(400, 'Vai trò Quản trị viên hệ thống luôn giữ toàn quyền.', 'SYSTEM_ROLE');
-    }
-    list[idx] = Object.assign({}, prev, {
-      name: cleanName,
-      description: String(data.description || '').trim(),
-      badge: data.badge || prev.badge || 'badge-gray',
-      permissions: perms,
-    });
-    db.saveTable('roles', list);
-    recordAuditLog({
-      action: 'role.update',
-      targetType: 'role',
-      targetId: list[idx].code,
-      targetLabel: list[idx].name,
-      detail: { beforeCount: (prev.permissions || []).length, afterCount: perms.length },
-    });
-    return list[idx];
-  }
-
-  if (list.some((r) => r.code === cleanCode)) {
-    throw new ApiError(409, `Mã vai trò "${cleanCode}" đã tồn tại.`, 'DUPLICATE_ROLE');
-  }
-  const created = {
-    code: cleanCode,
-    name: cleanName,
-    description: String(data.description || '').trim(),
-    badge: data.badge || 'badge-gray',
-    isSystem: false,
-    permissions: perms,
-  };
-  list.push(created);
-  db.saveTable('roles', list);
-  recordAuditLog({
-    action: 'role.create',
-    targetType: 'role',
-    targetId: created.code,
-    targetLabel: created.name,
-    detail: { permissions: created.permissions },
-  });
-  return created;
+  return data.isEdit
+    ? http.put('/admin/roles/' + encodeURIComponent(cleanCode), { name: cleanName, description: data.description, badge: data.badge, permissions: perms })
+    : http.post('/admin/roles', { code: cleanCode, name: cleanName, description: data.description, badge: data.badge, permissions: perms });
 }
 
 export async function adminToggleRolePermission(roleCode, permKey) {
-  if (USE_MOCK) requirePermission('roles.manage');
   if (!ALL_PERMISSION_KEYS.includes(permKey)) {
     throw new ApiError(400, 'Quyền không hợp lệ.', 'INVALID_PERMISSION');
   }
   if (roleCode === 'admin') {
     throw new ApiError(400, 'Không thể bỏ quyền của vai trò Quản trị viên hệ thống.', 'SYSTEM_ROLE');
   }
-  if (!USE_MOCK) return http.patch(`/admin/roles/${encodeURIComponent(roleCode)}/permissions`, { permKey });
-  await wait(80);
-  const list = db.getTable('roles');
-  const idx = list.findIndex((r) => r.code === roleCode);
-  if (idx === -1) throw new ApiError(404, 'Không tìm thấy vai trò.', 'ROLE_NOT_FOUND');
-  const current = list[idx].permissions || [];
-  const willCheck = !current.includes(permKey);
-  const { permissions: nextPerms, addedParents, removedChildren } = applyPermissionToggle(current, permKey, willCheck);
-  if (nextPerms.length === 0) {
-    throw new ApiError(400, 'Mỗi vai trò cần giữ tối thiểu 1 quyền hạn.', 'EMPTY_PERMISSIONS');
-  }
-  list[idx].permissions = nextPerms;
-  db.saveTable('roles', list);
-  recordAuditLog({
-    action: 'role.permission_toggle',
-    targetType: 'role',
-    targetId: list[idx].code,
-    targetLabel: list[idx].name,
-    detail: { permKey, enabled: willCheck, addedParents, removedChildren },
-  });
-  return { role: list[idx], addedParents, removedChildren };
+  return http.patch(`/admin/roles/${encodeURIComponent(roleCode)}/permissions`, { permKey });
 }
 
 export async function adminDeleteRole(roleCode) {
-  if (!USE_MOCK) return http.delete('/admin/roles/' + encodeURIComponent(roleCode));
-  requirePermission('roles.manage');
-  await wait(120);
-  const list = db.getTable('roles');
-  const target = list.find((r) => r.code === roleCode);
-  if (!target) throw new ApiError(404, 'Không tìm thấy vai trò.', 'ROLE_NOT_FOUND');
-  if (target.isSystem || target.code === 'admin') {
-    throw new ApiError(400, 'Không thể xoá vai trò mặc định của hệ thống.', 'SYSTEM_ROLE');
-  }
-  const inUse = db.getTable('users').some((u) => u.role === roleCode);
-  if (inUse) {
-    throw new ApiError(400, 'Đang có nhân sự thuộc vai trò này. Hãy chuyển vai trò cho họ trước khi xoá.', 'ROLE_IN_USE');
-  }
-  db.saveTable('roles', list.filter((r) => r.code !== roleCode));
-  recordAuditLog({
-    action: 'role.delete',
-    targetType: 'role',
-    targetId: target.code,
-    targetLabel: target.name,
-    detail: { deletedCode: target.code },
-  });
-  return { ok: true };
+  return http.delete('/admin/roles/' + encodeURIComponent(roleCode));
 }
 
 /* ---------- Quản lý Nhân sự nội bộ & Gán vai trò ---------- */
 
 export async function adminListStaff({ q = '', role = 'all', status = 'all' } = {}) {
-  if (!USE_MOCK) return http.get('/admin/staff', { q, role, status });
-  requirePermission('roles.manage');
-  await wait(100);
-  const roles = db.getTable('roles');
-  const roleMap = Object.fromEntries(roles.map((r) => [r.code, r]));
-  let items = db.getTable('users')
-    .filter((u) => isStaffRole(u.role))
-    .map((u) => {
-      const copy = Object.assign({}, u);
-      delete copy.password;
-      const roleObj = roleMap[u.role];
-      copy.roleName = roleObj ? roleObj.name : u.role;
-      copy.roleBadge = roleObj ? roleObj.badge : 'badge-gray';
-      copy.permissionCount = roleObj ? roleObj.permissions.length : 0;
-      return copy;
-    });
-
-  if (role && role !== 'all') items = items.filter((u) => u.role === role);
-  if (status === 'active') items = items.filter((u) => !u.isLocked);
-  if (status === 'locked') items = items.filter((u) => u.isLocked);
-  if (q) {
-    const kw = removeAccents(q);
-    items = items.filter((u) => removeAccents(`${u.fullName} ${u.email} ${u.phone} ${u.roleName}`).includes(kw));
-  }
-  return items;
+  return http.get('/admin/staff', { q, role, status });
 }
 
 // Kiểm tra độ mạnh mật khẩu: tối thiểu 8 ký tự, có cả chữ cái và chữ số
@@ -407,7 +247,6 @@ export function generateTemporaryPassword(length = 12) {
 }
 
 export async function adminCreateStaff({ fullName, email, phone, password, role }) {
-  if (USE_MOCK) requirePermission('roles.manage');
   const cleanName = String(fullName || '').trim();
   const cleanEmail = String(email || '').trim().toLowerCase();
   const cleanPhone = String(phone || '').trim();
@@ -416,177 +255,22 @@ export async function adminCreateStaff({ fullName, email, phone, password, role 
   const pwErr = validateStrongPassword(password);
   if (pwErr) throw new ApiError(400, pwErr, 'WEAK_PASSWORD');
   if (!isStaffRole(role)) throw new ApiError(400, 'Vui lòng chọn vai trò nội bộ hợp lệ.', 'INVALID_ROLE');
-
-  if (!USE_MOCK) return http.post('/admin/staff', { fullName: cleanName, email: cleanEmail, phone: cleanPhone, password, role });
-  await wait(150);
-
-  if (!getRoleByCode(role)) throw new ApiError(400, 'Vai trò không tồn tại.', 'ROLE_NOT_FOUND');
-  const users = db.getTable('users');
-  if (users.some((u) => u.email.toLowerCase() === cleanEmail)) {
-    throw new ApiError(409, 'Email này đã tồn tại trong hệ thống.', 'EMAIL_EXISTS');
-  }
-  const created = {
-    id: newId('u_'),
-    role,
-    fullName: cleanName,
-    email: cleanEmail,
-    phone: cleanPhone,
-    password: String(password),
-    isLocked: false,
-    mustChangePassword: true,
-    createdAt: new Date().toISOString().slice(0, 10),
-    addresses: [],
-  };
-  users.push(created);
-  db.saveTable('users', users);
-  const pub = Object.assign({}, created);
-  delete pub.password;
-  recordAuditLog({
-    action: 'staff.create',
-    targetType: 'user',
-    targetId: created.id,
-    targetLabel: created.fullName,
-    detail: { email: created.email, role: created.role, mustChangePassword: true },
-  });
-  return pub;
+  return http.post('/admin/staff', { fullName: cleanName, email: cleanEmail, phone: cleanPhone, password, role });
 }
 
 // Đặt lại mật khẩu tạm mới cho nhân sự (bắt buộc đổi ở lần đăng nhập kế tiếp)
 export async function adminResetStaffPassword(userId, newTempPassword = '') {
-  if (USE_MOCK) requirePermission('roles.manage');
   const tempPassword = newTempPassword ? String(newTempPassword) : generateTemporaryPassword(12);
   const pwErr = validateStrongPassword(tempPassword);
   if (pwErr) throw new ApiError(400, pwErr, 'WEAK_PASSWORD');
-  if (!USE_MOCK) return http.post(`/admin/staff/${encodeURIComponent(userId)}/reset-password`, { password: tempPassword });
-  await wait(120);
-
-  const me = getCurrentUser();
-  if (me && me.id === userId) {
-    throw new ApiError(400, 'Để đổi mật khẩu của chính bạn, hãy dùng trang Đổi mật khẩu.', 'CANNOT_RESET_SELF');
-  }
-  const users = db.getTable('users');
-  const idx = users.findIndex((u) => u.id === userId && isStaffRole(u.role));
-  if (idx === -1) throw new ApiError(404, 'Không tìm thấy tài khoản nhân sự.', 'USER_NOT_FOUND');
-
-  users[idx].password = tempPassword;
-  users[idx].mustChangePassword = true;
-  db.saveTable('users', users);
-  const pub = Object.assign({}, users[idx]);
-  delete pub.password;
-  recordAuditLog({
-    action: 'staff.password_reset',
-    targetType: 'user',
-    targetId: pub.id,
-    targetLabel: pub.fullName,
-    detail: { email: pub.email, mustChangePassword: true },
-  });
-  return { user: pub, temporaryPassword: tempPassword };
+  return http.post(`/admin/staff/${encodeURIComponent(userId)}/reset-password`, { password: tempPassword });
 }
 
 export async function adminAssignUserRole(userId, newRole) {
-  if (USE_MOCK) requirePermission('roles.manage');
   if (!isStaffRole(newRole)) throw new ApiError(400, 'Vai trò không hợp lệ.', 'INVALID_ROLE');
-  if (!USE_MOCK) return http.patch(`/admin/staff/${encodeURIComponent(userId)}/role`, { role: newRole });
-  await wait(100);
-
-  const me = getCurrentUser();
-  if (me && me.id === userId) {
-    throw new ApiError(400, 'Không thể tự đổi vai trò của chính tài khoản đang đăng nhập.', 'CANNOT_CHANGE_SELF');
-  }
-  if (!getRoleByCode(newRole)) throw new ApiError(404, 'Không tìm thấy vai trò đích.', 'ROLE_NOT_FOUND');
-
-  const users = db.getTable('users');
-  const idx = users.findIndex((u) => u.id === userId);
-  if (idx === -1) throw new ApiError(404, 'Không tìm thấy tài khoản nhân sự.', 'USER_NOT_FOUND');
-
-  if (users[idx].role === 'admin' && newRole !== 'admin') {
-    const activeAdmins = users.filter((u) => u.role === 'admin' && !u.isLocked);
-    if (activeAdmins.length <= 1) {
-      throw new ApiError(400, 'Hệ thống phải còn ít nhất 1 Quản trị viên đang hoạt động.', 'LAST_ADMIN');
-    }
-  }
-  const prevRole = users[idx].role;
-  users[idx].role = newRole;
-  db.saveTable('users', users);
-  const pub = Object.assign({}, users[idx]);
-  delete pub.password;
-  recordAuditLog({
-    action: 'staff.role_change',
-    targetType: 'user',
-    targetId: pub.id,
-    targetLabel: pub.fullName,
-    detail: { before: prevRole, after: newRole },
-  });
-  return pub;
+  return http.patch(`/admin/staff/${encodeURIComponent(userId)}/role`, { role: newRole });
 }
 
 export async function adminToggleStaffLock(userId) {
-  if (!USE_MOCK) return http.patch(`/admin/staff/${encodeURIComponent(userId)}/toggle-lock`);
-  requirePermission('roles.manage');
-  await wait(100);
-
-  const me = getCurrentUser();
-  if (me && me.id === userId) {
-    throw new ApiError(400, 'Không thể tự khoá tài khoản đang đăng nhập.', 'CANNOT_LOCK_SELF');
-  }
-  const users = db.getTable('users');
-  const idx = users.findIndex((u) => u.id === userId);
-  if (idx === -1) throw new ApiError(404, 'Không tìm thấy nhân sự.', 'USER_NOT_FOUND');
-
-  if (users[idx].role === 'admin' && !users[idx].isLocked) {
-    const activeAdmins = users.filter((u) => u.role === 'admin' && !u.isLocked);
-    if (activeAdmins.length <= 1) {
-      throw new ApiError(400, 'Không thể khoá Quản trị viên cuối cùng của hệ thống.', 'LAST_ADMIN');
-    }
-  }
-  const wasLocked = Boolean(users[idx].isLocked);
-  users[idx].isLocked = !wasLocked;
-  db.saveTable('users', users);
-  const pub = Object.assign({}, users[idx]);
-  delete pub.password;
-  recordAuditLog({
-    action: users[idx].isLocked ? 'staff.lock' : 'staff.unlock',
-    targetType: 'user',
-    targetId: pub.id,
-    targetLabel: pub.fullName,
-    detail: { before: wasLocked ? 'locked' : 'active', after: users[idx].isLocked ? 'locked' : 'active' },
-  });
-  return pub;
-}
-
-/* ---------- Chế độ dùng thử vai trò (chỉ dành cho mock demo để kiểm thử ngay) ---------- */
-
-export function getImpersonationOrigin() {
-  try {
-    return JSON.parse(sessionStorage.getItem(IMPERSONATE_KEY) || 'null');
-  } catch (error) {
-    return null;
-  }
-}
-
-export function previewAsStaff(userId) {
-  requirePermission('roles.manage');
-  const me = getCurrentUser();
-  const target = db.getTable('users').find((u) => u.id === userId && isStaffRole(u.role));
-  if (!target) throw new ApiError(404, 'Không tìm thấy tài khoản nhân sự.', 'USER_NOT_FOUND');
-  if (target.isLocked) throw new ApiError(400, 'Tài khoản này đang bị khoá.', 'ACCOUNT_LOCKED');
-  if (!getImpersonationOrigin() && me) {
-    sessionStorage.setItem(IMPERSONATE_KEY, JSON.stringify({ id: me.id, fullName: me.fullName, role: me.role }));
-  }
-  const pub = Object.assign({}, target);
-  delete pub.password;
-  localStorage.setItem(SESSION_KEY, JSON.stringify(pub));
-  return pub;
-}
-
-export function exitStaffPreview() {
-  const origin = getImpersonationOrigin();
-  sessionStorage.removeItem(IMPERSONATE_KEY);
-  if (!origin) return null;
-  const user = db.getTable('users').find((u) => u.id === origin.id);
-  if (!user) return null;
-  const pub = Object.assign({}, user);
-  delete pub.password;
-  localStorage.setItem(SESSION_KEY, JSON.stringify(pub));
-  return pub;
+  return http.patch(`/admin/staff/${encodeURIComponent(userId)}/toggle-lock`);
 }

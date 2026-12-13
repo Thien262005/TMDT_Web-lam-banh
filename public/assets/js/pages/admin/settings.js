@@ -1,9 +1,7 @@
 // settings.js – cài đặt cửa hàng, VietQR, giao hàng, SEO mặc định
 import { initAdminLayout } from '../../components/admin-layout.js';
-import { confirmDialog } from '../../components/dialog.js';
 import { showToast } from '../../components/toast.js';
 import { adminGetSettings, adminSaveSettings } from '../../services/settings.js';
-import { db } from '../../mocks/db.js';
 import { qs } from '../../utils/dom.js';
 import { validateRequired, validateEmail, validateNumberRange, validateForm, attachLiveValidation } from '../../utils/validate.js';
 
@@ -78,20 +76,6 @@ if (admin) {
       },
     });
     showToast('Đã lưu cài đặt cửa hàng.');
-  });
-
-  qs('#reset-mock-btn').addEventListener('click', async () => {
-    const ok = await confirmDialog({
-      title: 'Khôi phục dữ liệu mẫu?',
-      message: 'Toàn bộ thay đổi sản phẩm, đơn hàng và cài đặt trong trình duyệt sẽ quay về ban đầu.',
-      confirmText: 'Khôi phục',
-      danger: true,
-    });
-    if (ok) {
-      db.reset();
-      showToast('Đã khôi phục dữ liệu mẫu.');
-      loadForm();
-    }
   });
 
   loadForm();

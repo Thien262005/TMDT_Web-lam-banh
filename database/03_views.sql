@@ -154,8 +154,44 @@ GROUP BY o.delivery_date
 ORDER BY o.delivery_date ASC;
 
 -- ----------------------------------------------------------------------------
+-- 5d. v_product_stock: tồn kho toàn bộ bánh đang bán (phục vụ Trợ lý AI Admin chỉ đọc)
+-- ----------------------------------------------------------------------------
+CREATE OR REPLACE VIEW v_product_stock AS
+SELECT
+  p.id AS product_id,
+  p.slug,
+  p.name AS product_name,
+  p.track_stock,
+  p.low_stock_threshold,
+  pv.id AS variant_id,
+  pv.variant_code,
+  pv.size_label,
+  pv.stock,
+  pv.sort_order
+FROM products p
+LEFT JOIN product_variants pv ON pv.product_id = p.id AND pv.is_active = 1
+WHERE p.is_active = 1;
+
+-- ----------------------------------------------------------------------------
+-- 5e. v_coupon_performance: hiệu quả sử dụng mã giảm giá (chỉ đọc cho AI Admin)
+-- ----------------------------------------------------------------------------
+CREATE OR REPLACE VIEW v_coupon_performance AS
+SELECT
+  c.id AS coupon_id,
+  c.code,
+  c.type,
+  c.value,
+  c.min_order,
+  c.usage_limit,
+  c.used_count,
+  c.is_active,
+  c.starts_at,
+  c.expires_at
+FROM coupons c;
+
+-- ----------------------------------------------------------------------------
 -- 6. TÀI KHOẢN CHỈ ĐỌC CHO TRỢ LÝ AI ADMIN (ai_readonly)
---    Chỉ được phép SELECT trên đúng 7 view báo cáo ở trên; KHÔNG đọc được
+--    Chỉ được phép SELECT trên đúng 9 view báo cáo ở trên; KHÔNG đọc được
 --    bảng users (chứa password_hash), KHÔNG sửa/xoá bất kỳ dữ liệu nào.
 --
 --    LƯU Ý BẢO MẬT: Đổi mật khẩu placeholder trước khi triển khai thật!
@@ -170,17 +206,22 @@ GRANT SELECT ON tiem_banh_may.v_order_status_counts TO 'ai_readonly'@'localhost'
 GRANT SELECT ON tiem_banh_may.v_customer_summary TO 'ai_readonly'@'localhost';
 GRANT SELECT ON tiem_banh_may.v_low_stock TO 'ai_readonly'@'localhost';
 GRANT SELECT ON tiem_banh_may.v_custom_cake_load_daily TO 'ai_readonly'@'localhost';
+GRANT SELECT ON tiem_banh_may.v_product_stock TO 'ai_readonly'@'localhost';
+GRANT SELECT ON tiem_banh_may.v_coupon_performance TO 'ai_readonly'@'localhost';
 
--- Nếu backend Node.js chạy trong container Docker hoặc máy chủ khác localhost,
--- bỏ chú thích 8 dòng bên dưới và đổi mật khẩu mạnh tương ứng:
--- CREATE USER IF NOT EXISTS 'ai_readonly'@'%'
---   IDENTIFIED BY 'CHANGE_ME_STRONG_PASSWORD_2026!';
--- GRANT SELECT ON tiem_banh_may.v_revenue_daily TO 'ai_readonly'@'%';
--- GRANT SELECT ON tiem_banh_may.v_revenue_monthly TO 'ai_readonly'@'%';
--- GRANT SELECT ON tiem_banh_may.v_top_products TO 'ai_readonly'@'%';
--- GRANT SELECT ON tiem_banh_may.v_order_status_counts TO 'ai_readonly'@'%';
--- GRANT SELECT ON tiem_banh_may.v_customer_summary TO 'ai_readonly'@'%';
--- GRANT SELECT ON tiem_banh_may.v_low_stock TO 'ai_readonly'@'%';
--- GRANT SELECT ON tiem_banh_may.v_custom_cake_load_daily TO 'ai_readonly'@'%';
+-- Hỗ trợ kết nối từ host Windows/Linux vào MySQL chạy trong Docker (bridge IP như 172.17.0.1)
+-- hoặc máy chủ khác; vẫn chỉ cấp đúng quyền SELECT trên 9 view báo cáo.
+-- LƯU Ý BẢO MẬT: Đổi mật khẩu và giới hạn host cụ thể trước khi triển khai production!
+CREATE USER IF NOT EXISTS 'ai_readonly'@'%'
+  IDENTIFIED BY 'CHANGE_ME_STRONG_PASSWORD_2026!';
+GRANT SELECT ON tiem_banh_may.v_revenue_daily TO 'ai_readonly'@'%';
+GRANT SELECT ON tiem_banh_may.v_revenue_monthly TO 'ai_readonly'@'%';
+GRANT SELECT ON tiem_banh_may.v_top_products TO 'ai_readonly'@'%';
+GRANT SELECT ON tiem_banh_may.v_order_status_counts TO 'ai_readonly'@'%';
+GRANT SELECT ON tiem_banh_may.v_customer_summary TO 'ai_readonly'@'%';
+GRANT SELECT ON tiem_banh_may.v_low_stock TO 'ai_readonly'@'%';
+GRANT SELECT ON tiem_banh_may.v_custom_cake_load_daily TO 'ai_readonly'@'%';
+GRANT SELECT ON tiem_banh_may.v_product_stock TO 'ai_readonly'@'%';
+GRANT SELECT ON tiem_banh_may.v_coupon_performance TO 'ai_readonly'@'%';
 
 FLUSH PRIVILEGES;

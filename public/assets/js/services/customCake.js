@@ -1,8 +1,7 @@
-// customCake.js – tuỳ chọn và tính giá bánh thiết kế theo yêu cầu
-import { USE_MOCK } from '../config.js';
+// customCake.js – tuỳ chọn và tính giá tạm tính cho bánh thiết kế theo yêu cầu (giá chính thức tính tại server)
 import { http } from './http.js';
-import { wait } from '../mocks/db.js';
 
+// Danh mục tuỳ chọn mặc định phòng trường hợp gọi calculateCustomCakePrice trước khi tải từ server
 export const CUSTOM_CAKE_OPTIONS = {
   sizes: [
     { id: '16cm-1', label: '16 cm – 1 tầng (4–6 người)', price: 380000, tiers: 1, minLeadHours: 4, widthPct: 58 },
@@ -59,12 +58,10 @@ export const CUSTOM_CAKE_OPTIONS = {
 };
 
 export async function getCustomCakeOptions() {
-  if (!USE_MOCK) return http.get('/custom-cake/options');
-  await wait(80);
-  return CUSTOM_CAKE_OPTIONS;
+  return http.get('/custom-cake/options');
 }
 
-// Tính tổng giá và chi tiết từng khoản dựa trên cấu hình người dùng chọn
+// Tính tổng giá tạm tính trên UI dựa trên bảng giá từ server
 export function calculateCustomCakePrice(selection, options = CUSTOM_CAKE_OPTIONS) {
   const size = options.sizes.find((s) => s.id === selection.sizeId) || options.sizes[0];
   const sponge = options.sponges.find((s) => s.id === selection.spongeId) || options.sponges[0];
@@ -85,4 +82,3 @@ export function calculateCustomCakePrice(selection, options = CUSTOM_CAKE_OPTION
     ],
   };
 }
-

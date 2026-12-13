@@ -1,33 +1,27 @@
-// image.js – đọc/nén ảnh upload và hiển thị khung xem trước an toàn (không vỡ khi ảnh gốc thiếu)
+// image.js – tải ảnh lên máy chủ qua multipart POST /api/admin/upload và hiển thị xem trước an toàn
+import { http } from '../services/http.js';
 
-// Tự động nén/thu nhỏ ảnh bằng canvas; giới hạn file đầu vào 1 MB để vừa localStorage
-export function readResizedImage(file, maxWidth = 700, maxBytes = 1024 * 1024) {
-  return new Promise((resolve, reject) => {
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-      reject(new Error('Chỉ hỗ trợ ảnh PNG, JPG hoặc WebP.'));
-      return;
-    }
-    if (file.size > maxBytes) {
-      reject(new Error(`Kích thước ảnh tối đa ${Math.round(maxBytes / 1024 / 1024)} MB.`));
-      return;
-    }
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Không đọc được tệp ảnh.'));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('Tệp không phải ảnh hợp lệ.'));
-      img.onload = () => {
-        const scale = Math.min(1, maxWidth / img.width);
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL('image/jpeg', 0.78));
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
-  });
+const ALLOWED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+
+// Tải ảnh lên POST /api/admin/upload và trả về đường dẫn '/uploads/...'
+export async function uploadAdminImage(file, {
+  maxUploadBytes = 2 * 1024 * 1024,
+  onProgress = null,
+} = {}) {
+  if (!file || !ALLOWED_IMAGE_TYPES.includes(file.type)) {
+    throw new Error('Chỉ hỗ trợ ảnh PNG, JPG hoặc WebP.');
+  }
+  if (file.size > maxUploadBytes) {
+    throw new Error(`Kích thước ảnh tối đa ${Math.max(1, Math.round(maxUploadBytes / 1024 / 1024))} MB.`);
+  }
+  if (typeof onProgress === 'function') onProgress('Đang tải ảnh lên máy chủ...');
+  const formData = new FormData();
+  formData.append('file', file);
+  const res = await http.upload('/admin/upload', formData);
+  if (!res || !res.url) {
+    throw new Error('Máy chủ không trả về đường dẫn ảnh hợp lệ.');
+  }
+  return res.url;
 }
 
 // Vẽ ảnh xem trước trong hộp thoại admin: nếu file chưa tồn tại thì hiện placeholder icon bánh, không gây lỗi null

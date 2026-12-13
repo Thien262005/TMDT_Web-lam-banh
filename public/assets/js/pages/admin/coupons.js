@@ -51,7 +51,8 @@ if (admin) {
     form.reset();
     clearFormErrors(form);
     formAlert.hidden = true;
-    const today = new Date().toISOString().slice(0, 10);
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     qs('#coupon-dialog-title').textContent = c ? `Sửa mã ${c.code}` : 'Tạo mã giảm giá';
     form.elements.id.value = c ? c.id : '';
     form.elements.code.value = c ? c.code : '';

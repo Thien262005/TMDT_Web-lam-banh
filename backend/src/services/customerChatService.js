@@ -9,6 +9,11 @@ import { cleanText, isPlainObject, requiredText, assertValid } from '../utils/va
 import { DEFAULT_PRODUCT_IMAGE } from './catalogService.js';
 import { getPublicSettings } from './settingsService.js';
 import { generateGemini } from './aiService.js';
+import {
+  resolveOwnedOrNewSession,
+  assertSessionMessageLimit,
+  MAX_STORED_REPLY_LENGTH,
+} from './chatHistoryService.js';
 
 function formatVnd(amount) {
   return `${Math.round(Number(amount) || 0).toLocaleString('vi-VN')}đ`;
@@ -348,23 +353,7 @@ function buildFallbackReply(message, ctx) {
 }
 
 async function ensureCustomerSession(rawSessionId, userId) {
-  if (rawSessionId !== undefined && rawSessionId !== null && String(rawSessionId).trim() !== '') {
-    const sid = parseId('cs', rawSessionId);
-    if (sid) {
-      const existing = await queryOne(
-        'SELECT id, user_id, scope FROM chat_sessions WHERE id = ? AND scope = ? LIMIT 1',
-        [sid, 'customer'],
-      );
-      if (existing && (!existing.user_id || existing.user_id === userId)) {
-        return existing.id;
-      }
-    }
-  }
-  const [res] = await pool.query(
-    'INSERT INTO chat_sessions (user_id, scope) VALUES (?, ?)',
-    [userId ?? null, 'customer'],
-  );
-  return res.insertId;
+  return resolveOwnedOrNewSession(rawSessionId, userId, 'customer');
 }
 
 export async function handleCustomerChat(body, user = null) {
@@ -377,7 +366,8 @@ export async function handleCustomerChat(body, user = null) {
   });
 
   const userId = user?.id ?? null;
-  const sessionId = await ensureCustomerSession(body.sessionId, userId);
+  const { id: sessionId, token: sessionToken } = await ensureCustomerSession(body.sessionId, userId);
+  await assertSessionMessageLimit(sessionId);
 
   await pool.query(
     'INSERT INTO chat_messages (session_id, sender, content) VALUES (?, ?, ?)',
@@ -404,7 +394,6 @@ export async function handleCustomerChat(body, user = null) {
     originalPrice: p.originalPrice,
     sizes: p.sizes.map((sz) => ({ label: sz.label, servings: sz.servings, price: sz.price, stock: p.trackStock ? sz.stock : 'made_to_order' })),
     shortDescription: p.shortDescription,
-    description: p.description,
     rating: p.rating,
     soldCount: p.sold,
     isBestseller: p.isBestseller,
@@ -487,22 +476,25 @@ export async function handleCustomerChat(body, user = null) {
     actions = fb.actions;
   }
 
+  const storedReply = String(reply || '').slice(0, MAX_STORED_REPLY_LENGTH);
   const metadata = {
-    suggestedProducts: suggestedProducts.map((p) => ({ id: p.id, slug: p.slug, name: p.name, price: p.price })),
+    suggestedProducts: suggestedProducts.map((p) => ({ id: p.id, slug: p.slug, name: p.name, price: p.price, image: p.image })),
     actions,
     usedAi,
   };
   await pool.query(
     'INSERT INTO chat_messages (session_id, sender, content, metadata_json) VALUES (?, ?, ?, ?)',
-    [sessionId, 'assistant', reply, JSON.stringify(metadata)],
+    [sessionId, 'assistant', storedReply, JSON.stringify(metadata)],
   );
   await pool.query('UPDATE chat_sessions SET updated_at = NOW() WHERE id = ?', [sessionId]);
 
+  const aiStatus = usedAi ? 'ok' : (aiResult.reason || 'AI_PROVIDER_ERROR');
   return {
-    sessionId: toApiId('cs', sessionId),
-    reply,
+    sessionId: sessionToken,
+    reply: storedReply,
     products: suggestedProducts,
     actions,
     usedAi,
+    aiStatus,
   };
 }

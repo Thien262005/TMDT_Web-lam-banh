@@ -26,7 +26,9 @@ step1.addEventListener('submit', async (event) => {
     const res = await requestPasswordReset(targetEmail);
     step1.hidden = true;
     step2.hidden = false;
-    demoNote.textContent = `Đã gửi mã xác nhận tới ${targetEmail}. (Mã mô phỏng: ${res.demoCode})`;
+    demoNote.textContent = res && res.demoCode
+      ? `Đã gửi mã xác nhận tới ${targetEmail}. (Mã mô phỏng: ${res.demoCode})`
+      : `Nếu email ${targetEmail} đã đăng ký trong hệ thống, mã xác nhận đặt lại mật khẩu đã được gửi tới hộp thư của bạn.`;
     demoNote.hidden = false;
   } catch (error) {
     alertBox.textContent = error.message;

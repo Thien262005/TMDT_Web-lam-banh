@@ -2,8 +2,10 @@
 // Bảng settings lưu dạng key/value; service map sang đúng cấu trúc FE cần
 // (services/settings.js của frontend) để trang chủ / giỏ hàng / thanh toán render được.
 import { pool, query, queryOne, withTransaction } from '../config/db.js';
+import { isPaymentSandboxEnabled } from '../config/env.js';
 import { HttpError } from '../utils/httpError.js';
 import { toApiId, parseId } from '../utils/ids.js';
+import { resolveImageInput, deleteUploadFile } from '../utils/images.js';
 import {
   assertValid,
   cleanText,
@@ -78,6 +80,7 @@ export function buildSettingsDto(s, { includeAdminOnly = false } = {}) {
     },
     maxCustomCakesPerDay: Number(s.max_custom_cakes_per_day) || 10,
     showOutOfStock: s.show_out_of_stock !== false && s.show_out_of_stock !== 0,
+    paymentSandbox: isPaymentSandboxEnabled(),
     seo: {
       title: s.seo_title || '',
       description: s.seo_description || '',
@@ -368,31 +371,72 @@ export async function adminListBanners() {
   return rows.map(bannerDto);
 }
 
+function validateBannerLink(raw) {
+  if (raw === undefined || raw === null || String(raw).trim() === '') return '/banh-kem';
+  const val = cleanText(raw);
+  const safePath = /^\/[A-Za-z0-9._~\-/%?#&=]*$/.test(val) && !val.startsWith('//') && !val.includes('..');
+  const safeHttp = /^https?:\/\/[^\s<>"'\\]+$/i.test(val);
+  if (val.length > 255 || !(safePath || safeHttp)) return null;
+  return val;
+}
+
 export async function adminSaveBanner(data) {
-  const { title, subtitle, image, link, order, isActive = true } = data;
-  const imageUrl = image || '/assets/images/banner-uu-dai.jpg';
-  const linkUrl = link || '/banh-kem';
-  const sortOrder = Number(order) || 1;
+  if (!isPlainObject(data)) throw new HttpError(400, 'VALIDATION_ERROR', 'Dữ liệu banner không hợp lệ.');
 
-  if (data.id) {
-    const id = parseId('b', data.id);
-    if (!id) throw new HttpError(400, 'INVALID_ID', 'ID banner không hợp lệ.');
-    const existing = await queryOne('SELECT id FROM banners WHERE id = ? LIMIT 1', [id]);
-    if (!existing) throw new HttpError(404, 'BANNER_NOT_FOUND', 'Không tìm thấy banner.');
-    await pool.query(
-      'UPDATE banners SET title = ?, subtitle = ?, image_url = ?, link_url = ?, sort_order = ?, is_active = ? WHERE id = ?',
-      [title, subtitle || '', imageUrl, linkUrl, sortOrder, isActive ? 1 : 0, id],
+  const errors = {};
+  const title = cleanText(data.title ?? '');
+  const titleErr = requiredText(title, 'tiêu đề banner', 140);
+  if (titleErr) errors.title = titleErr;
+  else if (title.length < 2) errors.title = 'Tiêu đề banner phải có ít nhất 2 ký tự.';
+
+  const subtitle = cleanText(data.subtitle ?? '');
+  if (subtitle.length > 255) errors.subtitle = 'Mô tả banner tối đa 255 ký tự.';
+
+  const linkUrl = validateBannerLink(data.link);
+  if (!linkUrl) errors.link = 'Liên kết banner phải là đường dẫn nội bộ (bắt đầu bằng /) hoặc URL http(s):// hợp lệ.';
+
+  const sortOrder = data.order === undefined || data.order === null || data.order === ''
+    ? 1
+    : toIntInRange(data.order, 1, 999);
+  if (sortOrder === null) errors.order = 'Thứ tự hiển thị phải là số nguyên từ 1 đến 999.';
+
+  assertValid(errors);
+
+  const isActive = data.isActive === undefined ? true : Boolean(data.isActive);
+  const newFiles = [];
+
+  try {
+    if (data.id) {
+      const id = parseId('b', data.id);
+      if (!id) throw new HttpError(400, 'INVALID_ID', 'ID banner không hợp lệ.');
+      const existing = await queryOne('SELECT id, image_url FROM banners WHERE id = ? LIMIT 1', [id]);
+      if (!existing) throw new HttpError(404, 'BANNER_NOT_FOUND', 'Không tìm thấy banner.');
+      const imageUrl = await resolveImageInput(data.image, {
+        fallback: existing.image_url || '/assets/images/banner-uu-dai.jpg',
+        newFiles,
+      });
+      await pool.query(
+        'UPDATE banners SET title = ?, subtitle = ?, image_url = ?, link_url = ?, sort_order = ?, is_active = ? WHERE id = ?',
+        [title, subtitle, imageUrl, linkUrl, sortOrder, isActive ? 1 : 0, id],
+      );
+      const row = await queryOne('SELECT * FROM banners WHERE id = ? LIMIT 1', [id]);
+      return bannerDto(row);
+    }
+
+    const imageUrl = await resolveImageInput(data.image, {
+      fallback: '/assets/images/banner-uu-dai.jpg',
+      newFiles,
+    });
+    const [result] = await pool.query(
+      'INSERT INTO banners (title, subtitle, image_url, link_url, sort_order, is_active) VALUES (?, ?, ?, ?, ?, ?)',
+      [title, subtitle, imageUrl, linkUrl, sortOrder, isActive ? 1 : 0],
     );
-    const row = await queryOne('SELECT * FROM banners WHERE id = ? LIMIT 1', [id]);
+    const row = await queryOne('SELECT * FROM banners WHERE id = ? LIMIT 1', [result.insertId]);
     return bannerDto(row);
+  } catch (err) {
+    for (const f of newFiles) await deleteUploadFile(f);
+    throw err;
   }
-
-  const [result] = await pool.query(
-    'INSERT INTO banners (title, subtitle, image_url, link_url, sort_order, is_active) VALUES (?, ?, ?, ?, ?, ?)',
-    [title, subtitle || '', imageUrl, linkUrl, sortOrder, isActive ? 1 : 0],
-  );
-  const row = await queryOne('SELECT * FROM banners WHERE id = ? LIMIT 1', [result.insertId]);
-  return bannerDto(row);
 }
 
 export async function adminToggleBanner(rawId) {

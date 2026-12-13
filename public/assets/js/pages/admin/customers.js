@@ -129,7 +129,10 @@ if (admin) {
                 <div class="table-wrap">
                   <table>
                     <thead><tr><th>Mã đơn</th><th>Ngày</th><th>Tổng tiền</th><th>Trạng thái</th></tr></thead>
-                    <tbody>${orders.map((o) => `<tr><td><a href="/admin/don-hang/${escapeHtml(o.id)}">#${escapeHtml(o.id)}</a></td><td>${formatDate(o.createdAt)}</td><td><strong>${formatVND(o.total)}</strong></td><td>${escapeHtml(o.status)}</td></tr>`).join('')}</tbody>
+                    <tbody>${orders.map((o) => {
+                      const code = o.orderCode || o.id;
+                      return `<tr><td><a href="/admin/don-hang/${escapeHtml(code)}">#${escapeHtml(code)}</a></td><td>${formatDate(o.createdAt)}</td><td><strong>${formatVND(o.total)}</strong></td><td>${escapeHtml(o.status)}</td></tr>`;
+                    }).join('')}</tbody>
                   </table>
                 </div>` : '<p class="muted">Khách hàng chưa đặt đơn nào.</p>'}
             </section>

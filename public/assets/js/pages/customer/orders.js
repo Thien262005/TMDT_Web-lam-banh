@@ -2,7 +2,6 @@
 import { initLayout } from '../../components/layout.js';
 import { confirmDialog } from '../../components/dialog.js';
 import { showToast } from '../../components/toast.js';
-import { USE_MOCK } from '../../config.js';
 import { getCurrentUser } from '../../services/auth.js';
 import { listMyOrders, lookupOrders, getOrderById, cancelOrder } from '../../services/orders.js';
 import { escapeHtml, icon, qs, getPathSegment } from '../../utils/dom.js';
@@ -79,11 +78,28 @@ async function renderOrderDetail(id) {
   qs('#orders-title').textContent = `Chi tiết đơn #${id}`;
   root.innerHTML = '<div class="skeleton" style="height:14rem"></div>';
 
+  if (!getCurrentUser()) {
+    const next = encodeURIComponent(window.location.pathname + window.location.search);
+    root.innerHTML = `
+      <div class="state-box">
+        ${icon('lock')}
+        <h2>Đăng nhập để xem chi tiết đơn #${escapeHtml(id)}</h2>
+        <p class="muted">Để bảo vệ thông tin cá nhân, chi tiết đơn hàng yêu cầu đăng nhập đúng tài khoản đặt hàng. Nếu bạn đặt đơn vãng lai, hãy dùng tính năng Tra cứu bằng mã đơn và số điện thoại.</p>
+        <div class="row" style="justify-content:center">
+          <a class="btn btn-berry" href="/dang-nhap?next=${next}">Đăng nhập</a>
+          <a class="btn btn-secondary" href="/don-hang">Tra cứu đơn khách vãng lai</a>
+        </div>
+      </div>`;
+    return;
+  }
+
   try {
     const order = await getOrderById(id);
+    const code = order.orderCode || order.id;
+    qs('#orders-title').textContent = `Chi tiết đơn #${code}`;
     qs('#orders-subtitle').textContent = `Đặt lúc ${formatDateTime(order.createdAt)}`;
 
-    const itemsHtml = order.items.map((item) => `
+    const itemsHtml = (order.items || []).map((item) => `
       <li class="row" style="justify-content:space-between;align-items:flex-start;padding-block:.75rem;border-bottom:1px solid var(--border)">
         <div class="row" style="flex:1;align-items:flex-start">
           <img src="${escapeHtml(item.image || '/assets/images/custom-cake.jpg')}" alt="${escapeHtml(item.name)}" width="64" height="80" style="width:4rem;aspect-ratio:4/5;object-fit:cover;border-radius:var(--radius-field)">
@@ -128,8 +144,8 @@ async function renderOrderDetail(id) {
 
           <aside class="card stack" style="gap:.75rem">
             <h2 style="font-size:1.25rem;margin:0">Thông tin nhận bánh</h2>
-            <div><strong>Người nhận:</strong> ${escapeHtml(order.customer.fullName)}</div>
-            <div><strong>Điện thoại:</strong> ${escapeHtml(order.customer.phone)}</div>
+            <div><strong>Người nhận:</strong> ${escapeHtml(order.customer?.fullName || '')}</div>
+            <div><strong>Điện thoại:</strong> ${escapeHtml(order.customer?.phone || '')}</div>
             <div><strong>Địa chỉ:</strong> ${escapeHtml(order.shippingAddress)}</div>
             <div><strong>Thanh toán:</strong> ${escapeHtml(PAYMENT_LABELS[order.paymentMethod] || order.paymentMethod)} (${order.paymentStatus === 'paid' ? 'Đã thanh toán' : 'Chưa thanh toán'})</div>
             ${order.note ? `<div><strong>Ghi chú:</strong> ${escapeHtml(order.note)}</div>` : ''}
@@ -142,7 +158,7 @@ async function renderOrderDetail(id) {
     if (cancelBtn) {
       cancelBtn.addEventListener('click', async () => {
         const ok = await confirmDialog({
-          title: `Huỷ đơn #${order.id}?`,
+          title: `Huỷ đơn #${code}?`,
           message: 'Bạn chắc chắn muốn huỷ đơn hàng này? Thao tác không thể hoàn tác.',
           confirmText: 'Xác nhận huỷ',
           danger: true,
@@ -150,9 +166,9 @@ async function renderOrderDetail(id) {
         if (!ok) return;
         cancelBtn.disabled = true;
         try {
-          await cancelOrder(order.id);
+          await cancelOrder(code);
           showToast('Đã huỷ đơn hàng.');
-          renderOrderDetail(order.id);
+          renderOrderDetail(code);
         } catch (error) {
           showToast(error.message, 'error');
           cancelBtn.disabled = false;
@@ -160,24 +176,27 @@ async function renderOrderDetail(id) {
       });
     }
   } catch (error) {
-    root.innerHTML = `<div class="state-box">${icon('search_off')}<h2>Không tìm thấy đơn hàng #${escapeHtml(id)}</h2><a class="btn" href="/don-hang">Về danh sách đơn</a></div>`;
+    const isAuth = error && error.status === 401;
+    root.innerHTML = `<div class="state-box">${icon(isAuth ? 'lock' : 'search_off')}<h2>${isAuth ? 'Phiên đăng nhập đã hết hạn' : `Không tìm thấy đơn hàng #${escapeHtml(id)}`}</h2><p class="muted">${isAuth ? 'Vui lòng đăng nhập lại để xem chi tiết đơn hàng.' : 'Đơn hàng không tồn tại hoặc không thuộc tài khoản hiện tại.'}</p><div class="row" style="justify-content:center"><a class="btn" href="${isAuth ? '/dang-nhap' : '/don-hang'}">${isAuth ? 'Đăng nhập' : 'Về danh sách đơn'}</a></div></div>`;
   }
 }
 
 // ---------- Chế độ 2: Danh sách đơn hàng & tra cứu (/don-hang) ----------
 let allOrders = [];
 let activeFilter = 'all';
+let lastLookupPhone = '';
 
-function renderOrderList() {
+function renderOrderList(emptyMessage = '') {
   const listEl = qs('#orders-list');
   const filtered = activeFilter === 'all' ? allOrders : allOrders.filter((o) => o.status === activeFilter);
   if (filtered.length === 0) {
-    listEl.innerHTML = `<div class="state-box">${icon('receipt_long')}<h3>Chưa có đơn hàng nào</h3><p class="muted">Các đơn bánh bạn đặt sẽ hiện ở đây.</p><a class="btn" href="/banh-kem">Đặt chiếc bánh đầu tiên</a></div>`;
+    listEl.innerHTML = `<div class="state-box">${icon('receipt_long')}<h3>${escapeHtml(emptyMessage || 'Chưa có đơn hàng nào')}</h3><p class="muted">${emptyMessage ? 'Vui lòng kiểm tra lại mã đơn và số điện thoại đặt hàng.' : 'Các đơn bánh bạn đặt sẽ hiện ở đây.'}</p><a class="btn" href="/banh-kem">Đặt chiếc bánh đầu tiên</a></div>`;
     return;
   }
 
   listEl.innerHTML = filtered.map((order) => {
     const code = order.orderCode || order.id;
+    const isGuestLookup = Boolean(order.isPublicLookup);
     return `
     <article class="order-card">
       <div class="order-card-head">
@@ -189,15 +208,17 @@ function renderOrderList() {
       </div>
       <div class="row" style="justify-content:space-between;align-items:flex-end">
         <div>
-          <p style="margin:0;font-size:.95rem">${(order.items || []).map((i) => `${escapeHtml(i.productName || i.name)} × ${i.quantity}`).join(', ')}</p>
+          <p style="margin:0;font-size:.95rem">${(order.items || []).map((i) => `${escapeHtml(i.name || i.productName)} × ${i.quantity}`).join(', ')}</p>
           <p class="muted" style="margin:.25rem 0 0;font-size:.875rem">Giao: ${escapeHtml(order.deliverySlot)}, ${formatDate(order.deliveryDate)}${order.shippingArea ? ` • ${escapeHtml(order.shippingArea)}` : ''}</p>
+          ${isGuestLookup ? `<p class="muted" style="margin:.25rem 0 0;font-size:.8125rem">SĐT: ${escapeHtml(order.phoneMasked)} • ${escapeHtml(PAYMENT_LABELS[order.paymentMethod] || order.paymentMethod)} (${order.paymentStatus === 'paid' ? 'Đã thanh toán' : 'Chưa thanh toán'})</p>` : ''}
         </div>
         <div class="row">
           <strong class="price" style="font-size:1.125rem">${formatVND(order.total)}</strong>
-          ${order.status === 'pending' && order.id ? `<button type="button" class="btn btn-secondary btn-sm" data-cancel="${escapeHtml(code)}">Huỷ đơn</button>` : ''}
-          ${order.id ? `<a class="btn btn-sm" href="/don-hang/${escapeHtml(code)}">Xem chi tiết</a>` : ''}
+          ${order.status === 'pending' ? `<button type="button" class="btn btn-secondary btn-sm" data-cancel="${escapeHtml(code)}">Huỷ đơn</button>` : ''}
+          ${!isGuestLookup ? `<a class="btn btn-sm" href="/don-hang/${escapeHtml(code)}">Xem chi tiết</a>` : ''}
         </div>
       </div>
+      ${isGuestLookup ? `<div style="margin-top:.75rem">${renderTimeline(order)}</div>` : ''}
     </article>`;
   }).join('');
 }
@@ -208,10 +229,10 @@ async function renderOrdersHome() {
     <div class="stack">
       <form class="card row" id="lookup-form" style="justify-content:space-between">
         <div class="field" style="flex:1 1 16rem;margin:0">
-          <label for="lookup-q">${USE_MOCK ? 'Tra cứu nhanh theo mã đơn hoặc số điện thoại' : 'Tra cứu đơn khách vãng lai (mã đơn và số điện thoại)'}</label>
+          <label for="lookup-q">Tra cứu đơn khách vãng lai (mã đơn và số điện thoại)</label>
           <div class="search-inline">
-            <input class="input" id="lookup-q" name="q" type="text" maxlength="30" placeholder="${USE_MOCK ? 'Ví dụ: DH260012 hoặc 0912345678' : 'Mã đơn (vd: DH260012)'}">
-            ${USE_MOCK ? '' : '<input class="input" id="lookup-phone" name="phone" type="tel" maxlength="15" placeholder="Số điện thoại đặt hàng">'}
+            <input class="input" id="lookup-q" name="q" type="text" maxlength="30" placeholder="Mã đơn (vd: DH260012)">
+            <input class="input" id="lookup-phone" name="phone" type="tel" maxlength="15" placeholder="Số điện thoại đặt hàng">
             <button class="btn btn-secondary" type="submit">${icon('search')}Tra cứu</button>
           </div>
         </div>
@@ -231,7 +252,12 @@ async function renderOrdersHome() {
     </div>`;
 
   if (user) {
-    allOrders = await listMyOrders();
+    try {
+      allOrders = await listMyOrders();
+    } catch (error) {
+      allOrders = [];
+      showToast(error.message || 'Không tải được lịch sử đơn hàng.', 'error');
+    }
   } else {
     allOrders = [];
   }
@@ -242,15 +268,22 @@ async function renderOrdersHome() {
     const q = qs('#lookup-q').value.trim();
     const phoneEl = qs('#lookup-phone');
     const phone = phoneEl ? phoneEl.value.trim() : '';
+    lastLookupPhone = phone;
     if (!q) {
       allOrders = user ? await listMyOrders() : [];
-    } else if (!USE_MOCK && !phone) {
+      renderOrderList();
+      return;
+    }
+    if (!phone) {
       showToast('Vui lòng nhập cả mã đơn và số điện thoại đặt hàng.', 'error');
       return;
-    } else {
-      allOrders = await lookupOrders(q, phone);
     }
-    renderOrderList();
+    try {
+      allOrders = await lookupOrders(q, phone);
+      renderOrderList(allOrders.length === 0 ? 'Không tìm thấy đơn hàng khớp thông tin' : '');
+    } catch (error) {
+      showToast(error.message || 'Không thể tra cứu đơn hàng lúc này.', 'error');
+    }
   });
 
   qs('.filter-tabs').addEventListener('click', (event) => {
@@ -273,9 +306,10 @@ async function renderOrdersHome() {
     });
     if (!ok) return;
     try {
-      await cancelOrder(id);
+      await cancelOrder(id, 'Khách hàng yêu cầu huỷ', lastLookupPhone);
       showToast(`Đã huỷ đơn #${id}.`);
-      allOrders = user && !qs('#lookup-q').value.trim() ? await listMyOrders() : await lookupOrders(qs('#lookup-q').value.trim());
+      const q = qs('#lookup-q').value.trim();
+      allOrders = user && !q ? await listMyOrders() : await lookupOrders(q, lastLookupPhone);
       renderOrderList();
     } catch (error) {
       showToast(error.message, 'error');

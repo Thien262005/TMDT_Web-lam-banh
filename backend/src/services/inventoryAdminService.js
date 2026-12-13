@@ -5,6 +5,7 @@ import { pool, query, queryOne, withTransaction } from '../config/db.js';
 import { HttpError } from '../utils/httpError.js';
 import { toApiId, parseId } from '../utils/ids.js';
 import { recordAudit } from '../utils/audit.js';
+import { toVnDateTimeString } from '../utils/time.js';
 
 // Map lý do giữa enum DB (inventory_movements.reason) và khoá FE (INVENTORY_REASONS)
 const REASON_DB_TO_FE = { restock: 'import', adjustment: 'audit', damaged: 'damaged', sale: 'sale', cancel_restore: 'cancel_return' };
@@ -124,7 +125,7 @@ export async function adminAdjustStock(body, actorId, req = null) {
 
     const log = {
       id: toApiId('inv', ins.insertId),
-      createdAt: new Date().toISOString().slice(0, 19).replace('T', ' '),
+      createdAt: toVnDateTimeString(),
       productId: toApiId('p', v.pid),
       productName: v.name,
       sizeId: v.variant_code,
@@ -173,7 +174,7 @@ export async function adminListInventoryLogs({ productId = '', reason = '', date
   const total = Number(countRow?.cnt ?? 0);
 
   const rows = await query(
-    `SELECT im.created_at, im.change_qty, im.stock_after, im.reason, im.note,
+    `SELECT im.id, im.created_at, im.change_qty, im.stock_after, im.reason, im.note,
             p.id AS product_id, p.name AS product_name,
             pv.variant_code, pv.size_label,
             o.order_code AS order_code,
@@ -189,8 +190,8 @@ export async function adminListInventoryLogs({ productId = '', reason = '', date
     [...params, ps, (p - 1) * ps],
   );
 
-  const items = rows.map((r, idx) => ({
-    id: toApiId('inv', idx + 1),
+  const items = rows.map((r) => ({
+    id: toApiId('inv', r.id),
     createdAt: String(r.created_at),
     productId: toApiId('p', r.product_id),
     productName: r.product_name,
@@ -205,4 +206,57 @@ export async function adminListInventoryLogs({ productId = '', reason = '', date
   }));
 
   return { items, total, page: p, pageSize: ps, totalPages: Math.max(1, Math.ceil(total / ps)) };
+}
+
+/* ---------- Hàm dùng chung: kiểm tra tồn kho giỏ hàng (cộng dồn các dòng cùng biến thể) ---------- */
+export async function checkCartStock(rawItems = []) {
+  const items = Array.isArray(rawItems) ? rawItems : [];
+  const grouped = new Map();
+
+  for (const item of items) {
+    if (!item || item.type === 'custom' || item.productId === 'custom') continue;
+    const pid = parseId('p', item.productId);
+    if (!pid) continue;
+
+    const variantCode = typeof item.sizeId === 'string' && item.sizeId.trim() ? item.sizeId.trim() : null;
+    const pv = variantCode
+      ? await queryOne(
+          `SELECT pv.id AS variant_id, pv.stock, pv.variant_code, pv.size_label, p.track_stock, p.name AS product_name
+           FROM product_variants pv
+           INNER JOIN products p ON p.id = pv.product_id
+           WHERE pv.product_id = ? AND pv.variant_code = ? AND pv.is_active = 1 LIMIT 1`,
+          [pid, variantCode],
+        )
+      : await queryOne(
+          `SELECT pv.id AS variant_id, pv.stock, pv.variant_code, pv.size_label, p.track_stock, p.name AS product_name
+           FROM product_variants pv
+           INNER JOIN products p ON p.id = pv.product_id
+           WHERE pv.product_id = ? AND pv.is_active = 1 ORDER BY pv.sort_order ASC LIMIT 1`,
+          [pid],
+        );
+
+    if (!pv || !pv.track_stock) continue;
+
+    const qty = Math.max(1, Number.parseInt(item.quantity, 10) || 1);
+    const prev = grouped.get(pv.variant_id) || {
+      productId: toApiId('p', pid),
+      productName: pv.product_name,
+      sizeId: pv.variant_code,
+      sizeLabel: pv.size_label,
+      available: Math.max(0, Number(pv.stock) || 0),
+      requested: 0,
+      keys: [],
+    };
+    prev.requested += qty;
+    if (item.key) prev.keys.push(String(item.key));
+    grouped.set(pv.variant_id, prev);
+  }
+
+  const shortages = [];
+  for (const entry of grouped.values()) {
+    if (entry.requested > entry.available) {
+      shortages.push(entry);
+    }
+  }
+  return { ok: shortages.length === 0, shortages };
 }

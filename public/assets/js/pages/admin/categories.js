@@ -5,7 +5,7 @@ import { showToast } from '../../components/toast.js';
 import { adminListCategories, adminSaveCategory, adminToggleCategory, adminDeleteCategory } from '../../services/products.js';
 import { escapeHtml, icon, qs } from '../../utils/dom.js';
 import { slugify } from '../../utils/format.js';
-import { readResizedImage, renderPreviewImage } from '../../utils/image.js';
+import { uploadAdminImage, renderPreviewImage } from '../../utils/image.js';
 import { bindTableActions, openDialogWithFocus } from '../../utils/table-actions.js';
 import { validateRequired, validateForm, attachLiveValidation, clearFormErrors } from '../../utils/validate.js';
 
@@ -84,21 +84,46 @@ if (admin) {
     if (!form.elements.id.value) form.elements.slug.value = slugify(form.elements.name.value);
   });
 
+  let isUploadingImage = false;
   qs('#cf-image-file').addEventListener('change', async (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
+    const prevSrc = qs('#cf-image-val').value;
+    const submitBtn = form.querySelector('button[type="submit"]');
+    const localPreviewUrl = typeof URL !== 'undefined' && URL.createObjectURL ? URL.createObjectURL(file) : '';
+    isUploadingImage = true;
+    e.target.disabled = true;
+    if (submitBtn) submitBtn.disabled = true;
+    if (localPreviewUrl) renderPreviewImage(previewBox, localPreviewUrl, 'Đang tải ảnh lên...');
     try {
-      const dataUrl = await readResizedImage(file, 600, 1024 * 1024);
-      qs('#cf-image-val').value = dataUrl;
-      renderPreviewImage(previewBox, dataUrl, 'Ảnh danh mục vừa tải');
+      const imageUrl = await uploadAdminImage(file, {
+        maxWidth: 600,
+        maxMockBytes: 1024 * 1024,
+        maxUploadBytes: 2 * 1024 * 1024,
+        onProgress: (msg) => { previewBox.setAttribute('title', msg); },
+      });
+      qs('#cf-image-val').value = imageUrl;
+      renderPreviewImage(previewBox, imageUrl, 'Ảnh danh mục vừa tải');
+      showToast('Đã tải ảnh danh mục thành công.');
     } catch (error) {
       e.target.value = '';
+      qs('#cf-image-val').value = prevSrc;
+      renderPreviewImage(previewBox, prevSrc, 'Ảnh danh mục');
       showToast(error.message, 'error');
+    } finally {
+      if (localPreviewUrl && URL.revokeObjectURL) URL.revokeObjectURL(localPreviewUrl);
+      isUploadingImage = false;
+      e.target.disabled = false;
+      if (submitBtn) submitBtn.disabled = false;
     }
   });
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (isUploadingImage) {
+      showToast('Ảnh đang được tải lên, vui lòng đợi trong giây lát.', 'info');
+      return;
+    }
     formAlert.hidden = true;
     if (!validateForm(form, rules)) return;
     try {

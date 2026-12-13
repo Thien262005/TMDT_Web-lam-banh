@@ -1,6 +1,7 @@
 // Test tích hợp cho phần Người D (Thống kê + AI Customer + AI Admin + Settings/VietQR).
 // Chạy trên MySQL THẬT đã nạp seed (database/01_schema.sql -> 02_seed.sql -> 03_views.sql):
 //   npm run test:nguoi-d
+import './_testEnv.js';
 import { before, after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -326,5 +327,174 @@ describe('4. API Cài đặt cửa hàng & VietQR (/api/settings/public, /api/pu
     assert.equal(pub.data.shopName, 'Tiệm Bánh Mây Test');
     assert.equal(pub.data.bank.bankId, 'TCB');
     assert.equal(pub.data.internalNote, undefined);
+  });
+});
+
+describe('5. Lịch sử phiên chat AI (/api/chat/customer/sessions & /api/chat/admin/sessions)', () => {
+  let adminToken;
+  let managerToken;
+  let customerToken;
+
+  before(async () => {
+    adminToken = await tokenOf('admin@bakery.vn', 'Admin@123');
+    managerToken = await tokenOf('quanly@bakery.vn', 'Staff@123');
+    customerToken = await tokenOf('khach@bakery.vn', 'Khach@123');
+  });
+
+  it('khách chưa đăng nhập gọi /chat/customer/sessions bị 401; đã đăng nhập gom nhiều tin vào cùng sessionId, đọc lại và xoá được', async () => {
+    assert.equal((await call('GET', '/api/chat/customer/sessions')).status, 401);
+
+    const turn1 = await call('POST', '/api/chat/customer', {
+      token: customerToken,
+      body: { message: 'Gợi ý bánh sinh nhật dưới 500k' },
+    });
+    assert.equal(turn1.status, 200);
+    assert.ok(turn1.data.sessionId);
+
+    const turn2 = await call('POST', '/api/chat/customer', {
+      token: customerToken,
+      body: { message: 'Phí giao hàng bao nhiêu?', sessionId: turn1.data.sessionId },
+    });
+    assert.equal(turn2.status, 200);
+    assert.equal(turn2.data.sessionId, turn1.data.sessionId);
+
+    const listRes = await call('GET', '/api/chat/customer/sessions', { token: customerToken });
+    assert.equal(listRes.status, 200);
+    const found = listRes.data.items.find((s) => s.id === turn1.data.sessionId);
+    assert.ok(found, 'Phiên chat phải xuất hiện trong danh sách');
+    assert.equal(found.messageCount, 4);
+
+    const detailRes = await call('GET', `/api/chat/customer/sessions/${turn1.data.sessionId}`, { token: customerToken });
+    assert.equal(detailRes.status, 200);
+    assert.equal(detailRes.data.messages.length, 4);
+    assert.equal(detailRes.data.messages[0].role, 'user');
+    assert.equal(detailRes.data.messages[1].role, 'assistant');
+
+    // Tài khoản khác không đọc hay xoá được phiên của khách này -> 404
+    const otherRead = await call('GET', `/api/chat/customer/sessions/${turn1.data.sessionId}`, { token: adminToken });
+    assert.equal(otherRead.status, 404);
+    const otherDel = await call('DELETE', `/api/chat/customer/sessions/${turn1.data.sessionId}`, { token: adminToken });
+    assert.equal(otherDel.status, 404);
+
+    // Chủ phiên xoá thành công
+    const delRes = await call('DELETE', `/api/chat/customer/sessions/${turn1.data.sessionId}`, { token: customerToken });
+    assert.equal(delRes.status, 200);
+    assert.equal((await call('GET', `/api/chat/customer/sessions/${turn1.data.sessionId}`, { token: customerToken })).status, 404);
+  });
+
+  it('admin lưu và tải lại phiên chat kèm bảng số liệu; nhân sự khác không xem trộm được phiên của admin', async () => {
+    const turn = await call('POST', '/api/chat/admin', {
+      token: adminToken,
+      body: { question: 'Sản phẩm nào sắp hết hàng?' },
+    });
+    assert.equal(turn.status, 200);
+    assert.ok(turn.data.sessionId);
+
+    const listRes = await call('GET', '/api/chat/admin/sessions', { token: adminToken });
+    assert.equal(listRes.status, 200);
+    assert.ok(listRes.data.items.some((s) => s.id === turn.data.sessionId));
+
+    const detailRes = await call('GET', `/api/chat/admin/sessions/${turn.data.sessionId}`, { token: adminToken });
+    assert.equal(detailRes.status, 200);
+    assert.equal(detailRes.data.messages.length, 2);
+    assert.ok(detailRes.data.messages[1].table, 'Metadata table phải được lưu và trả lại khi mở lịch sử');
+
+    // Quản lý khác (dù có quyền ai.use) cũng không xem được lịch sử chat của admin
+    const crossRead = await call('GET', `/api/chat/admin/sessions/${turn.data.sessionId}`, { token: managerToken });
+    assert.equal(crossRead.status, 404);
+
+    // Khách không gọi được /chat/admin/sessions -> 403
+    const custAttempt = await call('GET', '/api/chat/admin/sessions', { token: customerToken });
+    assert.equal(custAttempt.status, 403);
+  });
+
+  it('bảo vệ phiên chat: mã khó đoán, B không đọc/xoá/ghi vào phiên của A, khách ẩn danh không đọc phiên của user, giới hạn tin nhắn & độ dài', async () => {
+    // 1. Tạo phiên chat của khách A (khach@bakery.vn)
+    const a1 = await call('POST', '/api/chat/customer', {
+      token: customerToken,
+      body: { message: 'Bánh dâu tây bao nhiêu tiền?' },
+    });
+    assert.equal(a1.status, 200);
+    const sidA = a1.data.sessionId;
+    assert.match(sidA, /^cs_[A-Za-z0-9_-]{32,}$/, `sessionId phải khó đoán (>=32 ký tự), nhận: ${sidA}`);
+
+    // 2. Đoán mã tuần tự cs1 -> bị từ chối 404
+    assert.equal((await call('GET', '/api/chat/customer/sessions/cs1', { token: customerToken })).status, 404);
+    assert.equal((await call('POST', '/api/chat/customer', { token: customerToken, body: { message: 'Đoán mã', sessionId: 'cs1' } })).status, 404);
+
+    // 3. Tài khoản B (manager) không đọc, không xoá, không ghi tiếp vào phiên của A -> 404
+    assert.equal((await call('GET', `/api/chat/customer/sessions/${sidA}`, { token: managerToken })).status, 404);
+    assert.equal((await call('DELETE', `/api/chat/customer/sessions/${sidA}`, { token: managerToken })).status, 404);
+    const writeB = await call('POST', '/api/chat/customer', {
+      token: managerToken,
+      body: { message: 'Ghi trộm vào phiên A', sessionId: sidA },
+    });
+    assert.equal(writeB.status, 404);
+
+    // 4. Khách ẩn danh (không token) không đọc và không ghi vào phiên đã gắn user A -> 404
+    assert.equal((await call('GET', `/api/chat/customer/sessions/${sidA}`)).status, 404);
+    const guestWriteA = await call('POST', '/api/chat/customer', {
+      body: { message: 'Ẩn danh ghi vào phiên A', sessionId: sidA },
+    });
+    assert.equal(guestWriteA.status, 404);
+
+    // 5. Phiên của khách vãng lai: không liệt kê được (401), dùng đúng mã thì đọc & ghi tiếp được, mã sai -> 404
+    const g1 = await call('POST', '/api/chat/customer', { body: { message: 'Cho mình xem bánh lạnh' } });
+    assert.equal(g1.status, 200);
+    const sidGuest = g1.data.sessionId;
+    assert.match(sidGuest, /^cs_[A-Za-z0-9_-]{32,}$/);
+
+    const gRead = await call('GET', `/api/chat/customer/sessions/${sidGuest}`);
+    assert.equal(gRead.status, 200);
+    assert.equal(gRead.data.messages.length, 2);
+
+    const g2 = await call('POST', '/api/chat/customer', { body: { message: 'Còn hàng không?', sessionId: sidGuest } });
+    assert.equal(g2.status, 200);
+    assert.equal(g2.data.sessionId, sidGuest);
+
+    assert.equal((await call('GET', '/api/chat/customer/sessions/cs_khongtontai123456789012345678901234')).status, 404);
+
+    // 6. Admin B (manager có ai.use) không thể ghi tiếp vào phiên admin của A -> 404
+    const admA = await call('POST', '/api/chat/admin', {
+      token: adminToken,
+      body: { question: 'Sản phẩm nào sắp hết hàng?' },
+    });
+    assert.equal(admA.status, 200);
+    const sidAdmA = admA.data.sessionId;
+    assert.match(sidAdmA, /^cs_[A-Za-z0-9_-]{32,}$/);
+
+    const admWriteB = await call('POST', '/api/chat/admin', {
+      token: managerToken,
+      body: { question: 'Doanh thu tuần này?', sessionId: sidAdmA },
+    });
+    assert.equal(admWriteB.status, 404);
+
+    // 7. Giới hạn độ dài tin nhắn (> 500 ký tự -> 400)
+    const tooLong = await call('POST', '/api/chat/customer', {
+      token: customerToken,
+      body: { message: 'a'.repeat(501) },
+    });
+    assert.equal(tooLong.status, 400);
+
+    // 8. Giới hạn số tin nhắn tối đa mỗi phiên (60 tin) -> 400 CHAT_SESSION_LIMIT
+    const dbSessions = await query('SELECT id FROM chat_sessions ORDER BY id DESC LIMIT 1');
+    const latestSidNum = dbSessions[0].id;
+    // Chèn giả lập đủ 60 tin vào phiên của admA để kiểm tra ngưỡng
+    const admRow = await query("SELECT id FROM chat_sessions WHERE scope = 'admin' ORDER BY id DESC LIMIT 1");
+    const targetAdminDbId = admRow[0].id;
+    const curCnt = Number((await query('SELECT COUNT(*) AS cnt FROM chat_messages WHERE session_id = ?', [targetAdminDbId]))[0].cnt);
+    for (let i = curCnt; i < 60; i++) {
+      await query(
+        "INSERT INTO chat_messages (session_id, sender, content) VALUES (?, 'user', ?)",
+        [targetAdminDbId, `tin nhắn test ${i}`],
+      );
+    }
+    const overLimit = await call('POST', '/api/chat/admin', {
+      token: adminToken,
+      body: { question: 'Hỏi vượt giới hạn phiên', sessionId: sidAdmA },
+    });
+    assert.equal(overLimit.status, 400);
+    assert.equal(overLimit.data.code, 'CHAT_SESSION_LIMIT');
+    assert.ok(latestSidNum > 0);
   });
 });

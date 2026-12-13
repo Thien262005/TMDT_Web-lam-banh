@@ -11,6 +11,12 @@ import { parseId, toApiId } from '../utils/ids.js';
 import { escapeLike, removeAccents, sqlNoD } from '../utils/text.js';
 import { assertValid, cleanText, isPlainObject, requiredText } from '../utils/validate.js';
 import { generateGemini } from './aiService.js';
+import { toVnDateString, getVnYearMonth } from '../utils/time.js';
+import {
+  resolveOwnedOrNewSession,
+  assertSessionMessageLimit,
+  MAX_STORED_REPLY_LENGTH,
+} from './chatHistoryService.js';
 
 function formatVnd(amount) {
   return `${Math.round(Number(amount) || 0).toLocaleString('vi-VN')} ₫`;
@@ -49,8 +55,7 @@ function detectSecurityOrMutationBlock(text) {
 }
 
 function getCurrentYearMonth() {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  return getVnYearMonth().ym;
 }
 
 function getPrevYearMonth(ym) {
@@ -261,13 +266,12 @@ async function execIntent(classified, question, user) {
 
     if (tokens.length > 0 && !removeAccents(question).includes('sap het') && !removeAccents(question).includes('het hang')) {
       const likes = tokens.slice(0, 3).map((t) => `%${escapeLike(t)}%`);
-      const conds = likes.map(() => `${sqlNoD('p.name')} LIKE ?`).join(' OR ');
-      const prodRows = await query(
-        `SELECT p.name, p.track_stock, p.low_stock_threshold, pv.size_label, pv.stock
-         FROM products p
-         LEFT JOIN product_variants pv ON pv.product_id = p.id AND pv.is_active = 1
-         WHERE p.is_active = 1 AND (${conds})
-         ORDER BY p.id, pv.sort_order`,
+      const conds = likes.map(() => `${sqlNoD('product_name')} LIKE ?`).join(' OR ');
+      const prodRows = await aiQuery(
+        `SELECT product_name AS name, track_stock, low_stock_threshold, size_label, stock
+         FROM v_product_stock
+         WHERE (${conds})
+         ORDER BY product_id, sort_order`,
         likes,
       );
       if (prodRows.length > 0) {
@@ -331,7 +335,7 @@ async function execIntent(classified, question, user) {
         : 'Hôm nay chưa ghi nhận đơn hàng hoàn thành và đã thanh toán nào.',
       table: {
         headers: ['Ngày', 'Đơn hoàn thành (đã TT)', 'Doanh thu', 'Trung bình/đơn'],
-        rows: [[String(row?.order_date || new Date().toISOString().slice(0, 10)), String(cnt), formatVnd(rev), formatVnd(row?.avg_order_value ?? 0)]],
+        rows: [[String(row?.order_date || toVnDateString()), String(cnt), formatVnd(rev), formatVnd(row?.avg_order_value ?? 0)]],
       },
       relatedData: { completedOrderCount: cnt, netRevenue: rev },
     };
@@ -572,10 +576,10 @@ async function execIntent(classified, question, user) {
 
   if (intent === 'coupon_performance') {
     if (!hasPerm(user, 'marketing.manage')) return denyTopic('mã giảm giá và khuyến mãi', intent);
-    const rows = await query(
+    const rows = await aiQuery(
       `SELECT code, type, value, min_order, usage_limit, used_count, is_active, expires_at
-       FROM coupons
-       ORDER BY used_count DESC, id ASC`,
+       FROM v_coupon_performance
+       ORDER BY used_count DESC, coupon_id ASC`,
     );
     const activeCnt = rows.filter((c) => c.is_active).length;
     const top = rows[0];
@@ -643,7 +647,7 @@ async function execIntent(classified, question, user) {
     related.pendingOrders = pending;
   }
   if (hasPerm(user, 'products.manage')) {
-    const row = await queryOne('SELECT COUNT(*) AS cnt FROM products WHERE is_active = 1');
+    const row = await aiQueryOne('SELECT COUNT(DISTINCT product_id) AS cnt FROM v_product_stock');
     const activeProducts = Number(row?.cnt ?? 0);
     summaryRows.push(['Số mẫu bánh đang bán', String(activeProducts)]);
     related.activeProducts = activeProducts;
@@ -672,21 +676,7 @@ async function execIntent(classified, question, user) {
 }
 
 async function ensureAdminSession(rawSessionId, userId) {
-  if (rawSessionId !== undefined && rawSessionId !== null && String(rawSessionId).trim() !== '') {
-    const sid = parseId('cs', rawSessionId);
-    if (sid) {
-      const existing = await queryOne(
-        'SELECT id, user_id, scope FROM chat_sessions WHERE id = ? AND scope = ? AND user_id = ? LIMIT 1',
-        [sid, 'admin', userId],
-      );
-      if (existing) return existing.id;
-    }
-  }
-  const [res] = await pool.query(
-    'INSERT INTO chat_sessions (user_id, scope) VALUES (?, ?)',
-    [userId, 'admin'],
-  );
-  return res.insertId;
+  return resolveOwnedOrNewSession(rawSessionId, userId, 'admin');
 }
 
 export async function handleAdminChat(body, user) {
@@ -700,7 +690,8 @@ export async function handleAdminChat(body, user) {
     question: requiredText(question, 'câu hỏi', 500),
   });
 
-  const sessionId = await ensureAdminSession(body.sessionId, user.id);
+  const { id: sessionId, token: sessionToken } = await ensureAdminSession(body.sessionId, user.id);
+  await assertSessionMessageLimit(sessionId);
 
   await pool.query(
     'INSERT INTO chat_messages (session_id, sender, content) VALUES (?, ?, ?)',
@@ -715,7 +706,7 @@ export async function handleAdminChat(body, user) {
       [sessionId, 'assistant', blockedMsg, JSON.stringify({ blocked: true })],
     );
     return {
-      sessionId: toApiId('cs', sessionId),
+      sessionId: sessionToken,
       reply: blockedMsg,
       denied: true,
       intent: 'blocked',
@@ -743,6 +734,8 @@ export async function handleAdminChat(body, user) {
 
   let reply = result.fallbackReply || result.reply || '';
   let usedAi = false;
+  let aiStatus = 'ok';
+  let aiNotice = null;
 
   if (!result.denied) {
     const aiRes = await generateGemini({
@@ -768,6 +761,12 @@ export async function handleAdminChat(body, user) {
     if (aiRes.ok && aiRes.text) {
       reply = cleanText(aiRes.text);
       usedAi = true;
+      aiStatus = 'ok';
+    } else {
+      aiStatus = aiRes.reason || 'AI_PROVIDER_ERROR';
+      aiNotice = aiStatus === 'AI_NOT_CONFIGURED'
+        ? 'Đang hiển thị phân tích trực tiếp từ CSDL (chưa cấu hình khoá AI_API_KEY).'
+        : 'Nhà cung cấp AI đang tạm bận, đã chuyển sang phân tích trực tiếp từ CSDL.';
     }
   }
 
@@ -776,23 +775,30 @@ export async function handleAdminChat(body, user) {
     month: result.month || null,
     denied: Boolean(result.denied),
     usedAi,
+    aiStatus,
+    aiNotice: aiNotice || null,
+    table: result.table || null,
+    chart: result.chart || null,
     relatedData: result.relatedData || {},
   };
 
+  const storedReply = String(reply || '').slice(0, MAX_STORED_REPLY_LENGTH);
   await pool.query(
     'INSERT INTO chat_messages (session_id, sender, content, metadata_json) VALUES (?, ?, ?, ?)',
-    [sessionId, 'assistant', reply, JSON.stringify(metadata)],
+    [sessionId, 'assistant', storedReply, JSON.stringify(metadata)],
   );
   await pool.query('UPDATE chat_sessions SET updated_at = NOW() WHERE id = ?', [sessionId]);
 
   const response = {
-    sessionId: toApiId('cs', sessionId),
-    reply,
+    sessionId: sessionToken,
+    reply: storedReply,
     intent: result.intent,
     denied: Boolean(result.denied),
     relatedData: result.relatedData || {},
     usedAi,
+    aiStatus,
   };
+  if (aiNotice) response.aiNotice = aiNotice;
   if (result.table) response.table = result.table;
   if (result.chart) response.chart = result.chart;
   return response;

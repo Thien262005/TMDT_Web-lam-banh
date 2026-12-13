@@ -4,8 +4,9 @@ import { confirmDialog } from '../../components/dialog.js';
 import { showToast } from '../../components/toast.js';
 import { requireAuth, getCurrentUser, updateProfile, changePassword, saveAddresses, logout } from '../../services/auth.js';
 import { isStaffRole, getDefaultAdminPath } from '../../services/roles.js';
-import { newId } from '../../mocks/db.js';
 import { escapeHtml, icon, qs, qsa } from '../../utils/dom.js';
+
+const makeAddressId = () => `addr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 import { validateName, validatePhone, validatePassword, validateRequired, validateForm, attachLiveValidation } from '../../utils/validate.js';
 
 initLayout();
@@ -149,7 +150,7 @@ if (user) {
     if (!validateForm(addrForm, addrRules)) return;
     const list = (getCurrentUser() || user).addresses || [];
     const item = {
-      id: newId('addr_'),
+      id: makeAddressId(),
       label: addrForm.elements.label.value.trim(),
       fullName: addrForm.elements.fullName.value.trim(),
       phone: addrForm.elements.phone.value.trim(),

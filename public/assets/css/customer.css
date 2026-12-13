@@ -5,10 +5,17 @@
 .topbar p { margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.375rem; line-height: 1.4; }
 .site-header { position: sticky; top: 0; z-index: 40; background: rgb(255 248 236 / 0.96); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
 .header-inner { display: flex; align-items: center; flex-wrap: nowrap; gap: var(--space-2); padding-block: var(--space-2); min-height: var(--header-h); }
-.brand { display: inline-flex; align-items: center; gap: var(--space-2); flex-shrink: 0; white-space: nowrap; text-decoration: none; color: var(--cocoa-900); }
+.brand { display: inline-flex; align-items: center; gap: var(--space-2); flex-shrink: 1; min-width: 0; white-space: nowrap; text-decoration: none; color: var(--cocoa-900); }
 .brand:hover { color: var(--cocoa-900); }
 .brand-mark { display: grid; place-items: center; width: 2.35rem; height: 2.35rem; flex-shrink: 0; border-radius: 50%; background: var(--caramel-600); color: var(--white); }
-.brand-name { font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; line-height: 1.25; white-space: nowrap; }
+.brand-name { font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 30rem) {
+  .header-inner { gap: 0.25rem; }
+  .brand { gap: 0.375rem; }
+  .brand-mark { width: 2rem; height: 2rem; }
+  .brand-name { font-size: 1.0625rem; }
+  .header-actions { gap: 0; }
+}
 .main-nav { display: none; align-items: center; flex-wrap: nowrap; margin-inline: auto; gap: 0.25rem; }
 .main-nav a { padding: 0 0.65rem; border-radius: var(--radius-pill); color: var(--cocoa-900); text-decoration: none; font-weight: 700; font-size: 0.875rem; min-height: 2.5rem; display: inline-flex; align-items: center; white-space: nowrap; flex-shrink: 0; transition: background-color var(--ease); }
 .main-nav a:hover { background: var(--cream-100); }
@@ -60,7 +67,7 @@
 @media (min-width: 40rem) { .footer-grid { grid-template-columns: 1fr 1fr; } }
 @media (min-width: 64rem) { .footer-grid { grid-template-columns: 1.4fr 1fr 1fr 1.2fr; } }
 .footer-grid h2 { font-size: var(--fs-lg); color: var(--cream-50); }
-.footer-grid li a { display: inline-flex; align-items: center; min-height: 2.25rem; font-size: var(--fs-sm); }
+.footer-grid li a { display: inline-flex; align-items: center; min-height: 2.75rem; font-size: var(--fs-sm); }
 .footer-contact li { display: flex; gap: var(--space-2); font-size: var(--fs-sm); margin-bottom: var(--space-2); }
 .footer-bottom { border-top: 1px solid var(--cocoa-600); }
 .footer-bottom .container { display: flex; flex-direction: column; gap: var(--space-2); padding-block: var(--space-4); font-size: 0.8125rem; }
@@ -200,10 +207,11 @@
 .promo-list { display: grid; gap: var(--space-3); align-content: start; }
 /* Thẻ mã giảm giá dạng vé gọn, không viền đứt */
 .coupon {
-  display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4);
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4);
   background: var(--surface); border: 1px solid var(--border); border-left: 5px solid var(--caramel-600);
   border-radius: var(--radius-field); box-shadow: var(--shadow-box);
 }
+.coupon > div { flex: 1 1 10.5rem; min-width: 0; }
 .coupon-code { font-family: var(--font-display); font-weight: 800; font-size: var(--fs-lg); color: var(--caramel-700); letter-spacing: 0.02em; }
 .coupon p { margin: 0; font-size: var(--fs-sm); color: var(--text-muted); }
 .coupon .btn { margin-left: auto; flex-shrink: 0; }
@@ -338,7 +346,7 @@
 .cart-item-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-3); }
 .custom-spec { margin-top: var(--space-2); padding: var(--space-3); border-radius: var(--radius-field); background: var(--surface-soft); font-size: var(--fs-sm); display: grid; gap: 0.25rem; }
 .coupon-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
-.coupon-chip { padding: 0.25rem 0.75rem; min-height: 2.25rem; border: 1px solid var(--caramel-600); border-radius: var(--radius-pill); background: var(--cream-50); color: var(--caramel-700); font-size: var(--fs-sm); font-weight: 600; }
+.coupon-chip { padding: 0.25rem 0.75rem; min-height: 2.75rem; border: 1px solid var(--caramel-600); border-radius: var(--radius-pill); background: var(--cream-50); color: var(--caramel-700); font-size: var(--fs-sm); font-weight: 600; }
 .coupon-chip:hover { background: var(--cream-100); }
 
 /* ===== Tài khoản & xác thực ===== */
@@ -368,6 +376,12 @@
 .vietqr-box { text-align: center; padding: var(--space-4); background: var(--cream-50); border: 1px solid var(--border); border-radius: var(--radius-card); }
 .vietqr-box img { margin-inline: auto; width: 16rem; max-width: 100%; border-radius: var(--radius-field); border: 1px solid var(--border); background: var(--white); }
 .countdown { font-family: var(--font-display); font-size: 1.5rem; font-weight: 700; color: var(--berry-600); }
+#vietqr-dialog .dialog-actions { flex-wrap: nowrap; justify-content: stretch; gap: var(--space-3); }
+#vietqr-dialog .dialog-actions .btn { flex: 1 1 0; padding-inline: var(--space-3); white-space: nowrap; }
+@media (max-width: 27.5rem) {
+  #vietqr-dialog .dialog-actions { flex-wrap: wrap; }
+  #vietqr-dialog .dialog-actions .btn { flex: 1 1 100%; }
+}
 
 /* ===== Đơn hàng & timeline ===== */
 .order-card { padding: var(--space-4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: var(--shadow-box); display: grid; gap: var(--space-3); }
@@ -406,10 +420,46 @@
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: var(--shadow-lift);
 }
 .chat-panel[hidden] { display: none; }
-.chat-head { display: flex; align-items: center; justify-content: space-between; padding: var(--space-3) var(--space-4); background: var(--cocoa-900); color: var(--cream-50); }
-.chat-head .icon-btn { color: var(--cream-50); width: 2.25rem; height: 2.25rem; }
-.chat-head .icon-btn:hover { background: var(--cocoa-700); color: var(--white); }
-.chat-messages { flex: 1; overflow-y: auto; padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-3); background: var(--cream-50); }
+.chat-head { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: var(--space-3) var(--space-4); background: var(--cocoa-900); color: var(--cream-50); }
+.chat-head .icon-btn { color: var(--cream-50); width: 2.35rem; height: 2.35rem; }
+.chat-head .icon-btn:hover, .chat-head .icon-btn.is-active { background: var(--cocoa-700); color: var(--white); }
+.chat-body-wrap { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.chat-messages { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-3); background: var(--cream-50); }
+.chat-history-drawer {
+  position: absolute; inset: 0; z-index: 5;
+  display: flex; flex-direction: column;
+  background: var(--surface);
+}
+.chat-history-drawer[hidden] { display: none; }
+.chat-history-head {
+  flex-shrink: 0;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-soft);
+}
+.chat-history-head strong { display: inline-flex; align-items: center; gap: 0.375rem; font-size: var(--fs-sm); }
+.chat-history-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: var(--space-2); display: flex; flex-direction: column; gap: var(--space-1); }
+.chat-history-item {
+  display: flex; align-items: center; gap: var(--space-1);
+  border: 1px solid var(--border); border-radius: var(--radius-field);
+  background: var(--surface); transition: border-color 150ms, background 150ms;
+}
+.chat-history-item:hover { border-color: var(--primary); background: var(--cream-50); }
+.chat-history-item.is-active { border-color: var(--caramel-600); background: var(--surface-soft); }
+.chat-history-pick {
+  flex: 1 1 auto; min-width: 0; text-align: left;
+  padding: var(--space-2) var(--space-3);
+  border: 0; background: transparent; color: var(--text); cursor: pointer;
+}
+.chat-history-title { display: block; font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-history-meta { display: block; font-size: 0.75rem; color: var(--muted); margin-top: 0.125rem; }
+.chat-history-del { flex-shrink: 0; width: 2.25rem; height: 2.25rem; color: var(--muted); margin-right: 0.25rem; }
+.chat-history-del:hover { color: var(--danger); }
+.chat-history-empty {
+  margin: auto; text-align: center; padding: var(--space-6) var(--space-4);
+  color: var(--muted); font-size: var(--fs-sm);
+}
 .chat-msg { display: flex; }
 .chat-msg.is-user { justify-content: flex-end; }
 .chat-bubble { max-width: 85%; padding: var(--space-2) var(--space-3); border-radius: var(--radius-field); font-size: var(--fs-sm); background: var(--surface); border: 1px solid var(--border); }
@@ -418,13 +468,59 @@
 .chat-product-mini:hover { border-color: var(--primary); }
 .chat-product-mini img, .chat-product-mini .img-placeholder { width: 2.75rem; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 0.375rem; flex-shrink: 0; }
 .chat-product-mini strong { display: block; font-size: 0.8125rem; line-height: 1.2; }
-.chat-suggestions { display: flex; gap: var(--space-1); overflow-x: auto; padding: var(--space-2) var(--space-3); border-top: 1px solid var(--border); background: var(--surface); }
-.chat-suggestions button { flex-shrink: 0; min-height: 2rem; padding: 0 var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface-soft); color: var(--text); font-size: 0.75rem; font-weight: 600; }
-.chat-suggestions button:hover { border-color: var(--primary); }
-.chat-form { display: flex; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-top: 1px solid var(--border); background: var(--surface); }
-.chat-form .input { min-height: 2.5rem; }
+.chat-suggestions {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  scrollbar-width: thin;
+  scrollbar-color: var(--caramel-500) transparent;
+}
+.chat-suggestions::-webkit-scrollbar { height: 5px; }
+.chat-suggestions::-webkit-scrollbar-track { background: transparent; }
+.chat-suggestions::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: var(--radius-pill); }
+.chat-suggestions button {
+  flex-shrink: 0;
+  white-space: nowrap;
+  min-height: 2.25rem;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-soft);
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.chat-suggestions button:hover { border-color: var(--primary); background: var(--cream-100); }
+.chat-form { flex-shrink: 0; display: flex; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-top: 1px solid var(--border); background: var(--surface); }
+.chat-form .input { min-height: 2.75rem; }
 .typing-dots { display: inline-flex; gap: 4px; align-items: center; padding-block: 0.5rem; }
 .typing-dots span { width: 6px; height: 6px; border-radius: 50%; background: var(--cocoa-600); animation: dot-bounce 1s infinite; }
 .typing-dots span:nth-child(2) { animation-delay: 0.15s; }
 .typing-dots span:nth-child(3) { animation-delay: 0.3s; }
 @keyframes dot-bounce { 0%, 80%, 100% { opacity: 0.3; } 40% { opacity: 1; } }
+
+/* Bảo vệ chống tràn ngang ở mọi bố cục lưới trên màn hình nhỏ (360px / 390px / 768px) */
+.hero-grid > *,
+.promo-grid > *,
+.catalog-layout > *,
+.product-detail > *,
+.reviews-layout > *,
+.studio-layout > *,
+.cart-layout > *,
+.account-layout > *,
+.checkout-layout > * {
+  min-width: 0;
+}
+@media (max-width: 30rem) {
+  .chat-panel { right: 0.75rem; width: calc(100vw - 1.5rem); bottom: 4.5rem; }
+  .chat-fab { right: 0.75rem; bottom: 0.75rem; }
+  .card { padding: var(--space-4); }
+  .cake-stage { min-height: 13.5rem; padding: var(--space-4) var(--space-3); }
+}

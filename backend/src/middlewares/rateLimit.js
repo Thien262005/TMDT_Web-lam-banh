@@ -60,3 +60,8 @@ export const orderLookupLimiter = make({
   windowMs: 15 * 60 * 1000, limit: 10,
   message: 'Bạn tra cứu đơn hàng quá nhiều lần. Vui lòng thử lại sau 15 phút.',
 });
+// Polling trạng thái thanh toán công khai theo mã tham chiếu khó đoán
+export const paymentStatusLimiter = make({
+  windowMs: 60 * 1000, limit: 60,
+  message: 'Bạn kiểm tra trạng thái thanh toán quá nhanh. Vui lòng chờ giây lát.',
+});

@@ -1,12 +1,22 @@
-// ai-chat.js – trợ lý AI phân tích kinh doanh cho admin (kèm bảng số liệu và biểu đồ Canvas nhỏ)
+// ai-chat.js – trợ lý AI phân tích kinh doanh cho admin (kèm bảng số liệu, biểu đồ Canvas và lịch sử chat MySQL)
 import { initAdminLayout } from '../../components/admin-layout.js';
 import { drawBarChart } from '../../components/charts.js';
-import { askAdminAssistant } from '../../services/chat.js';
+import { showToast } from '../../components/toast.js';
+import {
+  askAdminAssistant,
+  listAdminChatSessions,
+  getAdminChatSession,
+  deleteAdminChatSession,
+  formatChatText,
+} from '../../services/chat.js';
 import { hasPermission } from '../../services/roles.js';
-import { escapeHtml, qs } from '../../utils/dom.js';
+import { escapeHtml, icon, qs } from '../../utils/dom.js';
+import { formatDateTime } from '../../utils/format.js';
 import { readStorage, writeStorage } from '../../utils/storage.js';
 
 const STORAGE_KEY = 'tbm_admin_chat';
+const SESSION_ID_KEY = 'tbm_admin_chat_sid';
+
 const SUGGESTIONS = [
   { text: 'Sản phẩm nào sắp hết hàng?', perm: 'inventory.view' },
   { text: 'Tồn kho croissant còn bao nhiêu?', perm: 'inventory.view' },
@@ -26,14 +36,24 @@ const admin = initAdminLayout('Trợ lý AI');
 if (admin) {
   let history = readStorage(STORAGE_KEY, [WELCOME]);
   if (!Array.isArray(history) || history.length === 0) history = [WELCOME];
+  let activeSessionId = readStorage(SESSION_ID_KEY, null);
+  let drawerOpen = false;
 
   const logEl = qs('#admin-chat-log');
   const inputEl = qs('#admin-chat-input');
+  const historyBtn = qs('#admin-chat-history-btn');
+  const historyDrawer = qs('#admin-chat-history');
+  const historyListEl = qs('#admin-chat-history-list');
 
   const allowedSuggestions = SUGGESTIONS.filter((s) => hasPermission(admin, s.perm));
   qs('#admin-chat-chips').innerHTML = allowedSuggestions.map((s) =>
     `<button type="button" data-ask="${escapeHtml(s.text)}">${escapeHtml(s.text)}</button>`,
   ).join('');
+
+  function persistLocal() {
+    writeStorage(STORAGE_KEY, history.slice(-20));
+    writeStorage(SESSION_ID_KEY, activeSessionId);
+  }
 
   function render(typing = false) {
     logEl.innerHTML = history.map((msg, idx) => {
@@ -52,12 +72,17 @@ if (admin) {
         ? `<div class="mini-chart-box"><strong style="font-size:.875rem;display:block;margin-bottom:.5rem">${escapeHtml(msg.chart.title)}</strong><canvas id="chat-chart-${idx}"></canvas></div>`
         : '';
 
+      const noticeHtml = msg.aiNotice
+        ? `<p class="muted" style="margin:.5rem 0 0;font-size:.75rem">${escapeHtml(msg.aiNotice)}</p>`
+        : '';
+
       return `
         <div class="admin-chat-msg is-bot">
           <div class="admin-chat-bubble">
-            <p style="margin:0">${escapeHtml(msg.reply)}</p>
+            <p style="margin:0">${formatChatText(msg.reply)}</p>
             ${chartHtml}
             ${tableHtml}
+            ${noticeHtml}
           </div>
         </div>`;
     }).join('');
@@ -66,7 +91,6 @@ if (admin) {
       logEl.insertAdjacentHTML('beforeend', '<div class="admin-chat-msg is-bot"><div class="admin-chat-bubble muted">Đang phân tích dữ liệu...</div></div>');
     }
 
-    // Vẽ biểu đồ cho các câu trả lời có dữ liệu biểu đồ
     history.forEach((msg, idx) => {
       if (msg.chart) {
         const canvas = qs('#chat-chart-' + idx);
@@ -77,22 +101,100 @@ if (admin) {
     logEl.scrollTop = logEl.scrollHeight;
   }
 
+  async function renderHistoryList() {
+    historyListEl.innerHTML = '<div class="admin-chat-history-empty">Đang tải lịch sử...</div>';
+    try {
+      const res = await listAdminChatSessions(25);
+      const sessions = Array.isArray(res?.items) ? res.items : [];
+      if (sessions.length === 0) {
+        historyListEl.innerHTML = `
+          <div class="admin-chat-history-empty">
+            ${icon('forum')}
+            <p style="margin:.25rem 0 0">Chưa có lịch sử trò chuyện nào.</p>
+          </div>`;
+        return;
+      }
+      historyListEl.innerHTML = sessions.map((s) => {
+        const isCurrent = activeSessionId && s.id === activeSessionId;
+        return `
+          <div class="admin-chat-history-item${isCurrent ? ' is-active' : ''}">
+            <button type="button" class="admin-chat-history-pick" data-open-sid="${escapeHtml(s.id)}">
+              <strong class="admin-chat-history-title">${escapeHtml(s.title)}</strong>
+              <span class="admin-chat-history-meta">${escapeHtml(formatDateTime(s.updatedAt))} · ${Number(s.messageCount) || 0} tin</span>
+            </button>
+            <button type="button" class="icon-btn admin-chat-history-del" data-del-sid="${escapeHtml(s.id)}" aria-label="Xoá cuộc trò chuyện" title="Xoá">${icon('delete_outline', 'icon-sm')}</button>
+          </div>`;
+      }).join('');
+    } catch (error) {
+      historyListEl.innerHTML = `<div class="admin-chat-history-empty">${escapeHtml(error.message || 'Không tải được lịch sử.')}</div>`;
+    }
+  }
+
+  function setDrawer(open) {
+    drawerOpen = Boolean(open);
+    historyDrawer.hidden = !drawerOpen;
+    historyBtn.setAttribute('aria-expanded', String(drawerOpen));
+    if (drawerOpen) renderHistoryList();
+  }
+
+  async function openSession(sid) {
+    try {
+      const detail = await getAdminChatSession(sid);
+      history = Array.isArray(detail?.messages) && detail.messages.length > 0 ? detail.messages : [WELCOME];
+      activeSessionId = detail.sessionId || sid;
+      persistLocal();
+      setDrawer(false);
+      render(false);
+    } catch (error) {
+      showToast(error.message || 'Không mở được cuộc trò chuyện này.', 'error');
+    }
+  }
+
+  async function removeSession(sid) {
+    try {
+      await deleteAdminChatSession(sid);
+      if (activeSessionId === sid) {
+        history = [WELCOME];
+        activeSessionId = null;
+        persistLocal();
+        render(false);
+      }
+      showToast('Đã xoá cuộc trò chuyện.');
+      renderHistoryList();
+    } catch (error) {
+      showToast(error.message || 'Không xoá được cuộc trò chuyện.', 'error');
+    }
+  }
+
   async function ask(rawText) {
     const text = String(rawText || '').trim().slice(0, 200);
     if (!text) return;
+    if (drawerOpen) setDrawer(false);
     history.push({ role: 'user', text });
-    writeStorage(STORAGE_KEY, history.slice(-16));
+    persistLocal();
     inputEl.value = '';
     render(true);
 
     try {
-      const res = await askAdminAssistant(text, history.slice(-4));
+      let res;
+      try {
+        res = await askAdminAssistant(text, history.slice(-4), activeSessionId);
+      } catch (err) {
+        if (err && err.code === 'CHAT_SESSION_NOT_FOUND' && activeSessionId) {
+          activeSessionId = null;
+          res = await askAdminAssistant(text, history.slice(-4), null);
+        } else {
+          throw err;
+        }
+      }
+      if (res && res.sessionId) activeSessionId = res.sessionId;
       history.push(Object.assign({ role: 'assistant' }, res));
     } catch (error) {
-      history.push({ role: 'assistant', reply: 'Không thể phân tích lúc này, vui lòng thử lại.' });
+      const msg = (error && error.message) || 'Không thể phân tích lúc này, vui lòng thử lại.';
+      history.push({ role: 'assistant', reply: msg });
     }
-    history = history.slice(-16);
-    writeStorage(STORAGE_KEY, history);
+    history = history.slice(-20);
+    persistLocal();
     render(false);
   }
 
@@ -106,11 +208,27 @@ if (admin) {
   });
   qs('#admin-chat-reset').addEventListener('click', () => {
     history = [WELCOME];
-    writeStorage(STORAGE_KEY, history);
+    activeSessionId = null;
+    persistLocal();
+    setDrawer(false);
     render(false);
+    inputEl.focus();
+  });
+  historyBtn.addEventListener('click', () => setDrawer(!drawerOpen));
+  qs('#admin-chat-history-close').addEventListener('click', () => setDrawer(false));
+
+  historyListEl.addEventListener('click', (e) => {
+    const delBtn = e.target.closest('[data-del-sid]');
+    if (delBtn) {
+      removeSession(delBtn.dataset.delSid);
+      return;
+    }
+    const openBtn = e.target.closest('[data-open-sid]');
+    if (openBtn) {
+      openSession(openBtn.dataset.openSid);
+    }
   });
 
   qs('#admin-theme-btn').addEventListener('click', () => setTimeout(() => render(false), 20));
   render(false);
 }
-

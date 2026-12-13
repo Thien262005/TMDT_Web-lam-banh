@@ -100,5 +100,9 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log('Tiệm Bánh Mây đang chạy tại http://localhost:' + PORT);
+  console.log('Tiệm Bánh Mây (server tĩnh FE) đang chạy tại http://localhost:' + PORT);
+  console.log('------------------------------------------------------------------------');
+  console.log('[LƯU Ý] Frontend chỉ kết nối API thật tại /api (đã gỡ bỏ dữ liệu mock).');
+  console.log('  - Để chạy ứng dụng đầy đủ (Frontend + Backend + MySQL):  cd backend && npm start  -> mở http://localhost:4000');
+  console.log('------------------------------------------------------------------------');
 });

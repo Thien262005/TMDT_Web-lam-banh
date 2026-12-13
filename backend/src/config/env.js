@@ -5,7 +5,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 
-dotenv.config({ quiet: true });
+// Khi chạy kiểm thử tự động (NODE_ENV=test), không tự đọc backend/.env thật để tránh rò rỉ khoá AI/DB thật.
+if (process.env.NODE_ENV !== 'test') {
+  dotenv.config({ quiet: true });
+}
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -29,11 +32,17 @@ if (!jwtSecret || jwtSecret.length < 32) {
   process.exit(1);
 }
 
+const publicDir = path.resolve(rootDir, process.env.PUBLIC_DIR || '../public');
+const uploadDir = process.env.UPLOAD_DIR
+  ? path.resolve(rootDir, process.env.UPLOAD_DIR)
+  : path.join(publicDir, 'uploads');
+
 export const env = {
   nodeEnv,
   isProduction,
   port: toInt(process.env.PORT, 4000),
-  trustProxy: toBool(process.env.TRUST_PROXY, false),
+  siteUrl: (process.env.SITE_URL || `http://localhost:${toInt(process.env.PORT, 4000)}`).trim().replace(/\/+$/, ''),
+  trustProxy: toBool(process.env.TRUST_PROXY, isProduction),
 
   db: {
     host: process.env.DB_HOST || '127.0.0.1',
@@ -41,6 +50,7 @@ export const env = {
     user: process.env.DB_USER || 'root',
     password: process.env.DB_PASSWORD || '',
     database: process.env.DB_NAME || 'tiem_banh_may',
+    ssl: toBool(process.env.DB_SSL, false),
   },
 
   aiDb: {
@@ -51,8 +61,8 @@ export const env = {
   ai: {
     provider: (process.env.AI_PROVIDER || 'gemini').trim().toLowerCase(),
     apiKey: (process.env.AI_API_KEY || process.env.GEMINI_API_KEY || '').trim(),
-    model: (process.env.AI_MODEL || 'gemini-2.5-flash').trim(),
-    timeoutMs: Math.min(60000, Math.max(3000, toInt(process.env.AI_TIMEOUT_MS, 15000))),
+    model: (process.env.AI_MODEL || 'gemini-3.5-flash').trim(),
+    timeoutMs: Math.min(60000, Math.max(3000, toInt(process.env.AI_TIMEOUT_MS, 25000))),
     baseUrl: (process.env.AI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta').trim().replace(/\/+$/, ''),
   },
 
@@ -65,7 +75,8 @@ export const env = {
     .map((s) => s.trim())
     .filter(Boolean),
 
-  publicDir: path.resolve(rootDir, process.env.PUBLIC_DIR || '../public'),
+  publicDir,
+  uploadDir,
   uploadMaxBytes: Math.max(1, toInt(process.env.UPLOAD_MAX_MB, 2)) * 1024 * 1024,
 
   // Chỉ cho phép trả mã OTP trong response khi KHÔNG phải production
@@ -78,6 +89,7 @@ export const env = {
     sepayWebhookSecret: (process.env.SEPAY_WEBHOOK_SECRET || '').trim(),
     vietqrExpireMinutes: Math.max(1, toInt(process.env.PAYMENT_VIETQR_EXPIRE_MINUTES, 15)),
     bankExpireMinutes: Math.max(5, toInt(process.env.PAYMENT_BANK_EXPIRE_MINUTES, 1440)),
+    expireSweepSeconds: Math.max(0, toInt(process.env.EXPIRE_SWEEP_SECONDS, 60)),
   },
 };
 
@@ -89,4 +101,9 @@ export function isPaymentSandboxEnabled() {
 
 export function getSepayWebhookSecret() {
   return (process.env.SEPAY_WEBHOOK_SECRET || '').trim();
+}
+
+export function getSiteUrl() {
+  const raw = (process.env.SITE_URL || env.siteUrl || `http://localhost:${env.port}`).trim();
+  return raw.replace(/\/+$/, '');
 }

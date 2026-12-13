@@ -18,8 +18,11 @@ function toGeminiContents(messages = []) {
 function extractTextFromGeminiResponse(payload) {
   const parts = payload?.candidates?.[0]?.content?.parts;
   if (!Array.isArray(parts)) return '';
-  return parts
-    .map((p) => (typeof p?.text === 'string' ? p.text : ''))
+  // Bỏ qua các phần suy luận nội bộ (thought: true) của dòng Gemini 2.5+ để không làm hỏng JSON/câu trả lời
+  const answerParts = parts.filter((p) => !p?.thought && typeof p?.text === 'string');
+  const source = answerParts.length > 0 ? answerParts : parts.filter((p) => typeof p?.text === 'string');
+  return source
+    .map((p) => p.text)
     .join('')
     .trim();
 }
@@ -28,6 +31,20 @@ function stripMarkdownJsonFence(text) {
   const trimmed = String(text || '').trim();
   const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed);
   return fenced ? fenced[1].trim() : trimmed;
+}
+
+function parseGeminiJson(text) {
+  const cleaned = stripMarkdownJsonFence(text);
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    const start = cleaned.indexOf('{');
+    const end = cleaned.lastIndexOf('}');
+    if (start !== -1 && end > start) {
+      return JSON.parse(cleaned.slice(start, end + 1));
+    }
+    throw new Error('INVALID_JSON');
+  }
 }
 
 /**
@@ -53,12 +70,26 @@ export async function generateGemini({
   const modelPath = encodeURIComponent(env.ai.model);
   const url = `${env.ai.baseUrl}/models/${modelPath}:generateContent`;
 
+  // Gemini 3.x dùng thinkingLevel ("minimal") còn Gemini 2.5 Flash dùng thinkingBudget (0)
+  // để tránh suy luận quá lâu (>15s gây timeout) hoặc tiêu hết token làm cắt cụt JSON.
+  const modelName = String(env.ai.model || '');
+  const isGemini3 = /^gemini-3/i.test(modelName);
+  const isGemini25Flash = /^gemini-2\.5-flash/i.test(modelName);
+  const thinkingConfig = isGemini3
+    ? { thinkingLevel: 'minimal' }
+    : isGemini25Flash
+      ? { thinkingBudget: 0 }
+      : null;
+
+  const effectiveMaxTokens = Math.max(Number(maxOutputTokens) || 700, 2048);
+
   const body = {
     contents,
     generationConfig: {
       temperature,
-      maxOutputTokens,
+      maxOutputTokens: effectiveMaxTokens,
       ...(expectJson ? { responseMimeType: 'application/json' } : {}),
+      ...(thinkingConfig ? { thinkingConfig } : {}),
     },
   };
   if (systemInstruction) {
@@ -101,10 +132,11 @@ export async function generateGemini({
 
     if (expectJson) {
       try {
-        const parsed = JSON.parse(stripMarkdownJsonFence(text));
+        const parsed = parseGeminiJson(text);
         return { ok: true, text, json: parsed };
       } catch {
-        console.warn('[AI] Gemini không trả JSON hợp lệ, chuyển sang fallback.');
+        const finishReason = payload?.candidates?.[0]?.finishReason || 'UNKNOWN';
+        console.warn(`[AI] Gemini không trả JSON hợp lệ (finishReason=${finishReason}), chuyển sang fallback.`);
         return { ok: false, reason: 'AI_INVALID_JSON', text };
       }
     }

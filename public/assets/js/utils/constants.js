@@ -1,4 +1,4 @@
-// roles.js – danh mục quyền hạn (RBAC) và các vai trò mặc định của Tiệm Bánh Mây
+// constants.js – hằng số nghiệp vụ dùng chung (phân quyền, kho hàng, nhật ký hoạt động)
 
 export const PERMISSION_GROUPS = [
   {
@@ -52,57 +52,44 @@ export const PERMISSION_DEPENDENCIES = {
 
 export const PERMISSION_LABEL_MAP = Object.fromEntries(ALL_PERMISSIONS.map((p) => [p.key, p.label]));
 
-export const roles = [
-  {
-    code: 'admin',
-    name: 'Quản trị viên',
-    description: 'Toàn quyền quản trị hệ thống, cài đặt cửa hàng và phân quyền nhân sự.',
-    badge: 'badge-berry',
-    isSystem: true,
-    permissions: [...ALL_PERMISSION_KEYS],
-  },
-  {
-    code: 'manager',
-    name: 'Quản lý cửa hàng',
-    description: 'Điều hành sản phẩm, kho hàng, đơn hàng, khách hàng và khuyến mãi hàng ngày.',
-    badge: 'badge-amber',
-    isSystem: false,
-    permissions: [
-      'dashboard.view',
-      'ai.use',
-      'products.manage',
-      'inventory.view',
-      'inventory.adjust',
-      'orders.view',
-      'orders.update',
-      'customers.manage',
-      'marketing.manage',
-    ],
-  },
-  {
-    code: 'staff',
-    name: 'Nhân viên bán hàng',
-    description: 'Xác nhận đơn hàng, hỗ trợ khách giao nhận và kiểm tra tình trạng còn hàng.',
-    badge: 'badge-green',
-    isSystem: false,
-    permissions: [
-      'dashboard.view',
-      'orders.view',
-      'orders.update',
-      'inventory.view',
-    ],
-  },
-  {
-    code: 'baker',
-    name: 'Thợ làm bánh / Kho',
-    description: 'Theo dõi đơn cần làm bánh, cập nhật tiến độ bếp và nhập/điều chỉnh mẻ bánh tồn kho.',
-    badge: 'badge-gray',
-    isSystem: false,
-    permissions: [
-      'orders.view',
-      'orders.update',
-      'inventory.view',
-      'inventory.adjust',
-    ],
-  },
-];
+export const INVENTORY_REASONS = {
+  import: 'Nhập hàng',
+  audit: 'Kiểm kê',
+  damaged: 'Hỏng / Huỷ',
+  sale: 'Bán hàng',
+  cancel_return: 'Hoàn từ đơn huỷ',
+};
+
+export const AUDIT_ACTIONS = {
+  'auth.login_success': { label: 'Đăng nhập quản trị', badge: 'badge-green' },
+  'auth.login_failed': { label: 'Đăng nhập thất bại', badge: 'badge-red' },
+  'role.create': { label: 'Tạo vai trò', badge: 'badge-berry' },
+  'role.update': { label: 'Sửa vai trò', badge: 'badge-amber' },
+  'role.delete': { label: 'Xoá vai trò', badge: 'badge-red' },
+  'role.permission_toggle': { label: 'Đổi quyền ma trận', badge: 'badge-amber' },
+  'staff.create': { label: 'Tạo nhân sự', badge: 'badge-berry' },
+  'staff.role_change': { label: 'Đổi vai trò nhân sự', badge: 'badge-amber' },
+  'staff.lock': { label: 'Khoá tài khoản', badge: 'badge-red' },
+  'staff.unlock': { label: 'Mở khoá tài khoản', badge: 'badge-green' },
+  'staff.password_reset': { label: 'Đặt lại mật khẩu tạm', badge: 'badge-amber' },
+  'staff.password_change': { label: 'Đổi mật khẩu', badge: 'badge-green' },
+  'order.create': { label: 'Tạo đơn hàng', badge: 'badge-green' },
+  'order.status_change': { label: 'Đổi trạng thái đơn', badge: 'badge-gray' },
+  'order.cancel': { label: 'Huỷ đơn hàng', badge: 'badge-red' },
+  'payment.confirm': { label: 'Xác nhận thanh toán', badge: 'badge-green' },
+  'order.payment_confirm': { label: 'Xác nhận thanh toán', badge: 'badge-green' },
+  'customer.lock': { label: 'Khoá khách hàng', badge: 'badge-red' },
+  'customer.unlock': { label: 'Mở khoá khách hàng', badge: 'badge-green' },
+  'inventory.adjust': { label: 'Điều chỉnh tồn kho', badge: 'badge-amber' },
+  'product.delete': { label: 'Xoá / ẩn sản phẩm', badge: 'badge-red' },
+  'category.delete': { label: 'Xoá danh mục', badge: 'badge-red' },
+  'coupon.create': { label: 'Tạo mã giảm giá', badge: 'badge-berry' },
+  'coupon.update': { label: 'Sửa mã giảm giá', badge: 'badge-amber' },
+  'coupon.toggle': { label: 'Bật/tắt mã giảm giá', badge: 'badge-amber' },
+  'coupon.delete': { label: 'Xoá mã giảm giá', badge: 'badge-red' },
+  'banner.create': { label: 'Tạo banner', badge: 'badge-berry' },
+  'banner.update': { label: 'Sửa banner', badge: 'badge-amber' },
+  'banner.toggle': { label: 'Bật/tắt banner', badge: 'badge-amber' },
+  'banner.delete': { label: 'Xoá banner', badge: 'badge-red' },
+  'settings.update': { label: 'Cập nhật cài đặt', badge: 'badge-berry' },
+};

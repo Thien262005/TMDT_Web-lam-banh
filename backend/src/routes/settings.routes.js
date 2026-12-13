@@ -81,6 +81,10 @@ settingsAdminRouter.post('/banners',
   requireAuth, requirePermission('marketing.manage'),
   asyncHandler(async (req, res) => {
     const banner = await adminSaveBanner(req.body);
+    await recordAudit({
+      userId: req.user.id, action: 'banner.create', targetType: 'banner', targetId: banner.id,
+      detail: { title: banner.title, link: banner.link, order: banner.order, isActive: banner.isActive },
+    }, req);
     res.status(201).json(banner);
   }),
 );
@@ -88,14 +92,24 @@ settingsAdminRouter.post('/banners',
 settingsAdminRouter.put('/banners/:id',
   requireAuth, requirePermission('marketing.manage'),
   asyncHandler(async (req, res) => {
-    res.json(await adminSaveBanner({ ...req.body, id: req.params.id }));
+    const banner = await adminSaveBanner({ ...req.body, id: req.params.id });
+    await recordAudit({
+      userId: req.user.id, action: 'banner.update', targetType: 'banner', targetId: banner.id,
+      detail: { title: banner.title, link: banner.link, order: banner.order, isActive: banner.isActive },
+    }, req);
+    res.json(banner);
   }),
 );
 
 settingsAdminRouter.patch('/banners/:id/toggle',
   requireAuth, requirePermission('marketing.manage'),
   asyncHandler(async (req, res) => {
-    res.json(await adminToggleBanner(req.params.id));
+    const banner = await adminToggleBanner(req.params.id);
+    await recordAudit({
+      userId: req.user.id, action: 'banner.toggle', targetType: 'banner', targetId: banner.id,
+      detail: { isActive: banner.isActive },
+    }, req);
+    res.json(banner);
   }),
 );
 
@@ -103,6 +117,9 @@ settingsAdminRouter.delete('/banners/:id',
   requireAuth, requirePermission('marketing.manage'),
   asyncHandler(async (req, res) => {
     await adminDeleteBanner(req.params.id);
+    await recordAudit({
+      userId: req.user.id, action: 'banner.delete', targetType: 'banner', targetId: req.params.id,
+    }, req);
     res.status(204).send();
   }),
 );
