@@ -51,20 +51,25 @@ function readCachedOrder(id) {
 
   const code = order.orderCode || order.id;
   const trackHref = user ? `/don-hang/${encodeURIComponent(code)}` : '/don-hang';
-  const refNote = order.payment?.referenceCode && order.paymentStatus !== 'paid' && order.paymentMethod !== 'cod'
+  const isAwaitingPayment = order.paymentMethod !== 'cod' && order.paymentStatus !== 'paid';
+  const refNote = order.payment?.referenceCode && isAwaitingPayment
     ? `<li><span>Nội dung chuyển khoản</span><strong><code>${escapeHtml(order.payment.referenceCode)}</code></strong></li>`
     : '';
 
   root.innerHTML = `
     <div class="card stack" style="max-width:40rem;margin-inline:auto">
       <div class="row">
-        <span class="brand-mark" style="background:var(--success)">${icon('check')}</span>
+        <span class="brand-mark" style="background:${isAwaitingPayment ? 'var(--warning)' : 'var(--success)'}">${icon(isAwaitingPayment ? 'schedule' : 'check')}</span>
         <div>
-          <p class="eyebrow" style="margin:0;color:var(--success)">Đặt hàng thành công</p>
+          <p class="eyebrow" style="margin:0;color:${isAwaitingPayment ? 'var(--warning)' : 'var(--success)'}">${isAwaitingPayment ? 'Đơn hàng đã tạo – Chờ thanh toán' : 'Đặt hàng thành công'}</p>
           <h1 style="font-size:1.75rem;margin:0">Cảm ơn ${escapeHtml(order.customer?.fullName || 'bạn')}!</h1>
         </div>
       </div>
-      <p class="muted" style="margin:0">Tiệm đã nhận được đơn <strong>#${escapeHtml(code)}</strong> và sẽ sớm liên hệ xác nhận trước khi làm bánh.</p>
+      <p class="muted" style="margin:0">${
+        isAwaitingPayment
+          ? `Đơn <strong>#${escapeHtml(code)}</strong> đã được ghi nhận nhưng <strong>chưa hoàn tất thanh toán</strong>. Vui lòng chuyển khoản đúng nội dung hoặc liên hệ tiệm nếu mã QR đã hết hạn.`
+          : `Tiệm đã nhận được đơn <strong>#${escapeHtml(code)}</strong> và sẽ sớm liên hệ xác nhận trước khi làm bánh.`
+      }</p>
 
       <ul class="breakdown-list" style="padding:1rem;background:var(--surface-soft);border-radius:var(--radius-field);margin:0">
         <li><span>Mã đơn hàng</span><strong>#${escapeHtml(code)}</strong></li>

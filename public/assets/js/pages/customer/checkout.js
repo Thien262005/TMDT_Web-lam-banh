@@ -409,10 +409,13 @@ function openServerPaymentDialog(order) {
   const cancelBtn = qs('#vietqr-cancel');
   if (cancelBtn) cancelBtn.textContent = 'Thanh toán sau / Xem đơn';
 
-  // Đếm ngược theo expiresAt từ server
+  // Đếm ngược theo remainingSeconds từ server (tránh lệch múi giờ / đồng hồ máy khách), fallback expiresAt
   stopPaymentPolling();
   const timerEl = qs('#vietqr-timer');
-  const expiresMs = pay.expiresAt ? new Date(pay.expiresAt).getTime() : (Date.now() + 15 * 60 * 1000);
+  const hasRemaining = typeof pay.remainingSeconds === 'number' && Number.isFinite(pay.remainingSeconds);
+  const expiresMs = hasRemaining
+    ? (Date.now() + Math.max(0, pay.remainingSeconds) * 1000)
+    : (pay.expiresAt ? new Date(pay.expiresAt).getTime() : (Date.now() + 15 * 60 * 1000));
   const updateTimer = () => {
     const leftSec = Math.max(0, Math.floor((expiresMs - Date.now()) / 1000));
     if (leftSec <= 0) {

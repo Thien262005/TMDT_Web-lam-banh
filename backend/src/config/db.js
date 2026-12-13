@@ -17,8 +17,9 @@ const poolConfig = {
 
   waitForConnections: true,
   connectionLimit: 10,
-  // DATETIME/DATE trả về chuỗi 'YYYY-MM-DD HH:MM:SS' thay vì đối tượng Date
-  // -> không bị lệch múi giờ khi serialize JSON.
+  // DATETIME/DATE trả về chuỗi 'YYYY-MM-DD HH:MM:SS' theo múi giờ Việt Nam (+07:00)
+  // để đồng nhất giữa MySQL Docker (UTC) và trình duyệt/Node ở +07:00.
+  timezone: '+07:00',
   dateStrings: true,
   // DECIMAL (rating_avg) trả về số thay vì chuỗi
   decimalNumbers: true,
@@ -26,6 +27,9 @@ const poolConfig = {
 };
 
 export const pool = mysql.createPool(poolConfig);
+pool.on('connection', (conn) => {
+  conn.query("SET time_zone = '+07:00'");
+});
 
 // Pool chỉ đọc cho Trợ lý AI Admin (dùng tài khoản ai_readonly trong 03_views.sql).
 // KHÔNG âm thầm fallback về pool ghi ở production: thiếu AI_DB_USER ở production -> tắt Trợ lý AI Admin (503).
@@ -48,6 +52,11 @@ export const aiPool = hasDedicatedAiUser
       connectionLimit: 5,
     })
   : (env.isProduction ? null : pool);
+if (hasDedicatedAiUser && aiPool) {
+  aiPool.on('connection', (conn) => {
+    conn.query("SET time_zone = '+07:00'");
+  });
+}
 
 export function assertAiPoolReady({ isProd = env.isProduction, hasAiUser = hasDedicatedAiUser } = {}) {
   if (isProd && !hasAiUser) {

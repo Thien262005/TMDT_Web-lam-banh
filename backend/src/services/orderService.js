@@ -105,7 +105,8 @@ export async function fetchOrderById(orderId, { includeInternal = false } = {}) 
     WHERE order_id = ? ORDER BY created_at ASC`, [orderId]);
   const pay = await queryOne(
     `SELECT payment_method, amount, reference_code, bank_code, account_no, status,
-            provider, expires_at, confirmed_at
+            provider, expires_at, confirmed_at,
+            IF(expires_at IS NULL, NULL, TIMESTAMPDIFF(SECOND, NOW(), expires_at)) AS remaining_seconds
      FROM payments WHERE order_id = ? ORDER BY id DESC LIMIT 1`,
     [orderId],
   );
@@ -136,6 +137,9 @@ export async function fetchOrderById(orderId, { includeInternal = false } = {}) 
         bank: bankDetail,
         status: pay.status,
         expiresAt: pay.expires_at ? String(pay.expires_at) : null,
+        remainingSeconds: pay.expires_at !== null && pay.remaining_seconds !== null
+          ? Math.max(0, Number(pay.remaining_seconds) || 0)
+          : null,
         confirmedAt: pay.confirmed_at ? String(pay.confirmed_at) : null,
         ...(includeInternal && pay.provider ? { provider: pay.provider } : {}),
       }
