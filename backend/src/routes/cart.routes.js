@@ -10,8 +10,7 @@ import {
   removeCartItem,
   clearCart,
 } from '../services/cartService.js';
-import { query, queryOne } from '../config/db.js';
-import { parseId } from '../utils/ids.js';
+import { checkCartStock } from '../services/inventoryAdminService.js';
 
 const router = Router();
 
@@ -50,42 +49,7 @@ router.delete('/', requireAuth, asyncHandler(async (req, res) => {
    POST /inventory/check-cart – kiểm tra tồn kho cho giỏ hàng (công khai)
    ========================================================================== */
 router.post('/inventory-check', asyncHandler(async (req, res) => {
-  const items = Array.isArray(req.body?.items) ? req.body.items : [];
-  const shortages = [];
-
-  for (const item of items) {
-    const pid = parseId('p', item.productId);
-    const vid = item.sizeId ? null : null; // sizeId = variant_code, cần resolve
-    if (!pid) continue;
-
-    // Resolve variant_code → variant row
-    const variantCode = item.sizeId ?? null;
-    const pv = variantCode
-      ? await queryOne(
-          'SELECT pv.*, p.track_stock, p.name AS product_name FROM product_variants pv INNER JOIN products p ON p.id = pv.product_id WHERE pv.product_id = ? AND pv.variant_code = ? AND pv.is_active = 1 LIMIT 1',
-          [pid, variantCode],
-        )
-      : await queryOne(
-          'SELECT pv.*, p.track_stock, p.name AS product_name FROM product_variants pv INNER JOIN products p ON p.id = pv.product_id WHERE pv.product_id = ? AND pv.is_active = 1 ORDER BY pv.sort_order ASC LIMIT 1',
-          [pid],
-        );
-
-    if (!pv || !pv.track_stock) continue; // không theo dõi tồn → luôn ok
-
-    const requested = Number(item.quantity) || 1;
-    if (pv.stock < requested) {
-      shortages.push({
-        productId: item.productId,
-        productName: pv.product_name,
-        sizeId: pv.variant_code,
-        sizeLabel: pv.size_label,
-        requested,
-        available: pv.stock,
-      });
-    }
-  }
-
-  res.json({ ok: shortages.length === 0, shortages });
+  res.json(await checkCartStock(req.body?.items));
 }));
 
 export default router;

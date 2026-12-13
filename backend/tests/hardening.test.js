@@ -224,3 +224,52 @@ describe('M11 – Coupon validation, audit_logs, consistent usedCount', () => {
     assert.ok(actions.includes('coupon.delete'));
   });
 });
+
+describe('M12 – Inventory real IDs & shared check-cart summing duplicate variants', () => {
+  it('GET /api/admin/inventory/logs trả id thật của bản ghi (không trùng inv1/inv2 giữa các trang)', async () => {
+    const p1 = await req('GET', '/api/admin/inventory/logs?page=1&pageSize=2', { token: adminToken });
+    const p2 = await req('GET', '/api/admin/inventory/logs?page=2&pageSize=2', { token: adminToken });
+    assert.equal(p1.status, 200);
+    assert.equal(p2.status, 200);
+    assert.ok(p1.data.items.length >= 2);
+    assert.ok(p2.data.items.length >= 1);
+
+    const ids1 = new Set(p1.data.items.map((x) => x.id));
+    for (const item of p2.data.items) {
+      assert.ok(!ids1.has(item.id), `Trùng id ${item.id} giữa trang 1 và trang 2 (đang dùng idx+1)`);
+    }
+
+    const [topRows] = await pool.query('SELECT id FROM inventory_movements ORDER BY created_at DESC, id DESC LIMIT 2');
+    assert.equal(p1.data.items[0].id, `inv${topRows[0].id}`);
+    assert.equal(p1.data.items[1].id, `inv${topRows[1].id}`);
+  });
+
+  it('POST /api/inventory/check-cart và /api/cart/inventory-check cộng dồn số lượng cùng biến thể', async () => {
+    const inv = await req('GET', '/api/admin/inventory?status=in_stock', { token: adminToken });
+    assert.equal(inv.status, 200);
+    const target = inv.data.items.find((x) => x.stock >= 2);
+    assert.ok(target, 'Cần ít nhất 1 biến thể còn hàng >= 2 trong seed');
+
+    const totalReq = target.stock + 1;
+    const q1 = Math.floor(totalReq / 2);
+    const q2 = totalReq - q1;
+    assert.ok(q1 <= target.stock && q2 <= target.stock);
+
+    const items = [
+      { productId: target.productId, sizeId: target.sizeId, quantity: q1, key: 'line_a' },
+      { productId: target.productId, sizeId: target.sizeId, quantity: q2, key: 'line_b' },
+    ];
+
+    const r1 = await req('POST', '/api/inventory/check-cart', { body: { items } });
+    assert.equal(r1.status, 200);
+    assert.equal(r1.data.ok, false, '/inventory/check-cart phải phát hiện thiếu tồn khi cộng dồn 2 dòng');
+    assert.equal(r1.data.shortages.length, 1);
+    assert.equal(r1.data.shortages[0].requested, totalReq);
+    assert.equal(r1.data.shortages[0].available, target.stock);
+
+    const r2 = await req('POST', '/api/cart/inventory-check', { body: { items } });
+    assert.equal(r2.status, 200);
+    assert.equal(r2.data.ok, false, '/cart/inventory-check phải dùng chung hàm và cộng dồn');
+    assert.equal(r2.data.shortages[0].requested, totalReq);
+  });
+});
