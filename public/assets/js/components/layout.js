@@ -174,9 +174,25 @@ function updateCartCount() {
   link.setAttribute('aria-label', `Giỏ hàng, ${count} sản phẩm`);
 }
 
+function normalizeSeoUrls() {
+  if (typeof document === 'undefined' || !window.location?.origin) return;
+  const origin = window.location.origin;
+  const canonical = document.querySelector('link[rel="canonical"]');
+  if (canonical) {
+    const href = canonical.getAttribute('href') || '';
+    if (href.startsWith('/')) canonical.setAttribute('href', origin + href);
+  }
+  ['meta[property="og:url"]', 'meta[property="og:image"]'].forEach((sel) => {
+    const el = document.querySelector(sel);
+    const val = el?.getAttribute('content') || '';
+    if (el && val.startsWith('/')) el.setAttribute('content', origin + val);
+  });
+}
+
 // Gọi 1 lần ở đầu mỗi trang khách
 export function initLayout() {
   installImageFallback();
+  normalizeSeoUrls();
   const cachedSettings = getCachedPublicSettings();
   const headerEl = qs('#site-header');
   const footerEl = qs('#site-footer');

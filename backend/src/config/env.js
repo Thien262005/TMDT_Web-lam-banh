@@ -33,6 +33,7 @@ export const env = {
   nodeEnv,
   isProduction,
   port: toInt(process.env.PORT, 4000),
+  siteUrl: (process.env.SITE_URL || `http://localhost:${toInt(process.env.PORT, 4000)}`).trim().replace(/\/+$/, ''),
   trustProxy: toBool(process.env.TRUST_PROXY, false),
 
   db: {
@@ -89,4 +90,9 @@ export function isPaymentSandboxEnabled() {
 
 export function getSepayWebhookSecret() {
   return (process.env.SEPAY_WEBHOOK_SECRET || '').trim();
+}
+
+export function getSiteUrl() {
+  const raw = (process.env.SITE_URL || env.siteUrl || `http://localhost:${env.port}`).trim();
+  return raw.replace(/\/+$/, '');
 }

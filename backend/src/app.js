@@ -5,6 +5,7 @@ import cors from 'cors';
 import path from 'node:path';
 import { env } from './config/env.js';
 import routes from './routes/index.js';
+import seoRoutes from './routes/seo.routes.js';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js';
 
 export function createApp() {
@@ -37,6 +38,9 @@ export function createApp() {
 
   app.use('/api', routes);
   app.use('/api', notFoundHandler);
+
+  // ----- SEO động: /robots.txt và /sitemap.xml theo SITE_URL (đăng ký trước express.static) -----
+  app.use(seoRoutes);
 
   // ----- Phục vụ giao diện tĩnh (public/) và URL động như README mục 3 -----
   app.use(express.static(env.publicDir, { extensions: ['html'], index: 'index.html' }));

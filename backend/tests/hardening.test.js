@@ -321,3 +321,41 @@ describe('M13 – AI Admin enforces ai_readonly pool & clear error/fallback code
     );
   });
 });
+
+describe('M15 – Dynamic SEO /robots.txt & /sitemap.xml from SITE_URL', () => {
+  it('GET /robots.txt chặn đủ các đường dẫn riêng tư và gắn Sitemap theo SITE_URL', async () => {
+    const prevSiteUrl = process.env.SITE_URL;
+    process.env.SITE_URL = 'https://tiembanhmay.example.vn/';
+    try {
+      const res = await fetch(baseUrl + '/robots.txt');
+      assert.equal(res.status, 200);
+      const text = await res.text();
+      for (const p of ['/admin', '/api', '/tai-khoan', '/gio-hang', '/thanh-toan', '/don-hang', '/dang-nhap', '/dang-ky', '/quen-mat-khau']) {
+        assert.ok(text.includes(`Disallow: ${p}`), `robots.txt thiếu Disallow: ${p}`);
+      }
+      assert.ok(text.includes('Sitemap: https://tiembanhmay.example.vn/sitemap.xml'));
+    } finally {
+      if (prevSiteUrl === undefined) delete process.env.SITE_URL;
+      else process.env.SITE_URL = prevSiteUrl;
+    }
+  });
+
+  it('GET /sitemap.xml sinh XML động từ DB danh mục và sản phẩm đang bán theo SITE_URL', async () => {
+    const prevSiteUrl = process.env.SITE_URL;
+    process.env.SITE_URL = 'https://tiembanhmay.example.vn';
+    try {
+      const res = await fetch(baseUrl + '/sitemap.xml');
+      assert.equal(res.status, 200);
+      assert.match(res.headers.get('content-type') || '', /xml/i);
+      const xml = await res.text();
+      assert.ok(xml.startsWith('<?xml version="1.0"'));
+      assert.ok(xml.includes('<loc>https://tiembanhmay.example.vn/</loc>'));
+      assert.ok(xml.includes('<loc>https://tiembanhmay.example.vn/thiet-ke-banh</loc>'));
+      assert.ok(xml.includes('<loc>https://tiembanhmay.example.vn/banh-kem/banh-sinh-nhat</loc>'));
+      assert.ok(xml.includes('<loc>https://tiembanhmay.example.vn/san-pham/banh-kem-dau-tay-tuoi</loc>'));
+    } finally {
+      if (prevSiteUrl === undefined) delete process.env.SITE_URL;
+      else process.env.SITE_URL = prevSiteUrl;
+    }
+  });
+});
