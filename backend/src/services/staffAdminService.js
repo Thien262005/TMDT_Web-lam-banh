@@ -50,9 +50,11 @@ const findStaffRow = (id, conn) => queryOne(`${STAFF_SELECT} WHERE u.id = ? LIMI
 
 // Khoá dòng nhân sự đích; 404 nếu không phải nhân sự nội bộ
 async function lockStaff(conn, id) {
+  const locked = await queryOne('SELECT id FROM users WHERE id = ? FOR UPDATE', [id], conn);
+  if (!locked) throw USER_NOT_FOUND();
   const row = await queryOne(
     `SELECT u.id, u.role, u.status FROM users u INNER JOIN roles r ON r.code = u.role AND r.is_staff = 1
-     WHERE u.id = ? FOR UPDATE OF u`,
+     WHERE u.id = ?`,
     [id],
     conn,
   );
