@@ -128,3 +128,99 @@ describe('M10 – Banner validation, safe image storage, audit_logs', () => {
     }
   });
 });
+
+describe('M11 – Coupon validation, audit_logs, consistent usedCount', () => {
+  it('trả 400 (không 500) khi thiếu code, sai loại, percent > 100, fixed <= 0 hoặc startsAt > expiresAt', async () => {
+    const rMissing = await req('POST', '/api/admin/coupons', {
+      token: adminToken,
+      body: { description: 'Thiếu code', type: 'percent', value: 10 },
+    });
+    assert.equal(rMissing.status, 400);
+
+    const rBadCode = await req('POST', '/api/admin/coupons', {
+      token: adminToken,
+      body: { code: 'a!', description: 'Code ngắn/ký tự xấu', type: 'percent', value: 10, startsAt: '2026-01-01', expiresAt: '2026-12-31' },
+    });
+    assert.equal(rBadCode.status, 400);
+
+    const rBadPercent = await req('POST', '/api/admin/coupons', {
+      token: adminToken,
+      body: { code: 'PCT999', description: 'Quá 100%', type: 'percent', value: 150, startsAt: '2026-01-01', expiresAt: '2026-12-31' },
+    });
+    assert.equal(rBadPercent.status, 400);
+
+    const rBadFixed = await req('POST', '/api/admin/coupons', {
+      token: adminToken,
+      body: { code: 'FIX0', description: 'Giảm 0đ', type: 'fixed', value: 0, startsAt: '2026-01-01', expiresAt: '2026-12-31' },
+    });
+    assert.equal(rBadFixed.status, 400);
+
+    const rBadDate = await req('POST', '/api/admin/coupons', {
+      token: adminToken,
+      body: { code: 'DATEBAD', description: 'Ngày ngược', type: 'percent', value: 10, startsAt: '2026-12-31', expiresAt: '2026-01-01' },
+    });
+    assert.equal(rBadDate.status, 400);
+
+    const rBadMin = await req('POST', '/api/admin/coupons', {
+      token: adminToken,
+      body: { code: 'MINNEG', description: 'Âm minOrder', type: 'fixed', value: 10000, minOrder: -5000, startsAt: '2026-01-01', expiresAt: '2026-12-31' },
+    });
+    assert.equal(rBadMin.status, 400);
+  });
+
+  it('tạo/sửa/xoá mã giảm giá hợp lệ, chặn trùng 409, trả usedCount và ghi audit_logs', async () => {
+    const created = await req('POST', '/api/admin/coupons', {
+      token: adminToken,
+      body: {
+        code: 'm11test20',
+        description: 'Giảm 20% thử nghiệm M11',
+        type: 'percent',
+        value: 20,
+        maxDiscount: 50000,
+        minOrder: 100000,
+        usageLimit: 50,
+        startsAt: '2026-01-01',
+        expiresAt: '2027-12-31',
+      },
+    });
+    assert.equal(created.status, 201);
+    assert.equal(created.data.code, 'M11TEST20');
+    assert.equal(created.data.usedCount, 0);
+
+    // Trùng code -> 409
+    const dup = await req('POST', '/api/admin/coupons', {
+      token: adminToken,
+      body: {
+        code: 'M11TEST20',
+        description: 'Trùng',
+        type: 'percent',
+        value: 10,
+        startsAt: '2026-01-01',
+        expiresAt: '2027-12-31',
+      },
+    });
+    assert.equal(dup.status, 409);
+
+    const updated = await req('PUT', `/api/admin/coupons/${created.data.id}`, {
+      token: adminToken,
+      body: { value: 25, maxDiscount: 60000 },
+    });
+    assert.equal(updated.status, 200);
+    assert.equal(updated.data.value, 25);
+    assert.equal(updated.data.usedCount, 0);
+
+    const deleted = await req('DELETE', `/api/admin/coupons/${created.data.id}`, {
+      token: adminToken,
+    });
+    assert.equal(deleted.status, 204);
+
+    const [logs] = await pool.query(
+      `SELECT action FROM audit_logs WHERE target_type = 'coupon' AND target_id = ?`,
+      [created.data.id],
+    );
+    const actions = logs.map((l) => l.action);
+    assert.ok(actions.includes('coupon.create'));
+    assert.ok(actions.includes('coupon.update'));
+    assert.ok(actions.includes('coupon.delete'));
+  });
+});

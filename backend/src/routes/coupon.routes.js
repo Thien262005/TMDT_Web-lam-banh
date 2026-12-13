@@ -51,7 +51,10 @@ couponAdminRouter.post('/coupons',
   requireAuth, requirePermission('marketing.manage'),
   asyncHandler(async (req, res) => {
     const coupon = await adminCreateCoupon(req.body);
-    recordAudit({ userId: req.user.id, action: 'coupon.create', targetType: 'coupon', targetId: coupon.id }, req);
+    await recordAudit({
+      userId: req.user.id, action: 'coupon.create', targetType: 'coupon', targetId: coupon.id,
+      detail: { code: coupon.code, type: coupon.type, value: coupon.value },
+    }, req);
     res.status(201).json(coupon);
   }),
 );
@@ -61,7 +64,10 @@ couponAdminRouter.put('/coupons/:id',
   asyncHandler(async (req, res) => {
     const id = parseId('cp', req.params.id);
     const coupon = await adminUpdateCoupon(id, req.body);
-    recordAudit({ userId: req.user.id, action: 'coupon.update', targetType: 'coupon', targetId: req.params.id }, req);
+    await recordAudit({
+      userId: req.user.id, action: 'coupon.update', targetType: 'coupon', targetId: coupon.id,
+      detail: { code: coupon.code, type: coupon.type, value: coupon.value },
+    }, req);
     res.json(coupon);
   }),
 );
@@ -71,8 +77,10 @@ couponAdminRouter.patch('/coupons/:id/toggle',
   asyncHandler(async (req, res) => {
     const id = parseId('cp', req.params.id);
     const coupon = await adminToggleCoupon(id);
-    recordAudit({ userId: req.user.id, action: 'coupon.toggle', targetType: 'coupon', targetId: req.params.id,
-      detail: { isActive: coupon.isActive } }, req);
+    await recordAudit({
+      userId: req.user.id, action: 'coupon.toggle', targetType: 'coupon', targetId: coupon.id,
+      detail: { isActive: coupon.isActive },
+    }, req);
     res.json(coupon);
   }),
 );
@@ -82,7 +90,9 @@ couponAdminRouter.delete('/coupons/:id',
   asyncHandler(async (req, res) => {
     const id = parseId('cp', req.params.id);
     await adminDeleteCoupon(id);
-    recordAudit({ userId: req.user.id, action: 'coupon.delete', targetType: 'coupon', targetId: req.params.id }, req);
+    await recordAudit({
+      userId: req.user.id, action: 'coupon.delete', targetType: 'coupon', targetId: req.params.id,
+    }, req);
     res.status(204).send();
   }),
 );

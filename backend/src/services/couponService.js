@@ -3,6 +3,83 @@
 import { pool, query, queryOne } from '../config/db.js';
 import { HttpError } from '../utils/httpError.js';
 import { toApiId } from '../utils/ids.js';
+import { assertValid, cleanText, isPlainObject, toIntInRange } from '../utils/validate.js';
+
+const COUPON_CODE_RE = /^[A-Z0-9_-]{3,32}$/;
+const VALID_COUPON_TYPES = new Set(['percent', 'fixed', 'shipping']);
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function isValidIsoDate(val) {
+  if (typeof val !== 'string' || !ISO_DATE_RE.test(val)) return false;
+  const d = new Date(`${val}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === val;
+}
+
+function validateCouponPayload(body, existingRow = null) {
+  if (!isPlainObject(body)) throw new HttpError(400, 'VALIDATION_ERROR', 'Dữ liệu mã giảm giá không hợp lệ.');
+  const errors = {};
+
+  const rawCode = body.code !== undefined ? body.code : existingRow?.code;
+  const code = cleanText(rawCode ?? '').toUpperCase();
+  if (!code) errors.code = 'Vui lòng nhập mã giảm giá.';
+  else if (!COUPON_CODE_RE.test(code)) errors.code = 'Mã giảm giá chỉ gồm 3–32 ký tự chữ không dấu, số, gạch ngang hoặc gạch dưới.';
+
+  const description = cleanText(body.description !== undefined ? body.description : (existingRow?.description ?? ''));
+  if (description.length > 200) errors.description = 'Mô tả mã giảm giá tối đa 200 ký tự.';
+
+  const type = cleanText(body.type !== undefined ? body.type : (existingRow?.type ?? '')).toLowerCase();
+  if (!VALID_COUPON_TYPES.has(type)) errors.type = 'Loại mã giảm giá chỉ nhận: percent, fixed hoặc shipping.';
+
+  const rawValue = body.value !== undefined ? body.value : existingRow?.value;
+  let value = null;
+  if (type === 'percent') {
+    value = toIntInRange(rawValue, 1, 100);
+    if (value === null) errors.value = 'Phần trăm giảm phải là số nguyên từ 1 đến 100.';
+  } else if (type === 'fixed') {
+    value = toIntInRange(rawValue, 1, 100000000);
+    if (value === null) errors.value = 'Số tiền giảm cố định phải lớn hơn 0.';
+  } else if (type === 'shipping') {
+    value = rawValue === undefined || rawValue === null || rawValue === '' ? 0 : toIntInRange(rawValue, 0, 100000000);
+    if (value === null) errors.value = 'Giá trị mã miễn phí vận chuyển không hợp lệ.';
+  }
+
+  let maxDiscount = existingRow ? (existingRow.max_discount !== null ? Number(existingRow.max_discount) : null) : null;
+  if (body.maxDiscount !== undefined) {
+    if (body.maxDiscount === null || body.maxDiscount === '') {
+      maxDiscount = null;
+    } else {
+      maxDiscount = toIntInRange(body.maxDiscount, 1, 100000000);
+      if (maxDiscount === null) errors.maxDiscount = 'Mức giảm tối đa phải là số nguyên dương.';
+    }
+  }
+
+  const rawMinOrder = body.minOrder !== undefined ? body.minOrder : (existingRow ? existingRow.min_order : 0);
+  const minOrder = rawMinOrder === null || rawMinOrder === '' ? 0 : toIntInRange(rawMinOrder, 0, 100000000);
+  if (minOrder === null) errors.minOrder = 'Đơn tối thiểu phải là số nguyên không âm.';
+
+  let usageLimit = existingRow ? (existingRow.usage_limit !== null ? Number(existingRow.usage_limit) : null) : null;
+  if (body.usageLimit !== undefined) {
+    if (body.usageLimit === null || body.usageLimit === '') {
+      usageLimit = null;
+    } else {
+      usageLimit = toIntInRange(body.usageLimit, 1, 1000000);
+      if (usageLimit === null) errors.usageLimit = 'Giới hạn lượt dùng phải là số nguyên dương.';
+    }
+  }
+
+  const startsAt = cleanText(body.startsAt !== undefined ? body.startsAt : (existingRow ? String(existingRow.starts_at).slice(0, 10) : ''));
+  const expiresAt = cleanText(body.expiresAt !== undefined ? body.expiresAt : (existingRow ? String(existingRow.expires_at).slice(0, 10) : ''));
+  if (!isValidIsoDate(startsAt)) errors.startsAt = 'Ngày bắt đầu phải có định dạng YYYY-MM-DD hợp lệ.';
+  if (!isValidIsoDate(expiresAt)) errors.expiresAt = 'Ngày kết thúc phải có định dạng YYYY-MM-DD hợp lệ.';
+  if (!errors.startsAt && !errors.expiresAt && startsAt > expiresAt) {
+    errors.expiresAt = 'Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.';
+  }
+
+  assertValid(errors);
+
+  const isActive = body.isActive !== undefined ? Boolean(body.isActive) : (existingRow ? Boolean(existingRow.is_active) : true);
+  return { code, description, type, value, maxDiscount, minOrder, usageLimit, startsAt, expiresAt, isActive };
+}
 
 /* ---------- Ánh xạ DB → DTO ---------- */
 function toDto(row) {
@@ -87,44 +164,44 @@ export async function adminListCoupons() {
 }
 
 export async function adminCreateCoupon(body) {
-  const { code, description, type, value, maxDiscount, minOrder, usageLimit, startsAt, expiresAt, isActive = 1 } = body;
+  const data = validateCouponPayload(body, null);
 
-  const existing = await queryOne('SELECT id FROM coupons WHERE code = ? LIMIT 1', [code.toUpperCase()]);
+  const existing = await queryOne('SELECT id FROM coupons WHERE code = ? LIMIT 1', [data.code]);
   if (existing) throw new HttpError(409, 'DUPLICATE_COUPON', 'Mã giảm giá đã tồn tại.');
 
   const [result] = await pool.query(
     `INSERT INTO coupons (code, description, type, value, max_discount, min_order, usage_limit, starts_at, expires_at, is_active)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [code.toUpperCase(), description, type, value,
-     maxDiscount ?? null, minOrder ?? 0, usageLimit ?? null, startsAt, expiresAt, isActive ? 1 : 0],
+    [
+      data.code, data.description, data.type, data.value,
+      data.maxDiscount, data.minOrder, data.usageLimit,
+      data.startsAt, data.expiresAt, data.isActive ? 1 : 0,
+    ],
   );
   const row = await queryOne('SELECT * FROM coupons WHERE id = ? LIMIT 1', [result.insertId]);
   return toDto(row);
 }
 
 export async function adminUpdateCoupon(id, body) {
+  if (!id) throw new HttpError(400, 'INVALID_ID', 'ID mã giảm giá không hợp lệ.');
   const row = await queryOne('SELECT * FROM coupons WHERE id = ? LIMIT 1', [id]);
   if (!row) throw new HttpError(404, 'COUPON_NOT_FOUND', 'Không tìm thấy mã giảm giá.');
 
-  const { code, description, type, value, maxDiscount, minOrder, usageLimit, startsAt, expiresAt } = body;
+  const data = validateCouponPayload(body, row);
 
-  // Kiểm tra trùng code (nếu đổi code)
-  if (code && code.toUpperCase() !== row.code) {
-    const dup = await queryOne('SELECT id FROM coupons WHERE code = ? AND id <> ? LIMIT 1', [code.toUpperCase(), id]);
+  if (data.code !== row.code) {
+    const dup = await queryOne('SELECT id FROM coupons WHERE code = ? AND id <> ? LIMIT 1', [data.code, id]);
     if (dup) throw new HttpError(409, 'DUPLICATE_COUPON', 'Mã giảm giá đã tồn tại.');
   }
 
   await pool.query(
     `UPDATE coupons SET code = ?, description = ?, type = ?, value = ?, max_discount = ?,
-       min_order = ?, usage_limit = ?, starts_at = ?, expires_at = ?, updated_at = NOW()
+       min_order = ?, usage_limit = ?, starts_at = ?, expires_at = ?, is_active = ?, updated_at = NOW()
      WHERE id = ?`,
     [
-      (code ?? row.code).toUpperCase(), description ?? row.description,
-      type ?? row.type, value ?? row.value,
-      maxDiscount !== undefined ? maxDiscount : row.max_discount,
-      minOrder !== undefined ? minOrder : row.min_order,
-      usageLimit !== undefined ? usageLimit : row.usage_limit,
-      startsAt ?? row.starts_at, expiresAt ?? row.expires_at, id,
+      data.code, data.description, data.type, data.value,
+      data.maxDiscount, data.minOrder, data.usageLimit,
+      data.startsAt, data.expiresAt, data.isActive ? 1 : 0, id,
     ],
   );
   const updated = await queryOne('SELECT * FROM coupons WHERE id = ? LIMIT 1', [id]);
@@ -132,6 +209,7 @@ export async function adminUpdateCoupon(id, body) {
 }
 
 export async function adminToggleCoupon(id) {
+  if (!id) throw new HttpError(400, 'INVALID_ID', 'ID mã giảm giá không hợp lệ.');
   const row = await queryOne('SELECT id, is_active FROM coupons WHERE id = ? LIMIT 1', [id]);
   if (!row) throw new HttpError(404, 'COUPON_NOT_FOUND', 'Không tìm thấy mã giảm giá.');
   await pool.query('UPDATE coupons SET is_active = ?, updated_at = NOW() WHERE id = ?', [row.is_active ? 0 : 1, id]);
@@ -140,6 +218,7 @@ export async function adminToggleCoupon(id) {
 }
 
 export async function adminDeleteCoupon(id) {
+  if (!id) throw new HttpError(400, 'INVALID_ID', 'ID mã giảm giá không hợp lệ.');
   const row = await queryOne('SELECT id FROM coupons WHERE id = ? LIMIT 1', [id]);
   if (!row) throw new HttpError(404, 'COUPON_NOT_FOUND', 'Không tìm thấy mã giảm giá.');
   await pool.query('DELETE FROM coupons WHERE id = ?', [id]);
