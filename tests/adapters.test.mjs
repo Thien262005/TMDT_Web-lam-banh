@@ -15,6 +15,7 @@ globalThis.window = { dispatchEvent() {} };
 
 const ordersSvc = await import('../public/assets/js/services/orders.js');
 const couponsSvc = await import('../public/assets/js/services/coupons.js');
+const cartSvc = await import('../public/assets/js/services/cart.js');
 
 describe('M4 DTO Adapters (Backend -> Frontend)', () => {
   it('adaptOrderFromApi chuyển orderCode thành id hiển thị (#DH...), map items & customOptions.toppings, số tiền nguyên và ngày ISO', () => {
@@ -152,5 +153,84 @@ describe('M4 DTO Adapters (Backend -> Frontend)', () => {
     assert.equal(adapted.minOrder, 200000);
     assert.equal(adapted.usageLimit, 100);
     assert.equal(adapted.isActive, true);
+  });
+});
+
+describe('Cart stock enforcement (LỖI #1)', () => {
+  it('reconcileCartWithStock tự hạ số lượng vượt tồn, chặn chọn món hết hàng, không giới hạn bánh làm theo đơn', async () => {
+    localStorage.clear();
+    if (typeof cartSvc.clearCartStockSnapshot === 'function') cartSvc.clearCartStockSnapshot();
+    cartSvc.saveCartItems([
+      {
+        key: 'p9|s250|',
+        type: 'product',
+        productId: 'p9',
+        sizeId: 's250',
+        name: 'Brioche sữa tươi',
+        unitPrice: 85000,
+        quantity: 4,
+        selected: true,
+      },
+      {
+        key: 'p5|s16|',
+        type: 'product',
+        productId: 'p5',
+        sizeId: 's16',
+        name: 'Mousse xoài mặt gương',
+        unitPrice: 410000,
+        quantity: 1,
+        selected: true,
+      },
+      {
+        key: 'custom|1',
+        type: 'custom',
+        productId: 'custom',
+        name: 'Bánh thiết kế riêng',
+        unitPrice: 520000,
+        quantity: 2,
+        selected: true,
+      },
+    ]);
+
+    assert.equal(typeof cartSvc.syncCartStockWithServer, 'function', 'Thiếu export syncCartStockWithServer');
+    const mockServer = async () => ({
+      ok: false,
+      shortages: [
+        { productId: 'p9', sizeId: 's250', available: 3, requested: 4, keys: ['p9|s250|'] },
+        { productId: 'p5', sizeId: 's16', available: 0, requested: 1, keys: ['p5|s16|'] },
+      ],
+      variants: [
+        { productId: 'p9', sizeId: 's250', available: 3, requested: 4, trackStock: true, keys: ['p9|s250|'] },
+        { productId: 'p5', sizeId: 's16', available: 0, requested: 1, trackStock: true, keys: ['p5|s16|'] },
+      ],
+    });
+
+    const res = await cartSvc.syncCartStockWithServer(mockServer);
+    assert.equal(res.checked, true);
+    assert.equal(res.error, null);
+    assert.ok(res.adjustments.length >= 2, 'Phải có thông báo điều chỉnh cho món vượt tồn và hết hàng');
+    assert.deepEqual(res.outOfStockKeys, ['p5|s16|']);
+
+    const brioche = res.items.find((i) => i.key === 'p9|s250|');
+    const mousse = res.items.find((i) => i.key === 'p5|s16|');
+    const custom = res.items.find((i) => i.key === 'custom|1');
+    assert.equal(brioche.quantity, 3, 'Số lượng vượt tồn phải tự hạ về mức tối đa 3');
+    assert.equal(cartSvc.getCartItemMaxStock(brioche), 3, 'getCartItemMaxStock phải trả 3 theo tồn thực');
+    assert.equal(mousse.selected, false, 'Món hết hàng phải bị bỏ chọn thanh toán');
+    assert.equal(cartSvc.getCartItemMaxStock(mousse), 0);
+    assert.equal(custom.quantity, 2, 'Bánh thiết kế riêng không bị giới hạn tồn');
+    assert.equal(cartSvc.getCartItemMaxStock(custom), 99);
+  });
+
+  it('syncCartStockWithServer xử lý lỗi mạng thân thiện, không làm mất giỏ hàng', async () => {
+    localStorage.clear();
+    cartSvc.saveCartItems([
+      { key: 'p9|s250|', type: 'product', productId: 'p9', sizeId: 's250', name: 'Brioche', unitPrice: 85000, quantity: 2, selected: true },
+    ]);
+    const failingServer = async () => { throw new Error('Mất kết nối máy chủ'); };
+    const res = await cartSvc.syncCartStockWithServer(failingServer);
+    assert.equal(res.checked, false);
+    assert.ok(res.error);
+    assert.equal(cartSvc.getCartItems().length, 1);
   });
 });

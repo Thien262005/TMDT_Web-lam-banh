@@ -253,10 +253,12 @@ export async function checkCartStock(rawItems = []) {
   }
 
   const shortages = [];
+  const variants = [];
   for (const entry of grouped.values()) {
+    variants.push({ ...entry, trackStock: true });
     if (entry.requested > entry.available) {
       shortages.push(entry);
     }
   }
-  return { ok: shortages.length === 0, shortages };
+  return { ok: shortages.length === 0, shortages, variants };
 }
