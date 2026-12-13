@@ -376,6 +376,12 @@
 .vietqr-box { text-align: center; padding: var(--space-4); background: var(--cream-50); border: 1px solid var(--border); border-radius: var(--radius-card); }
 .vietqr-box img { margin-inline: auto; width: 16rem; max-width: 100%; border-radius: var(--radius-field); border: 1px solid var(--border); background: var(--white); }
 .countdown { font-family: var(--font-display); font-size: 1.5rem; font-weight: 700; color: var(--berry-600); }
+#vietqr-dialog .dialog-actions { flex-wrap: nowrap; justify-content: stretch; gap: var(--space-3); }
+#vietqr-dialog .dialog-actions .btn { flex: 1 1 0; padding-inline: var(--space-3); white-space: nowrap; }
+@media (max-width: 27.5rem) {
+  #vietqr-dialog .dialog-actions { flex-wrap: wrap; }
+  #vietqr-dialog .dialog-actions .btn { flex: 1 1 100%; }
+}
 
 /* ===== Đơn hàng & timeline ===== */
 .order-card { padding: var(--space-4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: var(--shadow-box); display: grid; gap: var(--space-3); }
