@@ -222,6 +222,11 @@ export async function simulateOrderPayment(code, { amount, referenceCode } = {})
   return http.post('/payments/' + encodeURIComponent(code) + '/simulate', { amount, referenceCode });
 }
 
+// Huỷ phiên thanh toán QR/chuyển khoản chưa thanh toán theo mã tham chiếu khó đoán (dùng được cho cả khách đăng nhập & vãng lai)
+export async function cancelPaymentByCode(referenceCode, reason = '') {
+  return http.post('/payments/' + encodeURIComponent(referenceCode) + '/cancel', { reason });
+}
+
 // Khách tự huỷ đơn (chỉ cho phép khi đang ở trạng thái 'pending')
 export async function cancelOrder(id, reason = 'Khách hàng yêu cầu huỷ', phone = '') {
   const body = phone ? { reason, phone } : { reason };

@@ -640,12 +640,16 @@ export async function cancelOrder(rawId, userId, reason = 'Khách hàng yêu c�
       [o.id],
     );
     await conn.query(
+      "UPDATE payments SET status = 'failed' WHERE order_id = ? AND status = 'pending'",
+      [o.id],
+    );
+    await conn.query(
       'INSERT INTO order_status_history (order_id, status, changed_by_user_id, note) VALUES (?, ?, ?, ?)',
       [o.id, 'cancelled', userId ?? null, reason],
     );
 
     // Hoàn tồn kho
-    await _restoreStock(o.id, userId, reason, conn);
+    await restoreOrderStockTx(o.id, userId, reason, conn);
 
     recordAudit({
       userId, action: 'order.cancel', targetType: 'order', targetId: String(o.id),
@@ -658,8 +662,8 @@ export async function cancelOrder(rawId, userId, reason = 'Khách hàng yêu c�
   return fetchOrderById(cancelledId);
 }
 
-/** Hoàn tồn kho cho đơn bị huỷ */
-async function _restoreStock(orderId, userId, note, conn) {
+/** Hoàn tồn kho cho đơn bị huỷ (dùng chung cho khách huỷ, admin huỷ, huỷ QR công khai và auto-expire) */
+export async function restoreOrderStockTx(orderId, userId, note, conn) {
   const [items] = await conn.query(
     `SELECT oi.variant_id, oi.quantity
      FROM order_items oi
@@ -669,6 +673,7 @@ async function _restoreStock(orderId, userId, note, conn) {
     [orderId],
   );
   for (const item of items) {
+    await conn.query('SELECT id FROM product_variants WHERE id = ? FOR UPDATE', [item.variant_id]);
     await conn.query(
       'UPDATE product_variants SET stock = stock + ? WHERE id = ?',
       [item.quantity, item.variant_id],
@@ -682,6 +687,7 @@ async function _restoreStock(orderId, userId, note, conn) {
     );
   }
 }
+const _restoreStock = restoreOrderStockTx;
 
 /* ======================================================================
    ADMIN: Danh sách và cập nhật đơn hàng

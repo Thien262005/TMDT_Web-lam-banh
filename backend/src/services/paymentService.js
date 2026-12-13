@@ -8,7 +8,7 @@ import { HttpError } from '../utils/httpError.js';
 import { parseId } from '../utils/ids.js';
 import { recordAudit } from '../utils/audit.js';
 import { verifySepaySignature } from './sepayVerifier.js';
-import { fetchOrderById } from './orderService.js';
+import { fetchOrderById, restoreOrderStockTx } from './orderService.js';
 
 function normalizeCode(v) {
   return String(v || '').trim().replace(/\s+/g, ' ').toUpperCase();
@@ -207,6 +207,97 @@ export async function getPublicPaymentStatus(codeParam) {
     amount: Number(row.amount),
     expiresAt: row.expires_at ? String(row.expires_at) : null,
   };
+}
+
+/* ======================================================================
+   0b. Huỷ đơn chuyển khoản/VietQR chưa thanh toán theo mã tham chiếu khó đoán:
+       POST /api/payments/:code/cancel (công khai, rate-limit, idempotent)
+   ====================================================================== */
+export async function cancelPendingPaymentByCode(codeParam, body = {}, req = null) {
+  const norm = normalizeCode(codeParam);
+  // Từ chối mã quá ngắn hoặc mã đơn tuần tự (DH260001) để không thể đoán huỷ đơn người khác
+  if (!norm || norm.length < 10 || /^DH\d{4,12}$/.test(norm)) {
+    throw new HttpError(404, 'PAYMENT_NOT_FOUND', 'Không tìm thấy giao dịch thanh toán.');
+  }
+
+  const reason = String(body?.reason || 'Khách huỷ thanh toán trước khi chuyển khoản').trim().slice(0, 250)
+    || 'Khách huỷ thanh toán trước khi chuyển khoản';
+
+  return withTransaction(async (conn) => {
+    const [payRows] = await conn.query(
+      `SELECT id, order_id, payment_method, amount, reference_code, status
+       FROM payments WHERE reference_code = ? LIMIT 1 FOR UPDATE`,
+      [norm],
+    );
+    const payment = payRows?.[0];
+    if (!payment) {
+      throw new HttpError(404, 'PAYMENT_NOT_FOUND', 'Không tìm thấy giao dịch thanh toán.');
+    }
+    if (payment.payment_method === 'cod') {
+      throw new HttpError(400, 'CANNOT_CANCEL', 'Đơn COD không huỷ qua đường thanh toán trực tuyến.');
+    }
+
+    const [orderRows] = await conn.query(
+      'SELECT id, order_code, status, payment_status FROM orders WHERE id = ? LIMIT 1 FOR UPDATE',
+      [payment.order_id],
+    );
+    const order = orderRows?.[0];
+    if (!order) {
+      throw new HttpError(404, 'ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng.');
+    }
+
+    if (payment.status === 'paid' || order.payment_status === 'paid') {
+      throw new HttpError(400, 'ALREADY_PAID', 'Đơn hàng đã được thanh toán, không thể huỷ qua mã QR.');
+    }
+
+    // Idempotent: nếu đơn đã bị huỷ trước đó, không hoàn tồn kho lần thứ hai
+    if (order.status === 'cancelled') {
+      if (payment.status === 'pending') {
+        await conn.query("UPDATE payments SET status = 'failed' WHERE id = ?", [payment.id]);
+      }
+      return { ok: true, alreadyCancelled: true, orderCode: order.order_code, status: 'cancelled' };
+    }
+
+    if (order.status !== 'pending') {
+      throw new HttpError(400, 'CANNOT_CANCEL', 'Đơn hàng đang được xử lý, không thể huỷ qua mã QR.');
+    }
+
+    if (payment.status !== 'pending' && payment.status !== 'expired') {
+      throw new HttpError(400, 'CANNOT_CANCEL', 'Giao dịch không ở trạng thái có thể huỷ.');
+    }
+
+    await conn.query(
+      "UPDATE orders SET status = 'cancelled', updated_at = NOW() WHERE id = ?",
+      [order.id],
+    );
+    await conn.query(
+      "UPDATE payments SET status = IF(status = 'expired', 'expired', 'failed') WHERE id = ?",
+      [payment.id],
+    );
+    await conn.query(
+      'INSERT INTO order_status_history (order_id, status, changed_by_user_id, note) VALUES (?, ?, NULL, ?)',
+      [order.id, 'cancelled', reason],
+    );
+
+    await restoreOrderStockTx(order.id, null, reason, conn);
+
+    await recordAudit({
+      userId: null,
+      action: 'order.cancel',
+      targetType: 'order',
+      targetId: String(order.id),
+      detail: {
+        orderCode: order.order_code,
+        referenceCode: payment.reference_code,
+        source: 'payment_qr_cancel',
+        before: 'pending',
+        after: 'cancelled',
+        reason,
+      },
+    }, req, conn);
+
+    return { ok: true, alreadyCancelled: false, orderCode: order.order_code, status: 'cancelled' };
+  });
 }
 
 /* ======================================================================

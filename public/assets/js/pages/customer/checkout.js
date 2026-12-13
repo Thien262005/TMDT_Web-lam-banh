@@ -12,7 +12,7 @@ import {
 import { validateCoupon } from '../../services/coupons.js';
 import { getPublicSettings } from '../../services/settings.js';
 import { getCurrentUser } from '../../services/auth.js';
-import { createOrder, cancelOrder, getPaymentStatus, simulateOrderPayment } from '../../services/orders.js';
+import { createOrder, cancelOrder, cancelPaymentByCode, getPaymentStatus, simulateOrderPayment } from '../../services/orders.js';
 import { checkCartStock, getCustomCakeCountByDate, isMadeToOrderItem } from '../../services/inventory.js';
 import { escapeHtml, icon, qs } from '../../utils/dom.js';
 import { formatVND, formatDate } from '../../utils/format.js';
@@ -534,11 +534,16 @@ const closeQr = async () => {
   if (orderToCancel && orderToCancel.paymentStatus !== 'paid') {
     isCancellingQr = true;
     try {
-      await cancelOrder(
-        orderToCancel.orderCode,
-        'Khách đóng cửa sổ thanh toán trước khi chuyển khoản',
-        orderToCancel.customer?.phone || '',
-      );
+      const refCode = orderToCancel.payment?.referenceCode;
+      if (refCode) {
+        await cancelPaymentByCode(refCode, 'Khách đóng cửa sổ thanh toán trước khi chuyển khoản');
+      } else {
+        await cancelOrder(
+          orderToCancel.orderCode,
+          'Khách đóng cửa sổ thanh toán trước khi chuyển khoản',
+          orderToCancel.customer?.phone || '',
+        );
+      }
     } catch (e) { /* đơn có thể đã hết hạn hoặc đã huỷ trước đó */ }
     isCancellingQr = false;
     if (placeBtn) placeBtn.disabled = false;

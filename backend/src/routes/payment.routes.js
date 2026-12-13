@@ -2,7 +2,7 @@
 import { Router } from 'express';
 import { paymentStatusLimiter } from '../middlewares/rateLimit.js';
 import { asyncHandler } from '../utils/httpError.js';
-import { getPublicPaymentStatus, simulatePayment, handleSepayWebhook } from '../services/paymentService.js';
+import { getPublicPaymentStatus, cancelPendingPaymentByCode, simulatePayment, handleSepayWebhook } from '../services/paymentService.js';
 
 export const paymentPublicRouter = Router();
 export const webhookRouter = Router();
@@ -10,6 +10,12 @@ export const webhookRouter = Router();
 /* ---- GET /payments/:code/status (công khai, rate-limit, chỉ tra theo mã tham chiếu khó đoán) ---- */
 paymentPublicRouter.get('/:code/status', paymentStatusLimiter, asyncHandler(async (req, res) => {
   const result = await getPublicPaymentStatus(req.params.code);
+  res.json(result);
+}));
+
+/* ---- POST /payments/:code/cancel (công khai, rate-limit, huỷ đơn QR/chuyển khoản chưa thanh toán theo mã tham chiếu) ---- */
+paymentPublicRouter.post('/:code/cancel', paymentStatusLimiter, asyncHandler(async (req, res) => {
+  const result = await cancelPendingPaymentByCode(req.params.code, req.body, req);
   res.json(result);
 }));
 

@@ -419,6 +419,102 @@ describe('1. Bảo mật thanh toán: không tin trạng thái thanh toán từ 
       process.env.PAYMENT_SANDBOX = 'false';
     }
   });
+
+  it('POST /api/payments/:code/cancel cho phép khách vãng lai huỷ đúng đơn QR chưa thanh toán, hoàn tồn 1 lần (idempotent), chặn mã sai 404 và chặn đơn đã thanh toán', async () => {
+    const tracked = await query(
+      `SELECT p.id AS product_id, pv.id AS variant_id, pv.variant_code, pv.stock
+       FROM products p INNER JOIN product_variants pv ON pv.product_id = p.id
+       WHERE p.is_active = 1 AND p.track_stock = 1 AND pv.stock >= 4
+       ORDER BY pv.stock DESC LIMIT 1`,
+    );
+    assert.ok(tracked.length > 0, 'Cần ít nhất 1 biến thể theo dõi tồn có stock >= 4');
+    const v = tracked[0];
+    const stockBefore = Number(v.stock);
+
+    // 1. Khách vãng lai (không token) đặt đơn VietQR mua 2 sản phẩm có track_stock
+    const ord = await call('POST', '/api/orders', {
+      body: {
+        items: [{ itemType: 'product', productId: `p${v.product_id}`, sizeId: v.variant_code, quantity: 2 }],
+        paymentMethod: 'vietqr',
+        customer: { fullName: 'Khách QR Vãng Lai', phone: '0987654321', email: 'guestqr@example.com' },
+        shippingAddress: '10 Hai Bà Trưng, Quận 1, TP. Hồ Chí Minh',
+        deliveryDate: futureDate(3),
+        deliverySlot: '14:00 – 16:00',
+      },
+    });
+    assert.equal(ord.status, 201);
+    trackOrder(ord.data);
+    const refCode = ord.data.payment.referenceCode;
+    const dbOrderId = Number(ord.data.id.slice(1));
+
+    const stockAfterOrder = Number((await query('SELECT stock FROM product_variants WHERE id = ?', [v.variant_id]))[0].stock);
+    assert.equal(stockAfterOrder, stockBefore - 2);
+
+    // 2. Mã sai / mã đơn tuần tự -> 404 (không thể đoán để huỷ đơn người khác)
+    const badCode = await call('POST', `/api/payments/${encodeURIComponent(ord.data.orderCode)}/cancel`, {
+      body: { reason: 'Thử đoán mã đơn' },
+    });
+    assert.equal(badCode.status, 404);
+    const wrongSuffix = await call('POST', `/api/payments/${encodeURIComponent(refCode.slice(0, -1) + (refCode.endsWith('A') ? 'B' : 'A'))}/cancel`);
+    assert.equal(wrongSuffix.status, 404);
+
+    // 3. Khách vãng lai huỷ đúng bằng mã tham chiếu khó đoán -> 200, hoàn tồn khớp + ghi inventory_movements & audit_logs
+    const cancel1 = await call('POST', `/api/payments/${encodeURIComponent(refCode)}/cancel`, {
+      body: { reason: 'Khách đóng cửa sổ QR' },
+    });
+    assert.equal(cancel1.status, 200);
+    assert.equal(cancel1.data.ok, true);
+    assert.equal(cancel1.data.alreadyCancelled, false);
+    assert.equal(cancel1.data.status, 'cancelled');
+
+    const stockAfterCancel1 = Number((await query('SELECT stock FROM product_variants WHERE id = ?', [v.variant_id]))[0].stock);
+    assert.equal(stockAfterCancel1, stockBefore);
+
+    const restores1 = await query(
+      "SELECT COUNT(*) AS cnt FROM inventory_movements WHERE order_id = ? AND reason = 'cancel_restore'",
+      [dbOrderId],
+    );
+    assert.equal(Number(restores1[0].cnt), 1);
+
+    const audits1 = await query(
+      "SELECT COUNT(*) AS cnt FROM audit_logs WHERE action = 'order.cancel' AND target_id = ?",
+      [String(dbOrderId)],
+    );
+    assert.ok(Number(audits1[0].cnt) >= 1);
+
+    // 4. Gọi huỷ lần 2 -> idempotent, KHÔNG hoàn tồn thêm
+    const cancel2 = await call('POST', `/api/payments/${encodeURIComponent(refCode)}/cancel`);
+    assert.equal(cancel2.status, 200);
+    assert.equal(cancel2.data.alreadyCancelled, true);
+    const stockAfterCancel2 = Number((await query('SELECT stock FROM product_variants WHERE id = ?', [v.variant_id]))[0].stock);
+    assert.equal(stockAfterCancel2, stockBefore);
+    const restores2 = await query(
+      "SELECT COUNT(*) AS cnt FROM inventory_movements WHERE order_id = ? AND reason = 'cancel_restore'",
+      [dbOrderId],
+    );
+    assert.equal(Number(restores2[0].cnt), 1);
+
+    // 5. Đơn đã thanh toán -> không thể huỷ qua endpoint này (400 ALREADY_PAID)
+    process.env.PAYMENT_SANDBOX = 'true';
+    try {
+      const paidOrd = await call('POST', '/api/orders', {
+        body: sampleProductOrder({ paymentMethod: 'vietqr' }),
+      });
+      assert.equal(paidOrd.status, 201);
+      trackOrder(paidOrd.data);
+      const paidRef = paidOrd.data.payment.referenceCode;
+      const sim = await call('POST', `/api/payments/${encodeURIComponent(paidRef)}/simulate`, {
+        body: { amount: paidOrd.data.total, referenceCode: paidRef },
+      });
+      assert.equal(sim.status, 200);
+
+      const cancelPaid = await call('POST', `/api/payments/${encodeURIComponent(paidRef)}/cancel`);
+      assert.equal(cancelPaid.status, 400);
+      assert.equal(cancelPaid.data.code, 'ALREADY_PAID');
+    } finally {
+      process.env.PAYMENT_SANDBOX = 'false';
+    }
+  });
 });
 
 describe('2. Bảo vệ API tra cứu đơn hàng: không lộ PII khách hàng', () => {
