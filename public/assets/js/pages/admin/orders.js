@@ -1,8 +1,9 @@
 // orders.js – quản lý đơn hàng admin (lọc trạng thái/ngày, xem chi tiết, đổi trạng thái, in phiếu)
 import { initAdminLayout } from '../../components/admin-layout.js';
+import { confirmDialog } from '../../components/dialog.js';
 import { renderPagination } from '../../components/pagination.js';
 import { showToast } from '../../components/toast.js';
-import { adminListOrders, adminUpdateOrder, getOrderById } from '../../services/orders.js';
+import { adminListOrders, adminUpdateOrder, adminConfirmPayment, getOrderById } from '../../services/orders.js';
 import { hasPermission } from '../../services/roles.js';
 import { escapeHtml, icon, qs, getPathSegment } from '../../utils/dom.js';
 import { formatVND, formatDate, formatDateTime } from '../../utils/format.js';
@@ -124,32 +125,44 @@ if (admin) {
   async function renderDetail(id) {
     try {
       const o = await getOrderById(id);
+      const code = o.orderCode || o.id;
       const st = STATUS_INFO[o.status] || { label: o.status, badge: 'badge-gray' };
+      const refCode = o.payment?.referenceCode || `TBM ${code}`;
+      const canConfirmPay = canUpdateOrder && o.paymentStatus !== 'paid' && o.status !== 'cancelled';
 
-      const itemsHtml = o.items.map((i) => `
+      const itemsHtml = (o.items || []).map((i) => {
+        const d = i.customDetails || i.customOptions;
+        const toppingText = d && Array.isArray(d.toppings) && d.toppings.length
+          ? d.toppings.map((t) => (typeof t === 'string' ? t : t.label)).join(', ')
+          : '';
+        return `
         <tr>
           <td>
-            <strong>${escapeHtml(i.name)}</strong>
+            <strong>${escapeHtml(i.name || i.productName)}</strong>
             <div class="muted" style="font-size:.8125rem">${i.sizeLabel ? escapeHtml(i.sizeLabel) : ''}${i.flavorLabel ? ' • ' + escapeHtml(i.flavorLabel) : ''}</div>
             ${i.note ? `<div style="font-size:.8125rem">Chữ ghi: “${escapeHtml(i.note)}”</div>` : ''}
-            ${i.customDetails ? `<div style="font-size:.8125rem">Cốt ${escapeHtml(i.customDetails.sponge)}, ${escapeHtml(i.customDetails.cream)} (${escapeHtml(i.customDetails.color)}), Nhân: ${escapeHtml(i.customDetails.filling)}${i.customDetails.toppings?.length ? ', Topping: ' + escapeHtml(i.customDetails.toppings.join(', ')) : ''}</div>` : ''}
+            ${d ? `<div style="font-size:.8125rem">Cốt ${escapeHtml(d.sponge || '')}, ${escapeHtml(d.cream || '')} (${escapeHtml(d.color || '')}), Nhân: ${escapeHtml(d.filling || '')}${toppingText ? ', Topping: ' + escapeHtml(toppingText) : ''}</div>` : ''}
           </td>
           <td>${i.quantity}</td>
           <td>${formatVND(i.unitPrice)}</td>
           <td><strong>${formatVND(i.unitPrice * i.quantity)}</strong></td>
-        </tr>`).join('');
+        </tr>`;
+      }).join('');
 
       root.innerHTML = `
         <div class="stack">
           <div class="row no-print" style="justify-content:space-between">
             <a href="/admin/don-hang" class="btn btn-secondary">${icon('arrow_back')}Danh sách đơn</a>
-            <button type="button" class="btn" id="print-order-btn">${icon('print')}In phiếu giao bánh</button>
+            <div class="row" style="gap:.5rem">
+              ${canConfirmPay ? `<button type="button" class="btn btn-berry" id="confirm-payment-btn">${icon('payments', 'icon-sm')}Xác nhận thanh toán</button>` : ''}
+              <button type="button" class="btn" id="print-order-btn">${icon('print')}In phiếu giao bánh</button>
+            </div>
           </div>
 
           <div class="card stack">
             <div class="row" style="justify-content:space-between;border-bottom:2px solid var(--border);padding-bottom:1rem">
               <div>
-                <h1 style="font-size:1.75rem;margin:0">Phiếu đơn hàng #${escapeHtml(o.id)}</h1>
+                <h1 style="font-size:1.75rem;margin:0">Phiếu đơn hàng #${escapeHtml(code)}</h1>
                 <p class="muted" style="margin:.25rem 0 0">Đặt lúc ${formatDateTime(o.createdAt)} • Giao ${escapeHtml(o.deliverySlot)}, ${formatDate(o.deliveryDate)}</p>
               </div>
               <span class="badge ${st.badge}" style="font-size:.95rem">${escapeHtml(st.label)}</span>
@@ -158,13 +171,14 @@ if (admin) {
             <div class="form-row cols-2">
               <div>
                 <h2 style="font-size:1.125rem">Khách hàng</h2>
-                <p style="margin:0">${escapeHtml(o.customer.fullName)}<br>${escapeHtml(o.customer.phone)} • ${escapeHtml(o.customer.email)}<br>${escapeHtml(o.shippingAddress)}</p>
+                <p style="margin:0">${escapeHtml(o.customer?.fullName || '')}<br>${escapeHtml(o.customer?.phone || '')}${o.customer?.email ? ' • ' + escapeHtml(o.customer.email) : ''}<br>${escapeHtml(o.shippingAddress)}</p>
                 ${o.note ? `<p style="margin:.5rem 0 0"><strong>Ghi chú:</strong> ${escapeHtml(o.note)}</p>` : ''}
               </div>
               <div>
                 <h2 style="font-size:1.125rem">Thanh toán</h2>
                 <p style="margin:0">Phương thức: <strong>${escapeHtml(PAYMENT_LABELS[o.paymentMethod] || o.paymentMethod)}</strong><br>
-                Trạng thái: <strong>${o.paymentStatus === 'paid' ? 'Đã thanh toán' : 'Chưa thanh toán'}</strong></p>
+                Trạng thái: <strong>${o.paymentStatus === 'paid' ? 'Đã thanh toán' : o.paymentStatus === 'refunded' ? 'Đã hoàn tiền' : 'Chưa thanh toán'}</strong><br>
+                Mã tham chiếu: <code>${escapeHtml(refCode)}</code></p>
               </div>
             </div>
 
@@ -186,33 +200,31 @@ if (admin) {
           </div>
 
           ${canUpdateOrder
-            ? `<form class="card no-print" id="order-status-form">
-                <h2 style="font-size:1.25rem">Cập nhật xử lý đơn</h2>
-                <div class="form-row cols-3">
-                  <div class="field">
-                    <label for="st-select">Trạng thái đơn</label>
-                    <select class="select" id="st-select" name="status">
-                      <option value="pending">Chờ xác nhận</option>
-                      <option value="making">Đang làm bánh</option>
-                      <option value="shipping">Đang giao</option>
-                      <option value="completed">Hoàn thành</option>
-                      <option value="cancelled">Đã huỷ</option>
-                    </select>
+            ? (o.status === 'cancelled'
+              ? `<div class="card no-print row" style="gap:.5rem;font-size:.9375rem">${icon('cancel', 'icon-sm')}<span class="muted">Đơn hàng đã huỷ và hoàn tồn kho, không thể mở lại trạng thái.</span></div>`
+              : `<form class="card no-print" id="order-status-form">
+                  <h2 style="font-size:1.25rem">Cập nhật trạng thái xử lý</h2>
+                  <div class="form-row cols-2">
+                    <div class="field">
+                      <label for="st-select">Trạng thái đơn</label>
+                      <select class="select" id="st-select" name="status">
+                        <option value="pending">Chờ xác nhận</option>
+                        <option value="making">Đang làm bánh</option>
+                        <option value="shipping">Đang giao</option>
+                        <option value="completed">Hoàn thành</option>
+                        <option value="cancelled">Đã huỷ</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="st-note">Ghi chú cập nhật</label>
+                      <input class="input" id="st-note" name="note" type="text" maxlength="120" placeholder="Ví dụ: Đã giao shipper">
+                    </div>
                   </div>
-                  <div class="field">
-                    <label for="pay-select">Thanh toán</label>
-                    <select class="select" id="pay-select" name="paymentStatus">
-                      <option value="unpaid">Chưa thanh toán</option>
-                      <option value="paid">Đã thanh toán</option>
-                    </select>
+                  <div class="row" style="gap:.75rem;margin-top:.5rem">
+                    <button type="submit" class="btn btn-berry">Lưu trạng thái</button>
+                    ${canConfirmPay ? '<span class="muted" style="font-size:.875rem">Để xác nhận đã nhận tiền, dùng nút "Xác nhận thanh toán" phía trên.</span>' : ''}
                   </div>
-                  <div class="field">
-                    <label for="st-note">Ghi chú cập nhật</label>
-                    <input class="input" id="st-note" name="note" type="text" maxlength="120" placeholder="Ví dụ: Đã giao shipper">
-                  </div>
-                </div>
-                <button type="submit" class="btn btn-berry">Lưu trạng thái</button>
-              </form>`
+                </form>`)
             : `<div class="card no-print row" style="gap:.5rem;font-size:.9375rem">
                 ${icon('visibility', 'icon-sm')}
                 <span class="muted">Vai trò của bạn chỉ có quyền xem đơn hàng, không có quyền cập nhật trạng thái xử lý.</span>
@@ -220,20 +232,45 @@ if (admin) {
         </div>`;
 
       qs('#print-order-btn').addEventListener('click', () => window.print());
-      if (canUpdateOrder) {
+
+      const confirmPayBtn = qs('#confirm-payment-btn');
+      if (confirmPayBtn) {
+        confirmPayBtn.addEventListener('click', async () => {
+          const ok = await confirmDialog({
+            title: `Xác nhận thanh toán đơn #${code}?`,
+            message: `Số tiền đối soát: ${formatVND(o.total)} — Mã tham chiếu: ${refCode}. Thao tác sẽ được ghi vào nhật ký hoạt động.`,
+            confirmText: 'Xác nhận đã nhận tiền',
+          });
+          if (!ok) return;
+          confirmPayBtn.disabled = true;
+          try {
+            const noteInput = qs('#st-note');
+            await adminConfirmPayment(code, {
+              amount: o.total,
+              referenceCode: refCode,
+              note: noteInput ? noteInput.value.trim() : '',
+            });
+            showToast('Đã xác nhận thanh toán thành công.');
+            renderDetail(code);
+          } catch (err) {
+            showToast(err.message || 'Không thể xác nhận thanh toán.', 'error');
+            confirmPayBtn.disabled = false;
+          }
+        });
+      }
+
+      if (canUpdateOrder && o.status !== 'cancelled') {
         qs('#st-select').value = o.status;
-        qs('#pay-select').value = o.paymentStatus;
         qs('#order-status-form').addEventListener('submit', async (e) => {
           e.preventDefault();
           const f = e.target;
           try {
-            await adminUpdateOrder(o.id, {
+            await adminUpdateOrder(code, {
               status: f.elements.status.value,
-              paymentStatus: f.elements.paymentStatus.value,
               note: f.elements.note.value.trim(),
             });
-            showToast('Đã cập nhật đơn hàng.');
-            renderDetail(o.id);
+            showToast('Đã cập nhật trạng thái đơn hàng.');
+            renderDetail(code);
           } catch (err) {
             showToast(err.message || 'Không thể cập nhật đơn hàng.', 'error');
           }
