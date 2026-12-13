@@ -35,11 +35,14 @@ export async function getPublicCoupons() {
 }
 
 /* ---------- Kiểm tra và trả về chi tiết mã giảm giá ---------- */
-export async function validateCoupon(code, subtotal) {
+export async function validateCoupon(code, subtotal, conn = pool, { forUpdate = false } = {}) {
   const trimmed = String(code ?? '').trim().toUpperCase();
   if (!trimmed) throw new HttpError(400, 'EMPTY_COUPON', 'Vui lòng nhập mã giảm giá.');
 
-  const row = await queryOne('SELECT * FROM coupons WHERE code = ? LIMIT 1', [trimmed]);
+  const sql = forUpdate
+    ? 'SELECT * FROM coupons WHERE code = ? LIMIT 1 FOR UPDATE'
+    : 'SELECT * FROM coupons WHERE code = ? LIMIT 1';
+  const row = await queryOne(sql, [trimmed], conn);
   if (!row) throw new HttpError(404, 'COUPON_NOT_FOUND', 'Mã giảm giá không tồn tại.');
 
   const today = new Date().toISOString().slice(0, 10);
