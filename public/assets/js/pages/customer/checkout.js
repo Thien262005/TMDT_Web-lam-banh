@@ -165,8 +165,10 @@ function renderCheckout() {
             <div class="field">
               <label for="co-slot">Khung giờ giao</label>
               <select class="select" id="co-slot" name="deliverySlot">
-                ${['08:00 – 10:00', '10:00 – 12:00', '14:00 – 16:00', '16:00 – 18:00', '18:00 – 20:00'].map((s) =>
-                  `<option value="${s}" ${s === initSlot ? 'selected' : ''}>${s}</option>`).join('')}
+                ${(Array.isArray(settings.deliverySlots) && settings.deliverySlots.length
+                  ? settings.deliverySlots
+                  : ['08:00 – 10:00', '10:00 – 12:00', '14:00 – 16:00', '16:00 – 18:00', '18:00 – 20:00']).map((s) =>
+                  `<option value="${escapeHtml(s)}" ${s === initSlot ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('')}
               </select>
             </div>
           </div>

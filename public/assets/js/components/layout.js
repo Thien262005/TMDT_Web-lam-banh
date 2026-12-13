@@ -1,10 +1,12 @@
 // layout.js – header, footer, menu mobile dùng chung cho mọi trang khách
 import { USE_MOCK, SHOP_NAME, HOTLINE, SHOP_EMAIL, SHOP_ADDRESS } from '../config.js';
-import { icon, escapeHtml, qs } from '../utils/dom.js';
+import { icon, escapeHtml, qs, qsa } from '../utils/dom.js';
+import { formatVND } from '../utils/format.js';
 import { getCurrentUser, logout, bootstrapSession } from '../services/auth.js';
 import { tokenStore } from '../services/http.js';
 import { isStaffRole, getDefaultAdminPath } from '../services/roles.js';
 import { getCartCount } from '../services/cart.js';
+import { getPublicSettings, getCachedPublicSettings } from '../services/settings.js';
 import { initCustomerChat } from './chat-widget.js';
 import { initCarousels } from './carousel.js';
 import { showToast } from './toast.js';
@@ -22,10 +24,34 @@ function isCurrent(href) {
   return window.location.pathname.replace(/\/$/, '') === href;
 }
 
-function brandHtml() {
-  return `<a href="/" class="brand" aria-label="${SHOP_NAME} – về trang chủ">
+function normalizeSiteSettings(raw) {
+  const s = raw && typeof raw === 'object' ? raw : {};
+  const shipping = s.shipping && typeof s.shipping === 'object' ? s.shipping : {};
+  const openingHours = Array.isArray(s.openingHours) && s.openingHours.length > 0
+    ? s.openingHours
+    : [{ day: 'Mỗi ngày', hours: '07:00 – 21:00' }];
+  const hoursText = openingHours.length === 1
+    ? `${openingHours[0].hours} mỗi ngày`
+    : openingHours.map((h) => `${h.day}: ${h.hours}`).join(' • ');
+  return {
+    shopName: String(s.shopName || SHOP_NAME).trim() || SHOP_NAME,
+    phone: String(s.phone || HOTLINE).trim() || HOTLINE,
+    email: String(s.email || SHOP_EMAIL).trim() || SHOP_EMAIL,
+    address: String(s.address || SHOP_ADDRESS).trim() || SHOP_ADDRESS,
+    freeFrom: Number.isFinite(Number(shipping.freeFrom)) ? Number(shipping.freeFrom) : 500000,
+    minLeadHours: Number.isFinite(Number(shipping.minLeadHours)) ? Number(shipping.minLeadHours) : 4,
+    hoursText,
+  };
+}
+
+function topbarMessage(st) {
+  return `Miễn phí giao hàng đơn từ ${formatVND(st.freeFrom)} – Đặt trước tối thiểu ${st.minLeadHours} giờ`;
+}
+
+function brandHtml(shopName = SHOP_NAME) {
+  return `<a href="/" class="brand" aria-label="${escapeHtml(shopName)} – về trang chủ">
     <span class="brand-mark">${icon('cloud', 'filled')}</span>
-    <span class="brand-name">${SHOP_NAME}</span>
+    <span class="brand-name" data-shop-name>${escapeHtml(shopName)}</span>
   </a>`;
 }
 
@@ -46,7 +72,8 @@ function accountLink(user) {
   };
 }
 
-function headerHtml() {
+function headerHtml(rawSettings = null) {
+  const st = normalizeSiteSettings(rawSettings);
   const user = getCurrentUser();
   const account = accountLink(user);
   const navHtml = NAV_LINKS.map((link) => {
@@ -62,10 +89,10 @@ function headerHtml() {
     .join('');
 
   return `
-    <div class="topbar"><p>${icon('local_shipping', 'icon-sm')}Miễn phí giao hàng đơn từ 500.000 ₫ – Đặt trước tối thiểu 4 giờ</p></div>
+    <div class="topbar"><p>${icon('local_shipping', 'icon-sm')}<span data-shop-topbar>${escapeHtml(topbarMessage(st))}</span></p></div>
     <div class="container header-inner">
       <button type="button" class="icon-btn menu-toggle" data-open-menu aria-label="Mở menu" aria-haspopup="dialog">${icon('menu')}</button>
-      ${brandHtml()}
+      ${brandHtml(st.shopName)}
       <nav class="main-nav" aria-label="Menu chính">${navHtml}</nav>
       ${searchFormHtml('header-search')}
       <div class="header-actions">
@@ -79,7 +106,7 @@ function headerHtml() {
     </div>
     <dialog class="mobile-menu" aria-label="Menu" data-mobile-menu>
       <div class="mobile-menu-inner">
-        <div class="mobile-menu-head">${brandHtml()}<button type="button" class="icon-btn" data-close-menu aria-label="Đóng menu">${icon('close')}</button></div>
+        <div class="mobile-menu-head">${brandHtml(st.shopName)}<button type="button" class="icon-btn" data-close-menu aria-label="Đóng menu">${icon('close')}</button></div>
         <form class="header-search" style="display:block;width:100%" role="search" action="/banh-kem" method="get">
           <label for="mobile-search" class="sr-only">Tìm bánh</label>
           <input id="mobile-search" name="q" type="search" maxlength="60" placeholder="Tìm bánh, hương vị...">
@@ -87,12 +114,13 @@ function headerHtml() {
         </form>
         <nav class="mobile-nav" aria-label="Menu di động">${mobileNav}</nav>
         <div class="mobile-contact"><strong>Cần tư vấn nhanh?</strong><br>
-          <a href="tel:${HOTLINE.replace(/\s/g, '')}" class="row" style="gap:.5rem;min-height:2.75rem">${icon('call', 'icon-sm')}<strong>${HOTLINE}</strong></a></div>
+          <a href="tel:${escapeHtml(st.phone.replace(/\s/g, ''))}" data-shop-phone-link class="row" style="gap:.5rem;min-height:2.75rem">${icon('call', 'icon-sm')}<strong data-shop-phone>${escapeHtml(st.phone)}</strong></a></div>
       </div>
     </dialog>`;
 }
 
-function footerHtml() {
+function footerHtml(rawSettings = null) {
+  const st = normalizeSiteSettings(rawSettings);
   const shop = [
     ['/banh-kem/banh-sinh-nhat', 'Bánh sinh nhật'], ['/banh-kem/banh-cuoi', 'Bánh cưới'], ['/banh-kem/banh-lanh', 'Bánh lạnh'],
     ['/banh-kem/cupcake', 'Cupcake'], ['/thiet-ke-banh', 'Thiết kế bánh theo yêu cầu'],
@@ -102,7 +130,7 @@ function footerHtml() {
   return `
     <div class="container footer-grid">
       <div>
-        ${brandHtml()}
+        ${brandHtml(st.shopName)}
         <p style="margin-top:1rem;max-width:20rem;font-size:.875rem">Bánh kem tươi làm mỗi ngày bằng bơ, trứng và trái cây thật. Chiếc bánh nào cũng có thể làm theo ý bạn.</p>
       </div>
       <nav aria-label="Danh mục bánh"><h2>Cửa hàng</h2><ul>${list(shop)}</ul></nav>
@@ -110,17 +138,30 @@ function footerHtml() {
       <div>
         <h2>Liên hệ</h2>
         <ul class="footer-contact">
-          <li>${icon('location_on', 'icon-sm')}<span>${SHOP_ADDRESS}</span></li>
-          <li>${icon('call', 'icon-sm')}<a href="tel:${HOTLINE.replace(/\s/g, '')}">${HOTLINE}</a></li>
-          <li>${icon('mail', 'icon-sm')}<a href="mailto:${SHOP_EMAIL}">${SHOP_EMAIL}</a></li>
-          <li>${icon('schedule', 'icon-sm')}<span>07:00 – 21:00 mỗi ngày</span></li>
+          <li>${icon('location_on', 'icon-sm')}<span data-shop-address>${escapeHtml(st.address)}</span></li>
+          <li>${icon('call', 'icon-sm')}<a href="tel:${escapeHtml(st.phone.replace(/\s/g, ''))}" data-shop-phone-link><span data-shop-phone>${escapeHtml(st.phone)}</span></a></li>
+          <li>${icon('mail', 'icon-sm')}<a href="mailto:${escapeHtml(st.email)}" data-shop-email-link><span data-shop-email>${escapeHtml(st.email)}</span></a></li>
+          <li>${icon('schedule', 'icon-sm')}<span data-shop-hours>${escapeHtml(st.hoursText)}</span></li>
         </ul>
       </div>
     </div>
     <div class="footer-bottom"><div class="container">
-      <p>© ${new Date().getFullYear()} ${SHOP_NAME}. Đồ án môn Thương mại điện tử.</p>
+      <p>© ${new Date().getFullYear()} <span data-shop-name>${escapeHtml(st.shopName)}</span>. Đồ án môn Thương mại điện tử.</p>
       <p>${icon('lock', 'icon-sm')}Thanh toán mô phỏng, không phát sinh giao dịch thật.</p>
     </div></div>`;
+}
+
+function applyPublicSettingsToDom(rawSettings) {
+  const st = normalizeSiteSettings(rawSettings);
+  const cleanTel = st.phone.replace(/\s/g, '');
+  qsa('[data-shop-topbar]').forEach((el) => { el.textContent = topbarMessage(st); });
+  qsa('[data-shop-name]').forEach((el) => { el.textContent = st.shopName; });
+  qsa('[data-shop-address]').forEach((el) => { el.textContent = st.address; });
+  qsa('[data-shop-phone]').forEach((el) => { el.textContent = st.phone; });
+  qsa('[data-shop-phone-link]').forEach((el) => { el.setAttribute('href', `tel:${cleanTel}`); });
+  qsa('[data-shop-email]').forEach((el) => { el.textContent = st.email; });
+  qsa('[data-shop-email-link]').forEach((el) => { el.setAttribute('href', `mailto:${st.email}`); });
+  qsa('[data-shop-hours]').forEach((el) => { el.textContent = st.hoursText; });
 }
 
 function updateCartCount() {
@@ -136,10 +177,16 @@ function updateCartCount() {
 // Gọi 1 lần ở đầu mỗi trang khách
 export function initLayout() {
   installImageFallback();
+  const cachedSettings = getCachedPublicSettings();
   const headerEl = qs('#site-header');
   const footerEl = qs('#site-footer');
-  if (headerEl) headerEl.innerHTML = headerHtml();
-  if (footerEl) footerEl.innerHTML = footerHtml();
+  if (headerEl) headerEl.innerHTML = headerHtml(cachedSettings);
+  if (footerEl) footerEl.innerHTML = footerHtml(cachedSettings);
+
+  // Đồng bộ cài đặt công khai (hotline, địa chỉ, email, giờ mở cửa, freeship, lead time) từ server/cache
+  getPublicSettings().then((pub) => {
+    if (pub) applyPublicSettingsToDom(pub);
+  }).catch(() => { /* giữ giá trị dự phòng từ config.js */ });
 
   // Bật/tắt thanh tìm kiếm gọn khi chiều rộng < 1280px
   const searchBtn = qs('[data-toggle-search]');
@@ -196,7 +243,7 @@ export function initLayout() {
     bootstrapSession().then((fresh) => {
       const nextSnapshot = JSON.stringify(fresh);
       if (nextSnapshot !== prevSnapshot && headerEl) {
-        headerEl.innerHTML = headerHtml();
+        headerEl.innerHTML = headerHtml(getCachedPublicSettings());
         updateCartCount();
         window.dispatchEvent(new CustomEvent('session:refreshed', { detail: fresh }));
       }

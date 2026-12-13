@@ -5,11 +5,47 @@ import { db, wait, newId } from './_mock.js';
 import { recordAuditLog } from './audit.js';
 import { requirePermission } from './roles.js';
 
-export async function getPublicSettings() {
-  if (!USE_MOCK) return http.get('/settings/public');
+const PUBLIC_SETTINGS_CACHE_KEY = 'tbm_public_settings_cache';
+const PUBLIC_SETTINGS_TTL_MS = 60 * 1000;
+
+export function getCachedPublicSettings() {
+  if (typeof sessionStorage === 'undefined') return null;
+  try {
+    const raw = sessionStorage.getItem(PUBLIC_SETTINGS_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.data || (Date.now() - Number(parsed.ts || 0)) > PUBLIC_SETTINGS_TTL_MS) return null;
+    return parsed.data;
+  } catch {
+    return null;
+  }
+}
+
+export function invalidatePublicSettingsCache() {
+  if (typeof sessionStorage === 'undefined') return;
+  try { sessionStorage.removeItem(PUBLIC_SETTINGS_CACHE_KEY); } catch { /* bỏ qua */ }
+}
+
+function writePublicSettingsCache(data) {
+  if (typeof sessionStorage === 'undefined' || !data) return;
+  try {
+    sessionStorage.setItem(PUBLIC_SETTINGS_CACHE_KEY, JSON.stringify({ data, ts: Date.now() }));
+  } catch { /* bỏ qua khi storage đầy */ }
+}
+
+export async function getPublicSettings({ forceRefresh = false } = {}) {
+  if (!forceRefresh) {
+    const cached = getCachedPublicSettings();
+    if (cached) return cached;
+  }
+  if (!USE_MOCK) {
+    const data = await http.get('/settings/public');
+    writePublicSettingsCache(data);
+    return data;
+  }
   await wait(80);
   const s = db.getObject('settings');
-  return {
+  const data = {
     shopName: s.shopName,
     phone: s.phone,
     email: s.email,
@@ -21,6 +57,8 @@ export async function getPublicSettings() {
     showOutOfStock: s.showOutOfStock !== false,
     seo: s.seo,
   };
+  writePublicSettingsCache(data);
+  return data;
 }
 
 export async function listBanners() {
@@ -108,6 +146,7 @@ export async function adminGetSettings() {
 }
 
 export async function adminSaveSettings(data) {
+  invalidatePublicSettingsCache();
   if (!USE_MOCK) return http.put('/admin/settings', data);
   requirePermission('settings.manage');
   await wait(200);
