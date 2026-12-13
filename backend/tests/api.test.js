@@ -190,6 +190,19 @@ describe('Xác thực', () => {
     const blocked = await call('POST', '/api/auth/reset-password', { body: { email, code: f2.data.demoCode, newPassword: 'Khac12345' } });
     assert.equal(blocked.status, 429);
   });
+
+  it('reset-password chặn tài khoản đã bị khoá (403 ACCOUNT_LOCKED)', async () => {
+    const email = `otplock${stamp}@example.com`;
+    const reg = await call('POST', '/api/auth/register', { body: { fullName: 'Trần Khoá', email, phone: '0966666677', password: 'Abcd1234' } });
+    const uid = Number(reg.data.user.id.slice(1));
+    created.users.push(uid);
+    const f = await call('POST', '/api/auth/forgot-password', { body: { email } });
+    assert.equal(f.status, 200);
+    await query("UPDATE users SET status = 'locked' WHERE id = ?", [uid]);
+    const res = await call('POST', '/api/auth/reset-password', { body: { email, code: f.data.demoCode, newPassword: 'Moi12345' } });
+    assert.equal(res.status, 403);
+    assert.equal(res.data.code, 'ACCOUNT_LOCKED');
+  });
 });
 
 describe('Phân quyền (RBAC)', () => {
@@ -657,7 +670,8 @@ describe('Quản lý Vai trò (/api/admin/roles)', () => {
 
     const logs = await auditSince('role.permission_toggle', `AND target_id = '${code}'`);
     assert.equal(logs.length, 2);
-    assert.deepEqual(JSON.parse(JSON.stringify(logs[0].detail)).addedParents, ['orders.view']);
+    const detail0 = typeof logs[0].detail === 'string' ? JSON.parse(logs[0].detail) : logs[0].detail;
+    assert.deepEqual(detail0.addedParents, ['orders.view']);
   });
 
   it('DELETE: chặn vai trò hệ thống, chặn ROLE_IN_USE, xoá được vai trò tuỳ chỉnh', async () => {
@@ -816,8 +830,9 @@ describe('Quản lý Nhân sự nội bộ (/api/admin/staff)', () => {
     assert.equal((await query('SELECT role FROM users WHERE id = ?', [idNum(victimId)]))[0].role, 'baker');
     const logs = await auditSince('staff.role_change', `AND target_id = '${victimId}'`);
     assert.equal(logs.length, 1);
-    assert.equal(logs[0].detail.before, 'staff');
-    assert.equal(logs[0].detail.after, 'baker');
+    const detail0 = typeof logs[0].detail === 'string' ? JSON.parse(logs[0].detail) : logs[0].detail;
+    assert.equal(detail0.before, 'staff');
+    assert.equal(detail0.after, 'baker');
 
     r = await patch(victimId, 'baker'); // không đổi -> không ghi thêm audit
     assert.equal(r.status, 200);
