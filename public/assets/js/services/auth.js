@@ -1,7 +1,16 @@
 // auth.js – đăng ký, đăng nhập, đăng xuất, quên mật khẩu, hồ sơ và sổ địa chỉ (API thật)
 import { http, ApiError, tokenStore } from './http.js';
+import { clearLegacyAndUserChatCache } from './chat.js';
 
 const SESSION_KEY = 'tbm_session';
+
+function notifyAuthChanged(user) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('auth:changed', { detail: { user: user || null } }));
+    }
+  } catch { /* bỏ qua môi trường không có DOM */ }
+}
 
 function toPublicUser(user) {
   const copy = Object.assign({}, user);
@@ -10,8 +19,17 @@ function toPublicUser(user) {
 }
 
 function saveSession(user) {
+  const prev = getCurrentUser();
   const pub = toPublicUser(user);
+  if (prev && prev.id && pub && pub.id && String(prev.id) !== String(pub.id)) {
+    clearLegacyAndUserChatCache(prev.id);
+  } else {
+    clearLegacyAndUserChatCache(null);
+  }
   localStorage.setItem(SESSION_KEY, JSON.stringify(pub));
+  if (!prev || !pub || String(prev.id || '') !== String(pub.id || '')) {
+    notifyAuthChanged(pub);
+  }
   return pub;
 }
 
@@ -39,8 +57,11 @@ export async function bootstrapSession({ force = false } = {}) {
       return getCurrentUser();
     } catch (error) {
       if (error && (error.status === 401 || error.code === 'ACCOUNT_LOCKED')) {
+        const prev = getCurrentUser();
         tokenStore.clear();
         localStorage.removeItem(SESSION_KEY);
+        clearLegacyAndUserChatCache(prev?.id);
+        notifyAuthChanged(null);
         return null;
       }
       return getCurrentUser();
@@ -80,9 +101,12 @@ export async function register({ fullName, email, phone, password }) {
 }
 
 export async function logout() {
+  const prev = getCurrentUser();
   try { await http.post('/auth/logout'); } catch (error) { /* bỏ qua lỗi mạng */ }
   tokenStore.clear();
   localStorage.removeItem(SESSION_KEY);
+  clearLegacyAndUserChatCache(prev?.id);
+  notifyAuthChanged(null);
 }
 
 export async function requestPasswordReset(email) {

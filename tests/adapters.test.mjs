@@ -16,6 +16,7 @@ globalThis.window = { dispatchEvent() {} };
 const ordersSvc = await import('../public/assets/js/services/orders.js');
 const couponsSvc = await import('../public/assets/js/services/coupons.js');
 const cartSvc = await import('../public/assets/js/services/cart.js');
+const chatSvc = await import('../public/assets/js/services/chat.js');
 
 describe('M4 DTO Adapters (Backend -> Frontend)', () => {
   it('adaptOrderFromApi chuyển orderCode thành id hiển thị (#DH...), map items & customOptions.toppings, số tiền nguyên và ngày ISO', () => {
@@ -232,5 +233,41 @@ describe('Cart stock enforcement (LỖI #1)', () => {
     assert.equal(res.checked, false);
     assert.ok(res.error);
     assert.equal(cartSvc.getCartItems().length, 1);
+  });
+});
+
+describe('Chat cache scoping per user (LỖI #2)', () => {
+  it('tách riêng khóa localStorage cho khách A, khách B, khách vãng lai và admin; không rò rỉ sau khi dọn cache', () => {
+    assert.equal(typeof chatSvc.getCustomerChatKeys, 'function', 'Thiếu export getCustomerChatKeys');
+    assert.equal(typeof chatSvc.getAdminChatKeys, 'function', 'Thiếu export getAdminChatKeys');
+    assert.equal(typeof chatSvc.clearLegacyAndUserChatCache, 'function', 'Thiếu export clearLegacyAndUserChatCache');
+
+    const keysA = chatSvc.getCustomerChatKeys({ id: 'u5' });
+    const keysB = chatSvc.getCustomerChatKeys({ id: 'u18' });
+    const keysGuest = chatSvc.getCustomerChatKeys(null);
+
+    assert.notEqual(keysA.historyKey, keysB.historyKey);
+    assert.notEqual(keysA.sessionIdKey, keysB.sessionIdKey);
+    assert.notEqual(keysA.historyKey, keysGuest.historyKey);
+    assert.ok(keysGuest.historyKey.endsWith(':guest'));
+
+    const adminKeys1 = chatSvc.getAdminChatKeys({ id: 'u1' });
+    const adminKeys2 = chatSvc.getAdminChatKeys({ id: 'u2' });
+    assert.notEqual(adminKeys1.historyKey, adminKeys2.historyKey);
+    assert.notEqual(adminKeys1.sessionIdKey, adminKeys2.sessionIdKey);
+
+    localStorage.clear();
+    localStorage.setItem('tbm_customer_chat', '["legacy"]');
+    localStorage.setItem('tbm_admin_chat', '["legacy_admin"]');
+    localStorage.setItem(keysA.historyKey, '["tin nhan cua A"]');
+    localStorage.setItem(keysA.sessionIdKey, '"cs_a"');
+    localStorage.setItem(keysGuest.historyKey, '["tin nhan khach vang lai"]');
+
+    chatSvc.clearLegacyAndUserChatCache('u5');
+    assert.equal(localStorage.getItem('tbm_customer_chat'), null, 'Phải xoá khoá legacy không gắn user');
+    assert.equal(localStorage.getItem('tbm_admin_chat'), null, 'Phải xoá khoá admin legacy');
+    assert.equal(localStorage.getItem(keysA.historyKey), null, 'Phải xoá cache chat của u5 khi đăng xuất');
+    assert.equal(localStorage.getItem(keysA.sessionIdKey), null);
+    assert.equal(localStorage.getItem(keysGuest.historyKey), '["tin nhan khach vang lai"]', 'Không xoá nhầm dữ liệu guest');
   });
 });
