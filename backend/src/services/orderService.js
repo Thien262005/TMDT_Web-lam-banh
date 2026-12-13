@@ -1,6 +1,7 @@
 // orderService.js – tạo đơn, tra cứu, cập nhật trạng thái, huỷ đơn.
 // Trừ tồn kho nguyên tử trong transaction (không trừ nửa chừng).
 // Giới hạn bánh làm theo đơn theo ngày (maxCustomCakesPerDay từ bảng settings).
+import crypto from 'node:crypto';
 import { pool, query, queryOne, withTransaction } from '../config/db.js';
 import { env } from '../config/env.js';
 import { HttpError } from '../utils/httpError.js';
@@ -115,14 +116,24 @@ export async function fetchOrderById(orderId, { includeInternal = false } = {}) 
   });
   const dto = orderDto(o, items.map(itemDto), timelineMapped);
   // Thông tin thanh toán để FE hiển thị nội dung chuyển khoản / VietQR của đúng đơn này
+  let bankDetail = null;
+  if (pay && pay.bank_code) {
+    const bankCfg = await getBankInfo();
+    bankDetail = {
+      bankId: pay.bank_code,
+      bankName: bankCfg.bankName,
+      bankBin: bankCfg.bankBin,
+      accountNo: pay.account_no,
+      accountName: bankCfg.accountName,
+      qrTemplate: bankCfg.qrTemplate,
+    };
+  }
   dto.payment = pay
     ? {
         method: pay.payment_method,
         amount: Number(pay.amount),
         referenceCode: pay.reference_code,
-        bank: pay.bank_code
-          ? { bankId: pay.bank_code, accountNo: pay.account_no, accountName: null }
-          : null,
+        bank: bankDetail,
         status: pay.status,
         expiresAt: pay.expires_at ? String(pay.expires_at) : null,
         confirmedAt: pay.confirmed_at ? String(pay.confirmed_at) : null,
@@ -414,9 +425,11 @@ export async function createOrder(body, userId, req = null) {
       [orderId, 'pending', userId ?? null, 'Đơn hàng mới được tạo.'],
     );
 
-    /* ---- 11. Tạo bản ghi payments (nội dung chuyển khoản duy nhất, số tiền server, thời hạn expires_at) ---- */
+    /* ---- 11. Tạo bản ghi payments (nội dung chuyển khoản duy nhất có hậu tố ngẫu nhiên khó đoán, số tiền server, thời hạn expires_at) ---- */
     const bankInfo = await getBankInfo();
-    const refCode = `TBM ${orderCode}`;
+    const prefix = String(bankInfo.transferPrefix || 'TBM').trim().toUpperCase() || 'TBM';
+    const randSuffix = crypto.randomBytes(4).toString('hex').slice(0, 6).toUpperCase();
+    const refCode = `${prefix} ${orderCode} ${randSuffix}`;
     const expireMinutes = paymentMethod === 'vietqr'
       ? env.payment.vietqrExpireMinutes
       : paymentMethod === 'bank'

@@ -2,6 +2,7 @@
 // Bảng settings lưu dạng key/value; service map sang đúng cấu trúc FE cần
 // (services/settings.js của frontend) để trang chủ / giỏ hàng / thanh toán render được.
 import { pool, query, queryOne, withTransaction } from '../config/db.js';
+import { isPaymentSandboxEnabled } from '../config/env.js';
 import { HttpError } from '../utils/httpError.js';
 import { toApiId, parseId } from '../utils/ids.js';
 import {
@@ -78,6 +79,7 @@ export function buildSettingsDto(s, { includeAdminOnly = false } = {}) {
     },
     maxCustomCakesPerDay: Number(s.max_custom_cakes_per_day) || 10,
     showOutOfStock: s.show_out_of_stock !== false && s.show_out_of_stock !== 0,
+    paymentSandbox: isPaymentSandboxEnabled(),
     seo: {
       title: s.seo_title || '',
       description: s.seo_description || '',

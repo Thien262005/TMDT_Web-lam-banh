@@ -2,7 +2,7 @@
 //   1. POST /api/admin/orders/:id/confirm-payment  (nhân sự có orders.view + orders.update, ghi audit_logs)
 //   2. POST /api/payments/:code/simulate           (chỉ chạy khi PAYMENT_SANDBOX=true và NODE_ENV !== 'production')
 //   3. POST /api/webhooks/sepay                    (không JWT, xác thực HMAC-SHA256 trên raw body)
-import { withTransaction } from '../config/db.js';
+import { queryOne, withTransaction } from '../config/db.js';
 import { isPaymentSandboxEnabled, getSepayWebhookSecret } from '../config/env.js';
 import { HttpError } from '../utils/httpError.js';
 import { parseId } from '../utils/ids.js';
@@ -167,6 +167,46 @@ async function confirmPaymentTx(conn, {
   }, req, conn);
 
   return { orderId: order.id, alreadyPaid: false };
+}
+
+/* ======================================================================
+   0. Kiểm tra trạng thái thanh toán công khai: GET /api/payments/:code/status
+      Chỉ tra theo đúng mã tham chiếu khó đoán (reference_code), trả tối thiểu
+      { orderCode, status, amount, expiresAt }, tuyệt đối KHÔNG trả PII khách.
+   ====================================================================== */
+export async function getPublicPaymentStatus(codeParam) {
+  const norm = normalizeCode(codeParam);
+  // Từ chối mã quá ngắn hoặc chỉ là mã đơn tuần tự (DH260001) không có hậu tố tham chiếu
+  if (!norm || norm.length < 10 || /^DH\d{4,12}$/.test(norm)) {
+    throw new HttpError(404, 'PAYMENT_NOT_FOUND', 'Không tìm thấy giao dịch thanh toán.');
+  }
+
+  const row = await queryOne(
+    `SELECT p.status, p.amount, p.expires_at, o.order_code, o.status AS order_status,
+            (p.expires_at IS NOT NULL AND p.expires_at < NOW()) AS is_expired_now
+     FROM payments p
+     INNER JOIN orders o ON o.id = p.order_id
+     WHERE p.reference_code = ?
+     LIMIT 1`,
+    [norm],
+  );
+  if (!row) {
+    throw new HttpError(404, 'PAYMENT_NOT_FOUND', 'Không tìm thấy giao dịch thanh toán.');
+  }
+
+  let status = row.status;
+  if (row.order_status === 'cancelled' && status === 'pending') {
+    status = 'failed';
+  } else if (status === 'pending' && Number(row.is_expired_now) === 1) {
+    status = 'expired';
+  }
+
+  return {
+    orderCode: row.order_code,
+    status,
+    amount: Number(row.amount),
+    expiresAt: row.expires_at ? String(row.expires_at) : null,
+  };
 }
 
 /* ======================================================================

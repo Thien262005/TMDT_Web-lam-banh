@@ -375,6 +375,49 @@ describe('1. Bảo mật thanh toán: không tin trạng thái thanh toán từ 
       delete process.env.SEPAY_WEBHOOK_SECRET;
     }
   });
+
+  it('M3: GET /api/payments/:code/status công khai chỉ trả {orderCode, status, amount, expiresAt}, dùng mã tham chiếu khó đoán và GET /settings/public trả paymentSandbox', async () => {
+    process.env.PAYMENT_SANDBOX = 'true';
+    try {
+      const pubOn = await call('GET', '/api/settings/public');
+      assert.equal(pubOn.status, 200);
+      assert.equal(pubOn.data.paymentSandbox, true);
+      assert.ok(pubOn.data.bank?.bankId && pubOn.data.bank?.accountNo);
+
+      process.env.PAYMENT_SANDBOX = 'false';
+      const pubOff = await call('GET', '/api/settings/public');
+      assert.equal(pubOff.status, 200);
+      assert.equal(pubOff.data.paymentSandbox, false);
+
+      const ord = await call('POST', '/api/orders', {
+        token: custTok,
+        body: sampleProductOrder({ paymentMethod: 'vietqr' }),
+      });
+      assert.equal(ord.status, 201);
+      trackOrder(ord.data);
+
+      // Mã tham chiếu phải có hậu tố ngẫu nhiên khó đoán (không chỉ 'TBM DH26xxxx')
+      const refCode = ord.data.payment.referenceCode;
+      assert.match(refCode, /^TBM DH\d+ [A-Z0-9]{6}$/, `referenceCode phải có hậu tố ngẫu nhiên 6 ký tự, nhận: ${refCode}`);
+
+      // Gọi bằng mã đơn tuần tự (dễ đoán) -> 404
+      const byOrderCode = await call('GET', `/api/payments/${encodeURIComponent(ord.data.orderCode)}/status`);
+      assert.equal(byOrderCode.status, 404);
+
+      // Gọi bằng mã tham chiếu đúng (không cần đăng nhập) -> 200, chỉ 4 trường, không lộ PII
+      const st = await call('GET', `/api/payments/${encodeURIComponent(refCode)}/status`);
+      assert.equal(st.status, 200);
+      assert.deepEqual(Object.keys(st.data).sort(), ['amount', 'expiresAt', 'orderCode', 'status']);
+      assert.equal(st.data.orderCode, ord.data.orderCode);
+      assert.equal(st.data.status, 'pending');
+      assert.equal(st.data.amount, ord.data.total);
+      assert.ok(st.data.expiresAt);
+      const raw = JSON.stringify(st.data);
+      assert.ok(!raw.includes('0912345678') && !raw.includes('khach@bakery.vn') && !raw.includes('Lê Lợi'));
+    } finally {
+      process.env.PAYMENT_SANDBOX = 'false';
+    }
+  });
 });
 
 describe('2. Bảo vệ API tra cứu đơn hàng: không lộ PII khách hàng', () => {
