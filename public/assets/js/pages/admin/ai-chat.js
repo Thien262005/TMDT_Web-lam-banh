@@ -176,7 +176,17 @@ if (admin) {
     render(true);
 
     try {
-      const res = await askAdminAssistant(text, history.slice(-4), activeSessionId);
+      let res;
+      try {
+        res = await askAdminAssistant(text, history.slice(-4), activeSessionId);
+      } catch (err) {
+        if (err && err.code === 'CHAT_SESSION_NOT_FOUND' && activeSessionId) {
+          activeSessionId = null;
+          res = await askAdminAssistant(text, history.slice(-4), null);
+        } else {
+          throw err;
+        }
+      }
       if (res && res.sessionId) activeSessionId = res.sessionId;
       history.push(Object.assign({ role: 'assistant' }, res));
     } catch (error) {

@@ -11,6 +11,11 @@ import { parseId, toApiId } from '../utils/ids.js';
 import { escapeLike, removeAccents, sqlNoD } from '../utils/text.js';
 import { assertValid, cleanText, isPlainObject, requiredText } from '../utils/validate.js';
 import { generateGemini } from './aiService.js';
+import {
+  resolveOwnedOrNewSession,
+  assertSessionMessageLimit,
+  MAX_STORED_REPLY_LENGTH,
+} from './chatHistoryService.js';
 
 function formatVnd(amount) {
   return `${Math.round(Number(amount) || 0).toLocaleString('vi-VN')} ₫`;
@@ -671,21 +676,7 @@ async function execIntent(classified, question, user) {
 }
 
 async function ensureAdminSession(rawSessionId, userId) {
-  if (rawSessionId !== undefined && rawSessionId !== null && String(rawSessionId).trim() !== '') {
-    const sid = parseId('cs', rawSessionId);
-    if (sid) {
-      const existing = await queryOne(
-        'SELECT id, user_id, scope FROM chat_sessions WHERE id = ? AND scope = ? AND user_id = ? LIMIT 1',
-        [sid, 'admin', userId],
-      );
-      if (existing) return existing.id;
-    }
-  }
-  const [res] = await pool.query(
-    'INSERT INTO chat_sessions (user_id, scope) VALUES (?, ?)',
-    [userId, 'admin'],
-  );
-  return res.insertId;
+  return resolveOwnedOrNewSession(rawSessionId, userId, 'admin');
 }
 
 export async function handleAdminChat(body, user) {
@@ -699,7 +690,8 @@ export async function handleAdminChat(body, user) {
     question: requiredText(question, 'câu hỏi', 500),
   });
 
-  const sessionId = await ensureAdminSession(body.sessionId, user.id);
+  const { id: sessionId, token: sessionToken } = await ensureAdminSession(body.sessionId, user.id);
+  await assertSessionMessageLimit(sessionId);
 
   await pool.query(
     'INSERT INTO chat_messages (session_id, sender, content) VALUES (?, ?, ?)',
@@ -714,7 +706,7 @@ export async function handleAdminChat(body, user) {
       [sessionId, 'assistant', blockedMsg, JSON.stringify({ blocked: true })],
     );
     return {
-      sessionId: toApiId('cs', sessionId),
+      sessionId: sessionToken,
       reply: blockedMsg,
       denied: true,
       intent: 'blocked',
@@ -790,15 +782,16 @@ export async function handleAdminChat(body, user) {
     relatedData: result.relatedData || {},
   };
 
+  const storedReply = String(reply || '').slice(0, MAX_STORED_REPLY_LENGTH);
   await pool.query(
     'INSERT INTO chat_messages (session_id, sender, content, metadata_json) VALUES (?, ?, ?, ?)',
-    [sessionId, 'assistant', reply, JSON.stringify(metadata)],
+    [sessionId, 'assistant', storedReply, JSON.stringify(metadata)],
   );
   await pool.query('UPDATE chat_sessions SET updated_at = NOW() WHERE id = ?', [sessionId]);
 
   const response = {
-    sessionId: toApiId('cs', sessionId),
-    reply,
+    sessionId: sessionToken,
+    reply: storedReply,
     intent: result.intent,
     denied: Boolean(result.denied),
     relatedData: result.relatedData || {},

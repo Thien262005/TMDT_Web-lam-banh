@@ -285,7 +285,17 @@ export function initCustomerChat() {
     renderMessages(true);
 
     try {
-      const res = await askCustomerAssistant(text, history.slice(-6), activeSessionId);
+      let res;
+      try {
+        res = await askCustomerAssistant(text, history.slice(-6), activeSessionId);
+      } catch (err) {
+        if (err && err.code === 'CHAT_SESSION_NOT_FOUND' && activeSessionId) {
+          activeSessionId = null;
+          res = await askCustomerAssistant(text, history.slice(-6), null);
+        } else {
+          throw err;
+        }
+      }
       if (res && res.sessionId) activeSessionId = res.sessionId;
       history.push({
         role: 'assistant',
