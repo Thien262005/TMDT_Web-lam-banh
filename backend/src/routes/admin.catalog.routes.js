@@ -12,7 +12,9 @@ import * as products from '../services/productAdminService.js';
 import * as categories from '../services/categoryAdminService.js';
 
 const router = Router();
-router.use(requireAuth);
+router.use('/products', requireAuth);
+router.use('/categories', requireAuth);
+router.use('/upload', requireAuth);
 
 /* ----- Sản phẩm ----- */
 router.get('/products', requireAnyPermission('products.manage', 'inventory.view'), asyncHandler(async (req, res) => {
