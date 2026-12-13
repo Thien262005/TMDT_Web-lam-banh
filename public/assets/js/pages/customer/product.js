@@ -350,6 +350,7 @@ function addCurrentSelectionToCart() {
     flavorLabel: selectedFlavor.label,
     note,
     unitPrice,
+    trackStock: Boolean(product.trackStock),
     quantity,
   });
   return true;

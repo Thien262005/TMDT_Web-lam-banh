@@ -351,6 +351,7 @@ function addCustomCakeToCart() {
     note: state.inscription.trim(),
     customDetails,
     unitPrice: quote.total,
+    trackStock: false,
     quantity: 1,
   });
 

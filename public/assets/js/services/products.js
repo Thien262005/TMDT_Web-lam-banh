@@ -1,7 +1,7 @@
 // products.js – danh mục & sản phẩm. Mỗi hàm có nhánh mock và nhánh gọi API thật.
 import { USE_MOCK } from '../config.js';
 import { http, ApiError } from './http.js';
-import { db, wait, newId } from '../mocks/db.js';
+import { db, wait, newId } from './_mock.js';
 import { removeAccents, slugify } from '../utils/format.js';
 import { getProductStockSummary, STOCK_STATUS } from './inventory.js';
 import { getCurrentUser } from './auth.js';

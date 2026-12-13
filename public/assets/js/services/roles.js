@@ -1,14 +1,14 @@
 // roles.js – dịch vụ phân quyền RBAC: kiểm tra quyền, quản lý vai trò, ma trận quyền và nhân sự nội bộ
 import { USE_MOCK } from '../config.js';
 import { http, ApiError } from './http.js';
-import { db, wait, newId } from '../mocks/db.js';
+import { db, wait, newId } from './_mock.js';
 import {
   PERMISSION_GROUPS,
   ALL_PERMISSIONS,
   ALL_PERMISSION_KEYS,
   PERMISSION_DEPENDENCIES,
   PERMISSION_LABEL_MAP,
-} from '../mocks/roles.js';
+} from '../utils/constants.js';
 import { getCurrentUser } from './auth.js';
 import { recordAuditLog } from './audit.js';
 import { removeAccents, slugify } from '../utils/format.js';

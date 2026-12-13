@@ -1,7 +1,7 @@
 // stats.js – thống kê dashboard cho trang quản trị
 import { USE_MOCK } from '../config.js';
 import { http } from './http.js';
-import { db, wait } from '../mocks/db.js';
+import { db, wait } from './_mock.js';
 import { STOCK_STATUS } from './inventory.js';
 import { requirePermission } from './roles.js';
 import { adaptOrderFromApi } from './orders.js';

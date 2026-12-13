@@ -1,7 +1,7 @@
 // customCake.js – tuỳ chọn và tính giá bánh thiết kế theo yêu cầu
 import { USE_MOCK } from '../config.js';
 import { http } from './http.js';
-import { wait } from '../mocks/db.js';
+import { wait } from './_mock.js';
 
 export const CUSTOM_CAKE_OPTIONS = {
   sizes: [

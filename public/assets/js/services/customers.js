@@ -1,7 +1,7 @@
 // customers.js – quản lý khách hàng cho admin
 import { USE_MOCK } from '../config.js';
 import { http, ApiError } from './http.js';
-import { db, wait } from '../mocks/db.js';
+import { db, wait } from './_mock.js';
 import { removeAccents } from '../utils/format.js';
 import { requirePermission } from './roles.js';
 import { adaptOrderFromApi } from './orders.js';

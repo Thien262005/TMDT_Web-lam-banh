@@ -1,10 +1,10 @@
 // inventory.js – quản lý tồn kho theo kích thước, nhật ký nhập/xuất và giới hạn bánh làm theo đơn mỗi ngày
 import { USE_MOCK } from '../config.js';
 import { http, ApiError } from './http.js';
-import { db, wait, newId } from '../mocks/db.js';
+import { db, wait, newId } from './_mock.js';
 import { getCurrentUser } from './auth.js';
 import { removeAccents } from '../utils/format.js';
-import { INVENTORY_REASONS } from '../mocks/inventory.js';
+import { INVENTORY_REASONS } from '../utils/constants.js';
 import { recordAuditLog } from './audit.js';
 import { requirePermission, requireAnyPermission } from './roles.js';
 
@@ -86,10 +86,13 @@ export function getStockBadgeMeta(status, stockCount = null) {
 export function isMadeToOrderItem(item, productMap = null) {
   if (!item) return false;
   if (item.type === 'custom' || item.productId === 'custom' || !item.productId) return true;
-  const prod = productMap
-    ? productMap[item.productId]
-    : db.getTable('products').find((p) => p.id === item.productId);
-  return prod ? !prod.trackStock : false;
+  if (typeof item.trackStock === 'boolean') return !item.trackStock;
+  if (productMap && productMap[item.productId]) return !productMap[item.productId].trackStock;
+  if (USE_MOCK && db) {
+    const prod = db.getTable('products').find((p) => p.id === item.productId);
+    return prod ? !prod.trackStock : false;
+  }
+  return false;
 }
 
 // Lấy danh sách tồn kho phẳng theo từng biến thể size (chỉ sản phẩm bật trackStock)

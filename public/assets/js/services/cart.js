@@ -1,7 +1,7 @@
 // cart.js – giỏ hàng và mã giảm giá đang áp dụng (lưu localStorage)
 import { readStorage, writeStorage, removeStorage } from '../utils/storage.js';
 import { USE_MOCK } from '../config.js';
-import { db } from '../mocks/db.js';
+import { db } from './_mock.js';
 import { findProductSize } from './inventory.js';
 
 const CART_KEY = 'tbm_cart';
@@ -28,9 +28,10 @@ export function getCartItems() {
     const sizeObj = findProductSize(prod, item.sizeId || item.sizeLabel);
     const nextPrice = prod.price + (sizeObj ? sizeObj.priceDelta : 0);
     const nextSizeId = sizeObj ? sizeObj.id : item.sizeId;
-    if (item.name !== prod.name || item.image !== prod.image || item.unitPrice !== nextPrice || item.slug !== prod.slug || item.sizeId !== nextSizeId) {
+    const nextTrack = Boolean(prod.trackStock);
+    if (item.name !== prod.name || item.image !== prod.image || item.unitPrice !== nextPrice || item.slug !== prod.slug || item.sizeId !== nextSizeId || item.trackStock !== nextTrack) {
       changed = true;
-      synced.push(Object.assign({}, item, { name: prod.name, slug: prod.slug, image: prod.image, unitPrice: nextPrice, sizeId: nextSizeId }));
+      synced.push(Object.assign({}, item, { name: prod.name, slug: prod.slug, image: prod.image, unitPrice: nextPrice, sizeId: nextSizeId, trackStock: nextTrack }));
     } else {
       synced.push(item);
     }

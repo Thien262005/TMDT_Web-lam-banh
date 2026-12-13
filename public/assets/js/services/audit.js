@@ -1,8 +1,8 @@
 // audit.js – ghi nhận và tra cứu nhật ký hoạt động nhạy cảm (không bao giờ lưu mật khẩu hay dữ liệu bí mật)
 import { USE_MOCK } from '../config.js';
 import { http, ApiError } from './http.js';
-import { db, wait, newId } from '../mocks/db.js';
-import { AUDIT_ACTIONS } from '../mocks/audit.js';
+import { db, wait, newId } from './_mock.js';
+import { AUDIT_ACTIONS } from '../utils/constants.js';
 import { getCurrentUser } from './auth.js';
 import { hasPermission } from './roles.js';
 

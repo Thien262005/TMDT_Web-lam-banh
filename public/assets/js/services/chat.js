@@ -1,7 +1,7 @@
 // chat.js – trợ lý AI cho khách hàng (và admin ở bước 17)
 import { USE_MOCK } from '../config.js';
 import { http, ApiError } from './http.js';
-import { db, wait } from '../mocks/db.js';
+import { db, wait } from './_mock.js';
 import { removeAccents, formatVND, formatDate } from '../utils/format.js';
 import { getProductStockSummary, getStockBadgeMeta, STOCK_STATUS } from './inventory.js';
 import { getCurrentUser } from './auth.js';

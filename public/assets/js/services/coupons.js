@@ -1,7 +1,7 @@
 // coupons.js – mã giảm giá
 import { USE_MOCK } from '../config.js';
 import { http, ApiError } from './http.js';
-import { db, wait, newId } from '../mocks/db.js';
+import { db, wait, newId } from './_mock.js';
 import { formatVND } from '../utils/format.js';
 import { requirePermission } from './roles.js';
 

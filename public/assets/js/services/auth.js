@@ -1,7 +1,7 @@
 // auth.js – đăng ký, đăng nhập, đăng xuất, quên mật khẩu, hồ sơ và sổ địa chỉ
 import { USE_MOCK } from '../config.js';
 import { http, ApiError, tokenStore } from './http.js';
-import { db, wait, newId } from '../mocks/db.js';
+import { db, wait, newId } from './_mock.js';
 import { recordAuditLog } from './audit.js';
 
 const SESSION_KEY = 'tbm_session';

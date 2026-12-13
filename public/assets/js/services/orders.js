@@ -1,7 +1,7 @@
 // orders.js – tạo đơn hàng, tra cứu lịch sử đơn, huỷ đơn
 import { USE_MOCK } from '../config.js';
 import { http, ApiError } from './http.js';
-import { db, wait } from '../mocks/db.js';
+import { db, wait } from './_mock.js';
 import { getCurrentUser } from './auth.js';
 import { removeAccents } from '../utils/format.js';
 import { validateAndDeductOrderStock, restoreOrderStock } from './inventory.js';

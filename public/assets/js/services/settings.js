@@ -1,7 +1,7 @@
 // settings.js – cài đặt công khai, banner, đánh giá khách hàng
 import { USE_MOCK } from '../config.js';
 import { http, ApiError } from './http.js';
-import { db, wait, newId } from '../mocks/db.js';
+import { db, wait, newId } from './_mock.js';
 import { recordAuditLog } from './audit.js';
 import { requirePermission } from './roles.js';
 
