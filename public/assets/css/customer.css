@@ -272,6 +272,11 @@
 .search-inline { display: flex; align-items: stretch; gap: var(--space-2); }
 .search-inline .input { flex: 1 1 0%; min-width: 0; width: auto; }
 .search-inline .btn { padding: 0 var(--space-4); white-space: nowrap; flex-shrink: 0; }
+@media (max-width: 30rem) {
+  #lookup-form .search-inline { flex-direction: column; align-items: stretch; }
+  #lookup-form .search-inline .input { flex: 0 0 auto; width: 100%; min-height: 2.75rem; }
+  #lookup-form .search-inline .btn { width: 100%; min-height: 2.75rem; }
+}
 .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); }
 .chips:empty { display: none; }
 .chips button { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 2.75rem; padding: 0 var(--space-3); border: 1px solid var(--caramel-600); border-radius: var(--radius-pill); background: var(--cream-100); color: var(--cocoa-900); font-size: var(--fs-sm); }
