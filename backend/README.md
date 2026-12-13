@@ -19,6 +19,7 @@ Node.js 18+ / Express 4 / MySQL 8 & MariaDB 10.4+ (`mysql2`), JWT + bcrypt, RBAC
 | Giỏ hàng & Tồn kho | `CRUD /api/cart*`, `POST /api/inventory/check-cart`, `GET /api/inventory/custom-capacity`, `GET /api/admin/inventory*`, `POST /api/admin/inventory/adjust` |
 | Đơn hàng, Thanh toán, Khách hàng & Mã giảm giá | `POST /api/orders`, `GET /api/orders/my\|:id\|next-code`, `POST /api/orders/lookup`, `POST /api/orders/:id/cancel`, `POST /api/payments/:code/simulate`, `POST /api/webhooks/sepay`, `GET/PATCH /api/admin/orders*`, `POST /api/admin/orders/:id/confirm-payment`, `GET/PATCH /api/admin/customers*`, `GET /api/coupons/public`, `POST /api/coupons/validate`, `CRUD /api/admin/coupons*` |
 | Thống kê, Trợ lý AI & Cài đặt | `GET /api/admin/stats`, `GET /api/admin/statistics/*`, `POST /api/chat/customer`, `POST /api/chat/admin`, `GET /api/settings/public`, `/banners`, `/testimonials`, `POST /api/newsletter`, `GET/PUT /api/admin/settings`, `CRUD /api/admin/banners*` |
+| Hệ thống & SEO động | `GET /health`, `GET /api/health`, `GET /robots.txt`, `GET /sitemap.xml` (sinh từ `SITE_URL` + DB) |
 
 ## 2. Chạy
 
@@ -33,14 +34,15 @@ cd backend
 npm install
 cp .env.example .env          # rồi điền DB_PASSWORD và JWT_SECRET (>= 32 ký tự)
 npm start                     # http://localhost:4000  (cũng phục vụ luôn giao diện trong ../public)
-npm test                      # 48 test tích hợp Auth/RBAC/Catalog/Audit trên DB sạch (01..03)
-npm run test:nguoi-d          # 15 test tích hợp Thống kê / AI / Cài đặt (hỗ trợ ai_readonly)
+npm test                      # Toàn bộ test tích hợp (api + security + hardening + e2e) trên DB sạch (01..03)
+npm run test:e2e              # 5 kịch bản E2E HTTP trên DB tạm tự tạo/tự xoá tiem_banh_may_e2e
+npm run test:nguoi-d          # 15 test tích hợp Thống kê / AI (ai_readonly) / Cài đặt
 node --test tests/order.unit.test.js  # 22 unit test thuần cho logic đơn hàng & giảm giá
 ```
 
 Tạo `JWT_SECRET`: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`
 
-**Nối Frontend:** trong `public/assets/js/config.js` đặt `USE_MOCK = false`. Nếu mở giao diện qua chính Express (`http://localhost:4000`) thì `API_URL = 'http://localhost:4000/api'` giữ nguyên là chạy. Nếu vẫn chạy FE bằng `node server.js` ở cổng 3000, thêm origin vào `CORS_ORIGINS` – **nhưng ảnh upload lưu ở `PUBLIC_DIR/uploads`, nên hãy trỏ `PUBLIC_DIR` đúng thư mục `public` mà FE đang phục vụ**.
+**Nối Frontend:** `public/assets/js/config.js` hiện mặc định `USE_MOCK = false` và `API_URL = '/api'`, mở trực tiếp qua Express (`http://localhost:4000`) là chạy API thật cùng origin không cần CORS. Chuyển nhanh sang bản mock tĩnh bằng `http://localhost:4000/?mock=1` (quay lại API thật bằng `?mock=0`).
 
 Tài khoản thử (seed): `admin@bakery.vn / Admin@123`, `quanly@bakery.vn`, `nhanvien@bakery.vn`, `tho@bakery.vn` / `Staff@123`, `khach@bakery.vn / Khach@123`.
 
@@ -75,10 +77,9 @@ Tài khoản thử (seed): `admin@bakery.vn / Admin@123`, `quanly@bakery.vn`, `n
 
 1. **Gửi email OTP chưa có**: `src/utils/mailer.js` chỉ in ra console. Khi `NODE_ENV != production` và `EXPOSE_RESET_CODE=true`, API trả thêm `demoCode` để demo. Muốn dùng thật hãy cắm `nodemailer` vào đó.
 2. **Đăng xuất là stateless**: `POST /auth/logout` trả 204, token cũ vẫn hợp lệ tới khi hết hạn (`JWT_EXPIRES_IN`, mặc định 7 ngày). Khoá tài khoản/đổi quyền thì có hiệu lực ngay. Nếu cần thu hồi từng token cần thêm bảng/cột (vd. `token_version`).
-3. FE `forgot-password.js` luôn hiển thị `(Mã mô phỏng: ${res.demoCode})` – khi `demoCode` không có (production) sẽ hiện chữ `undefined`; nên sửa FE để ẩn dòng đó.
-4. Thông tin `forgot-password` trả `404 USER_NOT_FOUND` theo đúng contract (cho phép dò email đã đăng ký); đổi sang luôn trả `ok` nếu muốn chặt hơn.
-5. In-memory: bộ đếm sai OTP mất khi restart; rate-limit tính theo từng tiến trình (chạy nhiều instance cần store chung như Redis).
-6. **Lưu trữ ảnh upload trên production:** mặc định ảnh tải lên lưu vào `UPLOAD_DIR` (hoặc `PUBLIC_DIR/uploads`) trên ổ đĩa cục bộ của máy chủ. Trên các nền tảng PaaS dùng ổ đĩa tạm (như Render Free), **ảnh upload sẽ bị mất sau mỗi lần deploy lại hoặc restart container** — khi triển khai thật cần gắn Persistent Disk trỏ `UPLOAD_DIR` vào đó, hoặc chuyển sang dịch vụ lưu trữ đối tượng (Cloudinary / S3 / R2).
+3. Thông tin `forgot-password` trả `404 USER_NOT_FOUND` theo đúng contract (cho phép dò email đã đăng ký); đổi sang luôn trả `ok` nếu muốn chặt hơn.
+4. In-memory: bộ đếm sai OTP mất khi restart; rate-limit tính theo từng tiến trình (chạy nhiều instance cần store chung như Redis).
+5. **Lưu trữ ảnh upload trên production:** mặc định ảnh tải lên lưu vào `UPLOAD_DIR` (hoặc `PUBLIC_DIR/uploads`) trên ổ đĩa cục bộ của máy chủ. Trên các nền tảng PaaS dùng ổ đĩa tạm (như Render Free), **ảnh upload sẽ bị mất sau mỗi lần deploy lại hoặc restart container** — khi triển khai thật cần gắn Persistent Disk trỏ `UPLOAD_DIR` vào đó, hoặc chuyển sang dịch vụ lưu trữ đối tượng (Cloudinary / S3 / R2).
 
 ## 6. Ghi chú về `database/01_schema.sql`
 
