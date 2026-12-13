@@ -89,10 +89,10 @@ export function initAdminLayout(pageTitle = 'Quản trị') {
 
   const savedTheme = localStorage.getItem(THEME_KEY) || 'light';
   const collapsed = localStorage.getItem(COLLAPSE_KEY) === '1';
-  const roleObj = getRoleByCode(user.role);
-  const roleLabel = roleObj ? roleObj.name : user.role;
-  const roleBadge = roleObj ? roleObj.badge : 'badge-gray';
-  const origin = getImpersonationOrigin();
+  const roleObj = USE_MOCK ? getRoleByCode(user.role) : null;
+  const roleLabel = (roleObj && roleObj.name) || user.roleName || user.role;
+  const roleBadge = (roleObj && roleObj.badge) || user.roleBadge || (user.role === 'admin' ? 'badge-berry' : 'badge-gray');
+  const origin = USE_MOCK ? getImpersonationOrigin() : null;
   const isForcePasswordMode = Boolean(user.mustChangePassword && currentPath === '/admin/doi-mat-khau');
 
   const currentNav = ADMIN_NAV.find((item) => isNavCurrent(item.href));

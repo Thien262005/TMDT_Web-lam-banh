@@ -97,27 +97,30 @@ export function applyPermissionToggle(currentKeys = [], permKey, checked) {
 const SESSION_KEY = 'tbm_session';
 const IMPERSONATE_KEY = 'tbm_impersonate_origin';
 
-// Bất kỳ vai trò nào khác 'customer' đều là tài khoản nội bộ được vào khu vực /admin
+// Bất kỳ vai trò nào khác 'customer' (hoặc user.isStaff từ server) đều là tài khoản nội bộ được vào /admin
 export function isStaffRole(role) {
   return Boolean(role && role !== 'customer');
 }
 
 export function getRoleByCode(code) {
-  if (!code) return null;
+  if (!code || !USE_MOCK) return null;
   const list = db.getTable('roles');
   return list.find((r) => r.code === code) || null;
 }
 
 export function getUserPermissions(user) {
-  if (!user || !isStaffRole(user.role)) return [];
+  if (!user || (!user.isStaff && !isStaffRole(user.role))) return [];
   if (user.role === 'admin') return ALL_PERMISSION_KEYS.slice();
+  if (!USE_MOCK) {
+    return Array.isArray(user.permissions) ? user.permissions : [];
+  }
   const role = getRoleByCode(user.role);
   return role && Array.isArray(role.permissions) ? role.permissions : [];
 }
 
 export function hasPermission(user, permKey) {
   if (!permKey) return true;
-  if (!user || !isStaffRole(user.role)) return false;
+  if (!user || (!user.isStaff && !isStaffRole(user.role))) return false;
   if (user.role === 'admin') return true;
   return getUserPermissions(user).includes(permKey);
 }
@@ -557,6 +560,7 @@ export async function adminToggleStaffLock(userId) {
 /* ---------- Chế độ dùng thử vai trò (chỉ dành cho mock demo để kiểm thử ngay) ---------- */
 
 export function getImpersonationOrigin() {
+  if (!USE_MOCK) return null;
   try {
     return JSON.parse(sessionStorage.getItem(IMPERSONATE_KEY) || 'null');
   } catch (error) {
@@ -565,6 +569,9 @@ export function getImpersonationOrigin() {
 }
 
 export function previewAsStaff(userId) {
+  if (!USE_MOCK) {
+    throw new ApiError(400, 'Tính năng dùng thử vai trò chỉ hoạt động ở chế độ dữ liệu mẫu.', 'NOT_AVAILABLE');
+  }
   requirePermission('roles.manage');
   const me = getCurrentUser();
   const target = db.getTable('users').find((u) => u.id === userId && isStaffRole(u.role));
