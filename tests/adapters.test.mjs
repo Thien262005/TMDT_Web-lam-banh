@@ -17,6 +17,7 @@ const ordersSvc = await import('../public/assets/js/services/orders.js');
 const couponsSvc = await import('../public/assets/js/services/coupons.js');
 const cartSvc = await import('../public/assets/js/services/cart.js');
 const chatSvc = await import('../public/assets/js/services/chat.js');
+const settingsSvc = await import('../public/assets/js/services/settings.js');
 
 describe('M4 DTO Adapters (Backend -> Frontend)', () => {
   it('adaptOrderFromApi chuyển orderCode thành id hiển thị (#DH...), map items & customOptions.toppings, số tiền nguyên và ngày ISO', () => {
@@ -269,5 +270,22 @@ describe('Chat cache scoping per user (LỖI #2)', () => {
     assert.equal(localStorage.getItem(keysA.historyKey), null, 'Phải xoá cache chat của u5 khi đăng xuất');
     assert.equal(localStorage.getItem(keysA.sessionIdKey), null);
     assert.equal(localStorage.getItem(keysGuest.historyKey), '["tin nhan khach vang lai"]', 'Không xoá nhầm dữ liệu guest');
+  });
+});
+
+describe('Active banner selection on Home (LỖI #3)', () => {
+  it('selectActiveBanners giữ mọi banner đang bật kể cả order >= 4, sắp xếp theo order tăng dần, bỏ banner tắt/hết hạn và có ảnh dự phòng', () => {
+    assert.equal(typeof settingsSvc.selectActiveBanners, 'function', 'Thiếu export selectActiveBanners');
+    const now = new Date('2026-12-14T00:00:00+07:00');
+    const raw = [
+      { id: 'b4', title: 'Banner mới', subtitle: 'Khuyến mãi mới', image: '', link: '/banh-kem', order: 4, isActive: true },
+      { id: 'b2', title: 'Banner tắt', image: '/a.jpg', order: 2, isActive: false },
+      { id: 'b5', title: 'Banner hết hạn', image: '/b.jpg', order: 5, isActive: true, expiresAt: '2026-12-01' },
+      { id: 'b3', title: 'Giáng sinh', image: '/assets/images/banner-uu-dai.jpg', link: '/banh-kem/banh-theo-mua', order: 3, isActive: true },
+      { id: 'b1', title: 'Banner đầu', image: '/assets/images/hero.jpg', link: '/thiet-ke-banh', order: 1, isActive: true },
+    ];
+    const active = settingsSvc.selectActiveBanners(raw, now);
+    assert.deepEqual(active.map((b) => b.id), ['b1', 'b3', 'b4']);
+    assert.ok(active[2].image && active[2].image.startsWith('/assets/images/'), 'Banner thiếu ảnh phải có ảnh dự phòng');
   });
 });

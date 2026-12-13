@@ -1,12 +1,19 @@
 // home.js – trang chủ: nạp danh mục, bánh bán chạy, bánh mới, ưu đãi, đánh giá; form bản tin
 import { initLayout } from '../../components/layout.js';
+import { initCarousel } from '../../components/carousel.js';
 import { productCardHtml, productSkeletonHtml } from '../../components/product-card.js';
 import { showToast } from '../../components/toast.js';
 import { listCategories, listProducts } from '../../services/products.js';
 import { addToCart, getCartItems } from '../../services/cart.js';
 import { getSizeStockInfo } from '../../services/inventory.js';
 import { listPublicCoupons } from '../../services/coupons.js';
-import { listTestimonials, subscribeNewsletter, listBanners } from '../../services/settings.js';
+import {
+  listTestimonials,
+  subscribeNewsletter,
+  listBanners,
+  selectActiveBanners,
+  DEFAULT_BANNER_IMAGE,
+} from '../../services/settings.js';
 import { escapeHtml, icon, qs, starsHtml } from '../../utils/dom.js';
 import { validateEmail, validateForm, attachLiveValidation } from '../../utils/validate.js';
 
@@ -166,19 +173,57 @@ newsletterForm.addEventListener('submit', async (event) => {
   }
 });
 
+function bannerSlideHtml(banner) {
+  return `
+    <article class="promo-slide">
+      <img src="${escapeHtml(banner.image)}" alt="${escapeHtml(banner.title || 'Ưu đãi Tiệm Bánh Mây')}" width="1600" height="900" loading="lazy">
+      <div class="promo-main-body">
+        <h3>${escapeHtml(banner.title)}</h3>
+        ${banner.subtitle ? `<p>${escapeHtml(banner.subtitle)}</p>` : ''}
+        <a class="btn btn-berry" href="${escapeHtml(banner.link)}">Xem ưu đãi</a>
+      </div>
+    </article>`;
+}
+
+function attachBannerImageFallback(rootEl) {
+  rootEl.querySelectorAll('img').forEach((img) => {
+    img.addEventListener('error', () => {
+      if (img.dataset.fallbackApplied) {
+        img.style.display = 'none';
+        return;
+      }
+      img.dataset.fallbackApplied = '1';
+      img.src = DEFAULT_BANNER_IMAGE;
+    });
+  });
+}
+
 async function loadPromoBanner() {
   const box = qs('#home-banner');
+  if (!box) return;
   try {
-    const banners = await listBanners();
-    const promo = banners.find((b) => b.order >= 3) || banners[banners.length - 1];
-    if (!promo) return;
-    box.innerHTML = `
-      <img src="${escapeHtml(promo.image)}" alt="" width="1600" height="900" loading="lazy">
-      <div class="promo-main-body">
-        <h3>${escapeHtml(promo.title)}</h3>
-        <p>${escapeHtml(promo.subtitle)}</p>
-        <a class="btn btn-berry" href="${escapeHtml(promo.link)}">Xem ưu đãi</a>
-      </div>`;
+    const banners = selectActiveBanners(await listBanners());
+    if (!banners.length) return;
+
+    if (banners.length === 1) {
+      box.classList.remove('is-carousel');
+      const promo = banners[0];
+      box.innerHTML = `
+        <img src="${escapeHtml(promo.image)}" alt="${escapeHtml(promo.title || 'Ưu đãi Tiệm Bánh Mây')}" width="1600" height="900" loading="lazy">
+        <div class="promo-main-body">
+          <h3>${escapeHtml(promo.title)}</h3>
+          ${promo.subtitle ? `<p>${escapeHtml(promo.subtitle)}</p>` : ''}
+          <a class="btn btn-berry" href="${escapeHtml(promo.link)}">Xem ưu đãi</a>
+        </div>`;
+      attachBannerImageFallback(box);
+      return;
+    }
+
+    box.classList.add('is-carousel');
+    box.innerHTML = `<div class="promo-carousel-track" aria-label="Các ưu đãi đang chạy">${banners.map(bannerSlideHtml).join('')}</div>`;
+    attachBannerImageFallback(box);
+    const track = qs('.promo-carousel-track', box);
+    if (track) initCarousel(track);
   } catch (error) {
     /* giữ nội dung mặc định trong HTML */
   }
