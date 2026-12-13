@@ -3,8 +3,7 @@ import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { env } from '../config/env.js';
 
 function make({ windowMs, limit, message, skipSuccessfulRequests = false, keyBy }) {
-  if (env.rateLimitDisabled) return (req, res, next) => next();
-  return rateLimit({
+  const limiter = rateLimit({
     windowMs,
     limit,
     skipSuccessfulRequests,
@@ -16,6 +15,13 @@ function make({ windowMs, limit, message, skipSuccessfulRequests = false, keyBy 
     },
     handler: (req, res) => res.status(429).json({ code: 'TOO_MANY_REQUESTS', message }),
   });
+  return (req, res, next) => {
+    const disabled = process.env.RATE_LIMIT_DISABLED !== undefined
+      ? ['1', 'true', 'yes', 'on'].includes(String(process.env.RATE_LIMIT_DISABLED).toLowerCase())
+      : env.rateLimitDisabled;
+    if (disabled) return next();
+    return limiter(req, res, next);
+  };
 }
 
 const emailOf = (req) => String((req.body && req.body.email) || '').trim().toLowerCase();
@@ -48,4 +54,9 @@ export const changePasswordLimiter = make({
 export const chatLimiter = make({
   windowMs: 60 * 1000, limit: 25,
   message: 'Bạn gửi tin nhắn quá nhanh. Vui lòng chờ một lát rồi thử lại.',
+});
+// Tra cứu đơn khách vãng lai: giới hạn chặt theo IP để chống dò mã đơn + số điện thoại
+export const orderLookupLimiter = make({
+  windowMs: 15 * 60 * 1000, limit: 10,
+  message: 'Bạn tra cứu đơn hàng quá nhiều lần. Vui lòng thử lại sau 15 phút.',
 });

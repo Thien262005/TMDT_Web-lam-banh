@@ -376,3 +376,156 @@ describe('1. Bảo mật thanh toán: không tin trạng thái thanh toán từ 
     }
   });
 });
+
+describe('2. Bảo vệ API tra cứu đơn hàng: không lộ PII khách hàng', () => {
+  it('GET /api/orders/my bắt buộc đăng nhập (401), bỏ qua tham số phone/email và chỉ trả đơn của chính user', async () => {
+    // Không token (kể cả truyền ?phone=... hay ?email=...) -> 401
+    assert.equal((await call('GET', '/api/orders/my')).status, 401);
+    assert.equal((await call('GET', '/api/orders/my?phone=0912345678')).status, 401);
+    assert.equal((await call('GET', '/api/orders/my?email=khach@bakery.vn')).status, 401);
+
+    // Đăng nhập khách 2 mới tạo (chưa có đơn nào), truyền ?phone của khách 1 -> vẫn chỉ trả []
+    const otherEmail = `othercust.${Date.now()}@example.com`;
+    const reg = await call('POST', '/api/auth/register', {
+      body: { fullName: 'Khách Khác', email: otherEmail, phone: '0988777666', password: 'Password123!' },
+    });
+    assert.equal(reg.status, 201);
+    createdUserIds.push(Number(reg.data.user.id.slice(1)));
+
+    const otherMy = await call('GET', '/api/orders/my?phone=0912345678&email=khach@bakery.vn', {
+      token: reg.data.token,
+    });
+    assert.equal(otherMy.status, 200);
+    assert.deepEqual(otherMy.data, []);
+
+    // Khách seed (khach@bakery.vn) chỉ thấy đơn của mình, không có password_hash hay changedBy nội bộ
+    const custMy = await call('GET', '/api/orders/my', { token: custTok });
+    assert.equal(custMy.status, 200);
+    assert.ok(Array.isArray(custMy.data) && custMy.data.length > 0);
+    const rawJson = JSON.stringify(custMy.data);
+    assert.ok(!rawJson.includes('password_hash'), 'không được lộ password_hash');
+    assert.ok(!rawJson.includes('"changedBy"'), 'không được lộ changedBy nội bộ cho khách');
+  });
+
+  it('GET /api/orders/:id bắt buộc đăng nhập (401); user khác / thiếu orders.view nhận 404; chủ đơn và staff có orders.view nhận 200', async () => {
+    const ord = await call('POST', '/api/orders', { token: custTok, body: sampleProductOrder() });
+    assert.equal(ord.status, 201);
+    trackOrder(ord.data);
+
+    // Không token -> 401
+    assert.equal((await call('GET', `/api/orders/${ord.data.orderCode}`)).status, 401);
+    assert.equal((await call('GET', `/api/orders/${ord.data.id}`)).status, 401);
+
+    // User khác -> 404 (không phân biệt "không tồn tại" vs "không phải của bạn")
+    const otherEmail = `peek.${Date.now()}@example.com`;
+    const reg = await call('POST', '/api/auth/register', {
+      body: { fullName: 'Người Khác', email: otherEmail, phone: '0977111222', password: 'Password123!' },
+    });
+    assert.equal(reg.status, 201);
+    createdUserIds.push(Number(reg.data.user.id.slice(1)));
+
+    const otherView = await call('GET', `/api/orders/${ord.data.orderCode}`, { token: reg.data.token });
+    assert.equal(otherView.status, 404);
+    assert.equal(otherView.data.code, 'ORDER_NOT_FOUND');
+
+    // Nhân sự KHÔNG có quyền orders.view -> 404
+    const noOrdRole = await call('POST', '/api/admin/roles', {
+      token: adminTok,
+      body: { name: 'Chỉ xem tổng quan', permissions: ['dashboard.view'] },
+    });
+    assert.equal(noOrdRole.status, 201);
+    createdRoleCodes.push(noOrdRole.data.code);
+    const noOrdEmail = `noord.${Date.now()}@bakery.vn`;
+    const noOrdStaff = await call('POST', '/api/admin/staff', {
+      token: adminTok,
+      body: { fullName: 'Nhân sự không xem đơn', email: noOrdEmail, phone: '0909333444', password: 'TempPassword1!', role: noOrdRole.data.code },
+    });
+    createdUserIds.push(Number(noOrdStaff.data.id.slice(1)));
+    const noOrdTok = await tokenOf(noOrdEmail, 'TempPassword1!');
+    await call('POST', '/api/auth/change-password', {
+      token: noOrdTok,
+      body: { currentPassword: 'TempPassword1!', newPassword: 'NewPassword2@' },
+    });
+    assert.equal((await call('GET', `/api/orders/${ord.data.orderCode}`, { token: noOrdTok })).status, 404);
+
+    // Đúng chủ đơn -> 200 (không chứa changedBy hay password_hash)
+    const ownerView = await call('GET', `/api/orders/${ord.data.orderCode}`, { token: custTok });
+    assert.equal(ownerView.status, 200);
+    assert.equal(ownerView.data.orderCode, ord.data.orderCode);
+    assert.ok(!JSON.stringify(ownerView.data).includes('"changedBy"'));
+
+    // Nhân sự có orders.view -> 200
+    const staffView = await call('GET', `/api/orders/${ord.data.orderCode}`, { token: staffTok });
+    assert.equal(staffView.status, 200);
+    assert.equal(staffView.data.orderCode, ord.data.orderCode);
+  });
+
+  it('POST /api/orders/lookup chỉ trả dữ liệu tối thiểu khi khớp cả orderCode + phone, che SĐT và địa chỉ; GET cũ bị chặn; spam bị rate-limit 429', async () => {
+    const ord = await call('POST', '/api/orders', {
+      body: sampleProductOrder({
+        customer: { fullName: 'Khách Vãng Lai', phone: '0912345678', email: 'secret.guest@example.com' },
+        shippingAddress: '12 Lê Lợi, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh',
+        note: 'Ghi chú riêng tư của khách',
+      }),
+    });
+    assert.equal(ord.status, 201);
+    trackOrder(ord.data);
+
+    // GET /api/orders/lookup không còn mở công khai (hoặc đòi auth 401 / 404)
+    const oldGet = await call('GET', `/api/orders/lookup?q=${encodeURIComponent(ord.data.orderCode)}`);
+    assert.ok(oldGet.status === 401 || oldGet.status === 404 || oldGet.status === 405, `GET /lookup phải bị chặn, nhận ${oldGet.status}`);
+
+    // Thiếu phone hoặc sai phone hoặc sai orderCode -> 404 chung chung
+    const missingPhone = await call('POST', '/api/orders/lookup', { body: { orderCode: ord.data.orderCode } });
+    assert.equal(missingPhone.status, 404);
+    const wrongPhone = await call('POST', '/api/orders/lookup', { body: { orderCode: ord.data.orderCode, phone: '0999999999' } });
+    assert.equal(wrongPhone.status, 404);
+    const wrongCode = await call('POST', '/api/orders/lookup', { body: { orderCode: 'DH999999', phone: '0912345678' } });
+    assert.equal(wrongCode.status, 404);
+    assert.equal(wrongPhone.data.message, wrongCode.data.message);
+
+    // Khớp cả orderCode + phone -> 200 với dữ liệu tối thiểu đã che PII
+    const ok = await call('POST', '/api/orders/lookup', {
+      body: { orderCode: ord.data.orderCode, phone: '0912-345-678' },
+    });
+    assert.equal(ok.status, 200);
+    assert.equal(ok.data.orderCode, ord.data.orderCode);
+    assert.equal(ok.data.status, 'pending');
+    assert.equal(ok.data.total, ord.data.total);
+    assert.equal(ok.data.paymentMethod, 'vietqr');
+    assert.equal(ok.data.paymentStatus, 'unpaid');
+    assert.equal(ok.data.phoneMasked, '0912***678');
+    assert.equal(ok.data.shippingArea, 'Quận 1, TP. Hồ Chí Minh');
+    assert.ok(Array.isArray(ok.data.items) && ok.data.items.length === 1);
+
+    const raw = JSON.stringify(ok.data);
+    assert.ok(!raw.includes('0912345678'), 'không được chứa số điện thoại đầy đủ');
+    assert.ok(!raw.includes('12 Lê Lợi'), 'không được chứa số nhà/tên đường chi tiết');
+    assert.ok(!raw.includes('secret.guest@example.com'), 'không được trả email');
+    assert.ok(!raw.includes('Ghi chú riêng tư'), 'không được trả ghi chú');
+    assert.equal(ok.data.id, undefined, 'không trả id nội bộ');
+    assert.equal(ok.data.userId, undefined, 'không trả userId');
+    assert.equal(ok.data.email, undefined, 'không trả email');
+    assert.equal(ok.data.note, undefined, 'không trả note');
+    assert.equal(ok.data.payment, undefined, 'không trả chi tiết tài khoản/thanh toán nhạy cảm');
+
+    // Spam quá giới hạn theo IP -> 429 TOO_MANY_REQUESTS
+    process.env.RATE_LIMIT_DISABLED = 'false';
+    try {
+      let got429 = false;
+      for (let i = 0; i < 15; i++) {
+        const res = await call('POST', '/api/orders/lookup', {
+          body: { orderCode: 'DH999999', phone: '0900000000' },
+        });
+        if (res.status === 429) {
+          got429 = true;
+          assert.equal(res.data.code, 'TOO_MANY_REQUESTS');
+          break;
+        }
+      }
+      assert.ok(got429, 'POST /api/orders/lookup phải bị rate-limit 429 khi spam');
+    } finally {
+      process.env.RATE_LIMIT_DISABLED = 'true';
+    }
+  });
+});

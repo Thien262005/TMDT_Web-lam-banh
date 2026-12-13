@@ -758,7 +758,7 @@ erDiagram
 | `POST /auth/forgot-password`, `POST /auth/reset-password` | `users`, `password_reset_tokens` |
 | `PUT /auth/addresses` | `addresses` |
 | `GET/POST/PATCH/DELETE /cart` (mở rộng server-side) | `cart_items`, `products`, `product_variants` |
-| `POST /orders`, `GET /orders/:id`, `/orders/my`, `/orders/lookup`, `POST /orders/:id/cancel` | `orders`, `order_items`, `order_status_history`, `payments`, `coupons`, `products`, `product_variants`, `inventory_movements`, `cart_items`, `settings` |
+| `POST /orders`, `GET /orders/:id`, `GET /orders/my`, `POST /orders/lookup`, `POST /orders/:id/cancel` | `orders`, `order_items`, `order_status_history`, `payments`, `coupons`, `products`, `product_variants`, `inventory_movements`, `cart_items`, `settings` |
 | `POST /inventory/check-cart`, `GET /inventory/custom-capacity` | `products`, `product_variants`, `v_custom_cake_load_daily`, `settings` |
 | `GET /settings/public`, `GET /banners`, `GET /testimonials`, `GET /coupons/public`, `POST /coupons/validate`, `POST /newsletter` | `settings`, `banners`, `testimonials`, `coupons`, `newsletter_subscribers` |
 | `POST /chat/customer` | `chat_sessions`, `chat_messages`, `products`, `product_variants`, `categories`, `occasions`, `flavors` |

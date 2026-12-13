@@ -78,9 +78,9 @@ export async function getOrderById(id) {
   return order;
 }
 
-// Danh sách đơn của khách đang đăng nhập (hoặc lọc theo SĐT tra cứu)
+// Danh sách đơn của khách đang đăng nhập (nhánh API thật bắt buộc đăng nhập, không gửi phone/email)
 export async function listMyOrders(phoneFilter = '') {
-  if (!USE_MOCK) return http.get('/orders/my', phoneFilter ? { phone: phoneFilter } : undefined);
+  if (!USE_MOCK) return http.get('/orders/my');
   await wait(150);
   const user = getCurrentUser();
   const orders = db.getTable('orders');
@@ -94,17 +94,55 @@ export async function listMyOrders(phoneFilter = '') {
   return [];
 }
 
-// Tra cứu đơn theo số điện thoại hoặc mã đơn (dành cho khách chưa đăng nhập)
-export async function lookupOrders(keyword) {
-  const q = String(keyword || '').trim();
+// Tra cứu đơn cho khách vãng lai: nhánh API thật dùng POST /orders/lookup với { orderCode, phone }
+export async function lookupOrders(orderCodeOrKeyword, phone = '') {
+  if (!USE_MOCK) {
+    const orderCode = typeof orderCodeOrKeyword === 'object' && orderCodeOrKeyword
+      ? String(orderCodeOrKeyword.orderCode || '').trim()
+      : String(orderCodeOrKeyword || '').trim();
+    const cleanPhone = typeof orderCodeOrKeyword === 'object' && orderCodeOrKeyword
+      ? String(orderCodeOrKeyword.phone || '').trim()
+      : String(phone || '').trim();
+    if (!orderCode || !cleanPhone) return [];
+    try {
+      const order = await http.post('/orders/lookup', { orderCode, phone: cleanPhone });
+      return order ? [order] : [];
+    } catch (error) {
+      if (error.status === 404) return [];
+      throw error;
+    }
+  }
+  const q = typeof orderCodeOrKeyword === 'object' && orderCodeOrKeyword
+    ? String(orderCodeOrKeyword.orderCode || orderCodeOrKeyword.phone || '').trim()
+    : String(orderCodeOrKeyword || '').trim();
   if (!q) return [];
-  if (!USE_MOCK) return http.get('/orders/lookup', { q });
   await wait(150);
   const cleanPhone = q.replace(/[\s.-]/g, '');
   const upperCode = q.toUpperCase();
-  return db.getTable('orders').filter((o) =>
-    o.id.toUpperCase() === upperCode || (o.customer?.phone || '').replace(/[\s.-]/g, '') === cleanPhone,
-  );
+  const extraPhone = String(phone || '').replace(/[\s.-]/g, '');
+  return db.getTable('orders').filter((o) => {
+    const orderPhone = (o.customer?.phone || '').replace(/[\s.-]/g, '');
+    if (extraPhone) {
+      return o.id.toUpperCase() === upperCode && orderPhone === extraPhone;
+    }
+    return o.id.toUpperCase() === upperCode || orderPhone === cleanPhone;
+  });
+}
+
+// Xác nhận thanh toán thủ công phía quản trị (API thật)
+export async function adminConfirmPayment(id, { amount, referenceCode, note = '' }) {
+  if (!USE_MOCK) {
+    return http.post('/admin/orders/' + encodeURIComponent(id) + '/confirm-payment', { amount, referenceCode, note });
+  }
+  return adminUpdateOrder(id, { paymentStatus: 'paid', note });
+}
+
+// Mô phỏng "Tôi đã chuyển khoản" trong chế độ PAYMENT_SANDBOX (dev)
+export async function simulateOrderPayment(code, { amount, referenceCode } = {}) {
+  if (!USE_MOCK) {
+    return http.post('/payments/' + encodeURIComponent(code) + '/simulate', { amount, referenceCode });
+  }
+  return { ok: true, alreadyPaid: false, orderCode: code, paymentStatus: 'paid' };
 }
 
 // Khách tự huỷ đơn (chỉ cho phép khi đang ở trạng thái 'pending')

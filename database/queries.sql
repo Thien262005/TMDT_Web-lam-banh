@@ -305,16 +305,18 @@ COMMIT;
 
 
 -- ============================================================================
--- 6. TRA CỨU ĐƠN HÀNG THEO MÃ ĐƠN HOẶC SỐ ĐIỆN THOẠI (khách vãng lai)
---    Endpoint: GET /api/orders/lookup?q=
+-- 6. TRA CỨU ĐƠN HÀNG CHO KHÁCH VÃNG LAI (bắt buộc khớp đồng thời order_code + SĐT)
+--    Endpoint: POST /api/orders/lookup  (body: { orderCode, phone }, rate-limit IP)
 -- ============================================================================
 SELECT id, order_code, status, payment_method, payment_status,
-       customer_name, customer_phone, delivery_date, delivery_slot,
+       customer_phone, shipping_address, delivery_date, delivery_slot,
        subtotal, shipping_fee, discount_amount, total_amount, created_at
 FROM orders
 WHERE order_code = UPPER(?)
-   OR REPLACE(REPLACE(customer_phone, ' ', ''), '.', '') = REPLACE(REPLACE(?, ' ', ''), '.', '')
-ORDER BY created_at DESC;
+  AND REPLACE(REPLACE(REPLACE(customer_phone, ' ', ''), '.', ''), '-', '') = REPLACE(REPLACE(REPLACE(?, ' ', ''), '.', ''), '-', '')
+LIMIT 1;
+-- Tầng ứng dụng chỉ trả dữ liệu tối thiểu: che customer_phone -> 0912***678,
+-- cắt shipping_address chỉ giữ quận/thành phố, bỏ email / note / id nội bộ / changed_by_user_id.
 
 
 -- ============================================================================

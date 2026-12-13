@@ -453,58 +453,123 @@ export async function previewNextOrderCode() {
   return `DH${m ? Number(m[1]) + 1 : 260001}`;
 }
 
-export async function getOrderByPublicId(rawId) {
-  // Chấp nhận cả 'o123' lẫn mã đơn 'DH260001'
+function normalizePhone(phone) {
+  return String(phone || '').replace(/[\s.-]/g, '').trim();
+}
+
+function maskPhone(phone) {
+  const digits = normalizePhone(phone);
+  if (!digits) return '';
+  if (digits.length <= 6) return `${digits.slice(0, 2)}***`;
+  return `${digits.slice(0, 4)}***${digits.slice(-3)}`;
+}
+
+function extractDistrictCity(address) {
+  const parts = String(address || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (parts.length >= 2) {
+    return parts.slice(-2).join(', ');
+  }
+  return '';
+}
+
+function canStaffViewOrders(user) {
+  if (!user || !user.isStaff || user.mustChangePassword) return false;
+  if (user.role === 'admin') return true;
+  const perms = new Set(user.permissions || []);
+  return perms.has('orders.view');
+}
+
+export async function getOrderForUser(rawId, user) {
+  if (!user) throw new HttpError(401, 'UNAUTHORIZED', 'Vui lòng đăng nhập để xem đơn hàng.');
   let order;
-  if (/^DH\d+$/i.test(rawId)) {
-    order = await queryOne('SELECT * FROM orders WHERE order_code = ? LIMIT 1', [rawId.toUpperCase()]);
+  if (/^DH\d+$/i.test(String(rawId || ''))) {
+    order = await queryOne('SELECT id, user_id FROM orders WHERE order_code = ? LIMIT 1', [String(rawId).toUpperCase()]);
   } else {
     const id = parseId('o', rawId);
     if (!id) throw new HttpError(404, 'ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng.');
-    order = await queryOne('SELECT * FROM orders WHERE id = ? LIMIT 1', [id]);
+    order = await queryOne('SELECT id, user_id FROM orders WHERE id = ? LIMIT 1', [id]);
   }
   if (!order) throw new HttpError(404, 'ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng.');
-  return fetchOrderById(order.id);
+
+  const isOwner = Boolean(order.user_id && Number(order.user_id) === Number(user.id));
+  const isStaffViewer = canStaffViewOrders(user);
+  // Không phân biệt "không tồn tại" và "không phải của bạn" -> cùng trả 404 ORDER_NOT_FOUND
+  if (!isOwner && !isStaffViewer) {
+    throw new HttpError(404, 'ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng.');
+  }
+  return fetchOrderById(order.id, { includeInternal: isStaffViewer });
 }
 
-export async function listMyOrders(userId, phoneFilter = '') {
-  let rows;
-  if (userId) {
-    rows = await query(
-      'SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC',
-      [userId],
-    );
-  } else if (phoneFilter) {
-    const cleanPhone = String(phoneFilter).replace(/[\s.-]/g, '');
-    rows = await query(
-      'SELECT * FROM orders WHERE customer_phone = ? ORDER BY created_at DESC LIMIT 20',
-      [cleanPhone],
-    );
-  } else {
-    return [];
-  }
-  const result = [];
-  for (const o of rows) {
-    result.push(await fetchOrderById(o.id));
-  }
-  return result;
-}
-
-export async function lookupOrders(keyword) {
-  const q = String(keyword ?? '').trim();
-  if (!q) return [];
-  const cleanPhone = q.replace(/[\s.-]/g, '');
+export async function listMyOrders(userId) {
+  if (!userId) throw new HttpError(401, 'UNAUTHORIZED', 'Vui lòng đăng nhập để xem đơn hàng của bạn.');
   const rows = await query(
-    `SELECT * FROM orders
-     WHERE order_code = ? OR customer_phone = ?
-     ORDER BY created_at DESC LIMIT 10`,
-    [q.toUpperCase(), cleanPhone],
+    'SELECT id FROM orders WHERE user_id = ? ORDER BY created_at DESC',
+    [userId],
   );
   const result = [];
   for (const o of rows) {
-    result.push(await fetchOrderById(o.id));
+    result.push(await fetchOrderById(o.id, { includeInternal: false }));
   }
   return result;
+}
+
+const GENERIC_LOOKUP_ERR = 'Không tìm thấy đơn hàng khớp thông tin.';
+
+export async function lookupOrderPublic({ orderCode, phone } = {}) {
+  const code = String(orderCode || '').trim().toUpperCase();
+  const cleanPhone = normalizePhone(phone);
+  if (!/^DH\d{4,12}$/.test(code) || cleanPhone.length < 8) {
+    throw new HttpError(404, 'ORDER_NOT_FOUND', GENERIC_LOOKUP_ERR);
+  }
+
+  const o = await queryOne('SELECT * FROM orders WHERE order_code = ? LIMIT 1', [code]);
+  if (!o || normalizePhone(o.customer_phone) !== cleanPhone) {
+    throw new HttpError(404, 'ORDER_NOT_FOUND', GENERIC_LOOKUP_ERR);
+  }
+
+  const items = await query(
+    `SELECT item_type, product_name, product_slug, product_image, size_label, flavor_label,
+            cake_note, unit_price, quantity, line_total
+     FROM order_items WHERE order_id = ? ORDER BY id`,
+    [o.id],
+  );
+  const timeline = await query(
+    'SELECT status, created_at FROM order_status_history WHERE order_id = ? ORDER BY created_at ASC',
+    [o.id],
+  );
+
+  // Chỉ trả dữ liệu tối thiểu cho khách vãng lai: che SĐT, chỉ quận/thành phố, không email/ghi chú/ID nội bộ/chi tiết thanh toán nhạy cảm
+  return {
+    orderCode: o.order_code,
+    status: o.status,
+    items: items.map((r) => ({
+      itemType: r.item_type,
+      productName: r.product_name,
+      productSlug: r.product_slug,
+      productImage: r.product_image,
+      sizeLabel: r.size_label,
+      flavorLabel: r.flavor_label,
+      cakeNote: r.cake_note,
+      unitPrice: Number(r.unit_price),
+      quantity: r.quantity,
+      lineTotal: Number(r.line_total),
+    })),
+    subtotal: Number(o.subtotal),
+    shippingFee: Number(o.shipping_fee),
+    discount: Number(o.discount_amount),
+    total: Number(o.total_amount),
+    paymentMethod: o.payment_method,
+    paymentStatus: o.payment_status,
+    deliveryDate: String(o.delivery_date).slice(0, 10),
+    deliverySlot: o.delivery_slot,
+    phoneMasked: maskPhone(o.customer_phone),
+    shippingArea: extractDistrictCity(o.shipping_address),
+    createdAt: String(o.created_at),
+    timeline: timeline.map((t) => ({ status: t.status, at: String(t.created_at) })),
+  };
 }
 
 /* ======================================================================

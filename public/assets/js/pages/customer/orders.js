@@ -2,6 +2,7 @@
 import { initLayout } from '../../components/layout.js';
 import { confirmDialog } from '../../components/dialog.js';
 import { showToast } from '../../components/toast.js';
+import { USE_MOCK } from '../../config.js';
 import { getCurrentUser } from '../../services/auth.js';
 import { listMyOrders, lookupOrders, getOrderById, cancelOrder } from '../../services/orders.js';
 import { escapeHtml, icon, qs, getPathSegment } from '../../utils/dom.js';
@@ -175,27 +176,30 @@ function renderOrderList() {
     return;
   }
 
-  listEl.innerHTML = filtered.map((order) => `
+  listEl.innerHTML = filtered.map((order) => {
+    const code = order.orderCode || order.id;
+    return `
     <article class="order-card">
       <div class="order-card-head">
         <div>
-          <strong>Đơn #${escapeHtml(order.id)}</strong>
+          <strong>Đơn #${escapeHtml(code)}</strong>
           <span class="muted" style="font-size:.875rem;margin-left:.5rem">${formatDateTime(order.createdAt)}</span>
         </div>
         <div class="row">${statusBadgeHtml(order.status)}</div>
       </div>
       <div class="row" style="justify-content:space-between;align-items:flex-end">
         <div>
-          <p style="margin:0;font-size:.95rem">${order.items.map((i) => `${escapeHtml(i.name)} × ${i.quantity}`).join(', ')}</p>
-          <p class="muted" style="margin:.25rem 0 0;font-size:.875rem">Giao: ${escapeHtml(order.deliverySlot)}, ${formatDate(order.deliveryDate)}</p>
+          <p style="margin:0;font-size:.95rem">${(order.items || []).map((i) => `${escapeHtml(i.productName || i.name)} × ${i.quantity}`).join(', ')}</p>
+          <p class="muted" style="margin:.25rem 0 0;font-size:.875rem">Giao: ${escapeHtml(order.deliverySlot)}, ${formatDate(order.deliveryDate)}${order.shippingArea ? ` • ${escapeHtml(order.shippingArea)}` : ''}</p>
         </div>
         <div class="row">
           <strong class="price" style="font-size:1.125rem">${formatVND(order.total)}</strong>
-          ${order.status === 'pending' ? `<button type="button" class="btn btn-secondary btn-sm" data-cancel="${escapeHtml(order.id)}">Huỷ đơn</button>` : ''}
-          <a class="btn btn-sm" href="/don-hang/${escapeHtml(order.id)}">Xem chi tiết</a>
+          ${order.status === 'pending' && order.id ? `<button type="button" class="btn btn-secondary btn-sm" data-cancel="${escapeHtml(code)}">Huỷ đơn</button>` : ''}
+          ${order.id ? `<a class="btn btn-sm" href="/don-hang/${escapeHtml(code)}">Xem chi tiết</a>` : ''}
         </div>
       </div>
-    </article>`).join('');
+    </article>`;
+  }).join('');
 }
 
 async function renderOrdersHome() {
@@ -204,9 +208,10 @@ async function renderOrdersHome() {
     <div class="stack">
       <form class="card row" id="lookup-form" style="justify-content:space-between">
         <div class="field" style="flex:1 1 16rem;margin:0">
-          <label for="lookup-q">Tra cứu nhanh theo mã đơn hoặc số điện thoại</label>
+          <label for="lookup-q">${USE_MOCK ? 'Tra cứu nhanh theo mã đơn hoặc số điện thoại' : 'Tra cứu đơn khách vãng lai (mã đơn và số điện thoại)'}</label>
           <div class="search-inline">
-            <input class="input" id="lookup-q" name="q" type="text" maxlength="30" placeholder="Ví dụ: DH260012 hoặc 0912345678">
+            <input class="input" id="lookup-q" name="q" type="text" maxlength="30" placeholder="${USE_MOCK ? 'Ví dụ: DH260012 hoặc 0912345678' : 'Mã đơn (vd: DH260012)'}">
+            ${USE_MOCK ? '' : '<input class="input" id="lookup-phone" name="phone" type="tel" maxlength="15" placeholder="Số điện thoại đặt hàng">'}
             <button class="btn btn-secondary" type="submit">${icon('search')}Tra cứu</button>
           </div>
         </div>
@@ -235,10 +240,15 @@ async function renderOrdersHome() {
   qs('#lookup-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     const q = qs('#lookup-q').value.trim();
+    const phoneEl = qs('#lookup-phone');
+    const phone = phoneEl ? phoneEl.value.trim() : '';
     if (!q) {
       allOrders = user ? await listMyOrders() : [];
+    } else if (!USE_MOCK && !phone) {
+      showToast('Vui lòng nhập cả mã đơn và số điện thoại đặt hàng.', 'error');
+      return;
     } else {
-      allOrders = await lookupOrders(q);
+      allOrders = await lookupOrders(q, phone);
     }
     renderOrderList();
   });
