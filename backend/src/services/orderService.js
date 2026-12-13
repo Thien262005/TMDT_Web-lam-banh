@@ -10,6 +10,7 @@ import { clearCart, removeOrderedItems } from './cartService.js';
 import { recordAudit } from '../utils/audit.js';
 import { getBankInfo } from './settingsService.js';
 import { getDashboardStats } from './statisticsService.js';
+import { priceAndValidateCustomCake } from './customCakeService.js';
 
 /* ======================================================================
    Tiện ích
@@ -173,9 +174,11 @@ export async function createOrder(body, userId, req = null) {
     const shortages = [];
     const trackedNeed = new Map(); // variantId -> { variantId, productId, productName, sizeId, sizeLabel, available, requested }
     const orderItemsData = [];
+    const minLeadHoursBase = await getSetting('shipping_min_lead_hours', 4, conn);
 
     for (const item of rawItems) {
-      const pid = parseId('p', item.productId);
+      const isCustom = item.itemType === 'custom' || item.type === 'custom';
+      const pid = isCustom ? null : parseId('p', item.productId);
       const vid = item.variantId ? parseId('v', item.variantId) : null;
       const sizeCode = typeof item.sizeId === 'string' && item.sizeId ? item.sizeId : null;
       const qty = Number(item.quantity);
@@ -183,27 +186,31 @@ export async function createOrder(body, userId, req = null) {
         throw new HttpError(400, 'INVALID_QUANTITY', 'Số lượng sản phẩm phải là số nguyên từ 1 đến 99.');
       }
 
-      if (item.itemType === 'custom' || item.type === 'custom' || !pid) {
-        // Bánh thiết kế riêng – không trừ tồn; kiểm tra đơn giá nguyên dương hợp lệ
-        const customPrice = Number(item.unitPrice);
-        if (!Number.isInteger(customPrice) || customPrice <= 0) {
-          throw new HttpError(400, 'INVALID_PRICE', 'Đơn giá bánh thiết kế riêng không hợp lệ.');
-        }
+      if (isCustom || !pid) {
+        // Bánh thiết kế riêng – KHÔNG nhận unitPrice/price từ client; tra custom_cake_options & kiểm tra lead time ở server
+        const rawOpt = item.customOptions ?? item.customDetails;
+        const priced = await priceAndValidateCustomCake(rawOpt, {
+          conn,
+          minLeadHoursBase,
+          orderDeliveryDate: deliveryDate,
+          orderDeliverySlot: deliverySlot,
+          requireSchedule: true,
+        });
         orderItemsData.push({
           itemType: 'custom',
           productId: null,
           variantId: null,
-          productName: item.productName ?? item.name ?? 'Bánh thiết kế riêng',
+          productName: priced.productName,
           productSlug: null,
-          productImage: item.productImage ?? item.image ?? null,
-          sizeLabel: item.sizeLabel ?? null,
-          flavorLabel: item.flavorLabel ?? null,
-          cakeNote: item.cakeNote ?? item.note ?? null,
-          customOptions: item.customOptions ?? item.customDetails ?? null,
+          productImage: priced.productImage,
+          sizeLabel: priced.sizeLabel,
+          flavorLabel: priced.flavorLabel,
+          cakeNote: priced.cakeNote,
+          customOptions: priced.snapshot,
           isMadeToOrder: 1,
-          unitPrice: customPrice,
+          unitPrice: priced.unitPrice,
           quantity: qty,
-          lineTotal: customPrice * qty,
+          lineTotal: priced.unitPrice * qty,
         });
         continue;
       }
@@ -283,10 +290,13 @@ export async function createOrder(body, userId, req = null) {
         'Không đủ tồn kho cho một hoặc nhiều sản phẩm.', { shortages });
     }
 
-    /* ---- 2. Kiểm tra giới hạn bánh làm theo đơn trong ngày ---- */
+    /* ---- 2. Kiểm tra giới hạn bánh làm theo đơn trong ngày (khoá setting FOR UPDATE trong transaction) ---- */
     const mtoCount = orderItemsData.filter((i) => i.isMadeToOrder).reduce((s, i) => s + i.quantity, 0);
     if (mtoCount > 0) {
-      const maxPerDay = await getSetting('max_custom_cakes_per_day', 10, conn);
+      const [limitRows] = await conn.query(
+        "SELECT setting_value FROM settings WHERE setting_key = 'max_custom_cakes_per_day' LIMIT 1 FOR UPDATE",
+      );
+      const maxPerDay = Number(limitRows?.[0]?.setting_value) || 10;
       const [countRows] = await conn.query(
         `SELECT COALESCE(SUM(oi.quantity), 0) AS cnt
          FROM order_items oi

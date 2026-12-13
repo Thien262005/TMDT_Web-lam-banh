@@ -16,9 +16,56 @@ function nextOrderId(orders) {
   return 'DH' + (maxNum + 1);
 }
 
+// Chuẩn hoá payload gửi lên API thật: chỉ gửi mã tuỳ chọn / sản phẩm, KHÔNG gửi giá hay paymentStatus
+function buildServerOrderPayload(payload) {
+  const items = (payload.items || []).map((i) => {
+    const isCustom = i.itemType === 'custom' || i.type === 'custom' || i.productId === 'custom';
+    if (isCustom) {
+      const d = i.customOptions || i.customDetails || {};
+      return {
+        itemType: 'custom',
+        quantity: Number(i.quantity) || 1,
+        customOptions: {
+          sizeId: d.sizeId,
+          spongeId: d.spongeId,
+          creamId: d.creamId,
+          colorId: d.colorId,
+          fillingId: d.fillingId,
+          toppingIds: Array.isArray(d.toppingIds) ? d.toppingIds : [],
+          inscription: d.inscription || i.note || '',
+          notes: d.notes || '',
+          referenceImage: d.referenceImage || null,
+          deliveryDate: d.deliveryDate || payload.deliveryDate,
+          deliverySlot: d.deliverySlot || payload.deliverySlot,
+        },
+      };
+    }
+    return {
+      itemType: 'product',
+      productId: i.productId,
+      sizeId: i.sizeId,
+      flavorLabel: i.flavorLabel || null,
+      cakeNote: i.note || i.cakeNote || null,
+      quantity: Number(i.quantity) || 1,
+    };
+  });
+
+  return {
+    orderCode: payload.orderCode,
+    items,
+    couponCode: payload.couponCode || null,
+    paymentMethod: payload.paymentMethod,
+    customer: payload.customer,
+    shippingAddress: payload.shippingAddress,
+    note: payload.note || '',
+    deliveryDate: payload.deliveryDate,
+    deliverySlot: payload.deliverySlot,
+  };
+}
+
 // Tạo đơn hàng mới từ giỏ hàng
 export async function createOrder(payload) {
-  if (!USE_MOCK) return http.post('/orders', payload);
+  if (!USE_MOCK) return http.post('/orders', buildServerOrderPayload(payload));
   await wait(350);
 
   const orders = db.getTable('orders');

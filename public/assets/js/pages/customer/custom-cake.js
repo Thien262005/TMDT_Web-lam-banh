@@ -320,6 +320,12 @@ function addCustomCakeToCart() {
   const quote = calculateCustomCakePrice(state, options);
 
   const customDetails = {
+    sizeId: state.sizeId,
+    spongeId: state.spongeId,
+    creamId: state.creamId,
+    colorId: state.colorId,
+    fillingId: state.fillingId,
+    toppingIds: [...state.toppingIds],
     size: size.label,
     sponge: sponge.label,
     cream: cream.label,

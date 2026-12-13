@@ -529,3 +529,167 @@ describe('2. Bảo vệ API tra cứu đơn hàng: không lộ PII khách hàng'
     }
   });
 });
+
+describe('3. Định giá bánh thiết kế riêng hoàn toàn ở server', () => {
+  function sampleCustomItem(optionOverrides = {}, itemOverrides = {}) {
+    return {
+      itemType: 'custom',
+      quantity: 1,
+      customOptions: {
+        sizeId: '20cm-1',       // 520,000 (tiers: 1, minLeadHours: 4)
+        spongeId: 'socola',     // +30,000
+        creamId: 'cream-cheese',// +70,000
+        colorId: 'hong-phan',   // +0
+        fillingId: 'mut-dau',   // +45,000
+        toppingIds: ['dau-tay', 'macaron'], // +60,000 + 80,000 = +140,000
+        inscription: 'Chúc mừng sinh nhật',
+        notes: 'Ít ngọt',
+        deliveryDate: futureDate(6),
+        deliverySlot: '10:00 – 12:00',
+        ...optionOverrides,
+      },
+      ...itemOverrides,
+    };
+  }
+
+  it('gửi unitPrice/price giả không ảnh hưởng kết quả; tổng tiền khớp công thức từ custom_cake_options và lưu snapshot JSON', async () => {
+    // 520,000 + 30,000 + 70,000 + 0 + 45,000 + 60,000 + 80,000 = 805,000 VND / bánh
+    const r = await call('POST', '/api/orders', {
+      token: custTok,
+      body: {
+        items: [sampleCustomItem({}, { unitPrice: 1, price: 500, quantity: 2 })],
+        subtotal: 2,
+        shippingFee: 0,
+        total: 2,
+        paymentMethod: 'vietqr',
+        customer: { fullName: 'Khách Thiết Kế', phone: '0912345678', email: 'khach@bakery.vn' },
+        shippingAddress: '12 Lê Lợi, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh',
+        deliveryDate: futureDate(6),
+        deliverySlot: '10:00 – 12:00',
+      },
+    });
+    assert.equal(r.status, 201);
+    trackOrder(r.data);
+
+    assert.equal(r.data.items.length, 1);
+    assert.equal(r.data.items[0].unitPrice, 805000);
+    assert.equal(r.data.items[0].lineTotal, 1610000);
+    assert.equal(r.data.subtotal, 1610000);
+    assert.equal(r.data.shippingFee, 0); // >= 500,000 miễn phí giao hàng
+    assert.equal(r.data.total, 1610000);
+
+    // Kiểm tra snapshot JSON lưu trong order_items
+    const snap = typeof r.data.items[0].customOptions === 'string'
+      ? JSON.parse(r.data.items[0].customOptions)
+      : r.data.items[0].customOptions;
+    assert.equal(snap.sizeId, '20cm-1');
+    assert.equal(snap.spongeId, 'socola');
+    assert.equal(snap.computedUnitPrice, 805000);
+    assert.deepEqual(snap.toppingIds, ['dau-tay', 'macaron']);
+  });
+
+  it('từ chối 400 khi mã tuỳ chọn không tồn tại, đã tắt (is_active=0), thiếu nhóm bắt buộc, trùng topping hoặc dư khoá lạ', async () => {
+    const baseDelivery = futureDate(6);
+    const baseOrder = (item) => ({
+      items: [item],
+      paymentMethod: 'cod',
+      customer: { fullName: 'Test Validate', phone: '0912345678', email: 'khach@bakery.vn' },
+      shippingAddress: '12 Lê Lợi, Q1, TP.HCM',
+      deliveryDate: baseDelivery,
+      deliverySlot: '10:00 – 12:00',
+    });
+
+    // Mã không tồn tại
+    const badCode = await call('POST', '/api/orders', {
+      token: custTok,
+      body: baseOrder(sampleCustomItem({ sizeId: '99cm-fake' })),
+    });
+    assert.equal(badCode.status, 400);
+    assert.equal(badCode.data.code, 'INVALID_CUSTOM_OPTION');
+
+    // Thiếu nhóm bắt buộc (fillingId)
+    const missingReq = await call('POST', '/api/orders', {
+      token: custTok,
+      body: baseOrder(sampleCustomItem({ fillingId: undefined })),
+    });
+    assert.equal(missingReq.status, 400);
+    assert.equal(missingReq.data.code, 'INVALID_CUSTOM_OPTION');
+
+    // Trùng topping
+    const dupTop = await call('POST', '/api/orders', {
+      token: custTok,
+      body: baseOrder(sampleCustomItem({ toppingIds: ['dau-tay', 'dau-tay'] })),
+    });
+    assert.equal(dupTop.status, 400);
+    assert.equal(dupTop.data.code, 'INVALID_CUSTOM_OPTION');
+
+    // Dư khoá tuỳ chọn lạ
+    const extraKey = await call('POST', '/api/orders', {
+      token: custTok,
+      body: baseOrder(sampleCustomItem({ unknownOptionGroup: 'abc' })),
+    });
+    assert.equal(extraKey.status, 400);
+    assert.equal(extraKey.data.code, 'INVALID_CUSTOM_OPTION');
+
+    // Tuỳ chọn đã bị tắt (is_active = 0)
+    await query("UPDATE custom_cake_options SET is_active = 0 WHERE option_type = 'topping' AND option_code = 'macaron'");
+    try {
+      const inactiveRes = await call('POST', '/api/orders', {
+        token: custTok,
+        body: baseOrder(sampleCustomItem({ toppingIds: ['macaron'] })),
+      });
+      assert.equal(inactiveRes.status, 400);
+      assert.equal(inactiveRes.data.code, 'INVALID_CUSTOM_OPTION');
+    } finally {
+      await query("UPDATE custom_cake_options SET is_active = 1 WHERE option_type = 'topping' AND option_code = 'macaron'");
+    }
+  });
+
+  it('kiểm tra thời gian đặt trước tối thiểu (lead time) và giới hạn số bánh mỗi ngày ngay ở server', async () => {
+    // Bánh 3 tầng (3t-24-18-12) cần đặt trước tối thiểu 48 giờ -> đặt ngày hôm nay/ngày mai (< 48h) phải bị 400 LEAD_TIME_TOO_SHORT
+    const tooSoonDate = futureDate(1);
+    const leadRes = await call('POST', '/api/orders', {
+      token: custTok,
+      body: {
+        items: [sampleCustomItem({ sizeId: '3t-24-18-12', deliveryDate: tooSoonDate, deliverySlot: '08:00 – 10:00' })],
+        paymentMethod: 'cod',
+        customer: { fullName: 'Test LeadTime', phone: '0912345678', email: 'khach@bakery.vn' },
+        shippingAddress: '12 Lê Lợi, Q1, TP.HCM',
+        deliveryDate: tooSoonDate,
+        deliverySlot: '08:00 – 10:00',
+      },
+    });
+    assert.equal(leadRes.status, 400);
+    assert.equal(leadRes.data.code, 'LEAD_TIME_TOO_SHORT');
+
+    // Ngày đã kín lịch (max_custom_cakes_per_day = 10): đặt 10 cái -> OK, đặt thêm 1 cái cùng ngày -> 409 DAILY_CAPACITY_FULL
+    const busyDate = futureDate(12);
+    const fill10 = await call('POST', '/api/orders', {
+      token: custTok,
+      body: {
+        items: [sampleCustomItem({ deliveryDate: busyDate }, { quantity: 10 })],
+        paymentMethod: 'cod',
+        customer: { fullName: 'Đặt 10 bánh', phone: '0912345678', email: 'khach@bakery.vn' },
+        shippingAddress: '12 Lê Lợi, Q1, TP.HCM',
+        deliveryDate: busyDate,
+        deliverySlot: '14:00 – 16:00',
+      },
+    });
+    assert.equal(fill10.status, 201);
+    trackOrder(fill10.data);
+
+    const overflow = await call('POST', '/api/orders', {
+      token: custTok,
+      body: {
+        items: [sampleCustomItem({ deliveryDate: busyDate }, { quantity: 1 })],
+        paymentMethod: 'cod',
+        customer: { fullName: 'Đặt cái thứ 11', phone: '0912345678', email: 'khach@bakery.vn' },
+        shippingAddress: '12 Lê Lợi, Q1, TP.HCM',
+        deliveryDate: busyDate,
+        deliverySlot: '14:00 – 16:00',
+      },
+    });
+    assert.equal(overflow.status, 409);
+    assert.equal(overflow.data.code, 'DAILY_CAPACITY_FULL');
+  });
+});

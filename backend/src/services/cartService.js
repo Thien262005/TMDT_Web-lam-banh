@@ -5,6 +5,7 @@
 import { pool, query, queryOne, withTransaction } from '../config/db.js';
 import { HttpError } from '../utils/httpError.js';
 import { parseId, toApiId } from '../utils/ids.js';
+import { priceAndValidateCustomCake } from './customCakeService.js';
 
 /* ---------- Ánh xạ DB → DTO ---------- */
 function toDto(row) {
@@ -49,54 +50,64 @@ export async function getCartByUser(userId) {
 
 /* ---------- Thêm / cập nhật dòng giỏ hàng ---------- */
 export async function upsertCartItem(userId, body) {
-  const { itemType = 'product', productId: rawPid, variantId: rawVid,
-    flavorLabel, cakeNote, customOptions, unitPrice, quantity = 1 } = body;
+  const { itemType = 'product', productId: rawPid, variantId: rawVid, sizeId,
+    flavorLabel, cakeNote, customOptions, quantity = 1 } = body;
 
   if (!['product', 'custom'].includes(itemType)) {
     throw new HttpError(400, 'INVALID_ITEM_TYPE', 'itemType phải là product hoặc custom.');
   }
-  if (typeof unitPrice !== 'number' || unitPrice < 0) {
-    throw new HttpError(400, 'INVALID_PRICE', 'unitPrice phải là số không âm.');
+  const qty = Number(quantity);
+  if (!Number.isInteger(qty) || qty < 1 || qty > 99) {
+    throw new HttpError(400, 'INVALID_QUANTITY', 'Số lượng phải là số nguyên từ 1 đến 99.');
   }
-  const qty = Math.max(1, Math.min(99, Number(quantity) || 1));
 
   if (itemType === 'product') {
     const pid = parseId('p', rawPid);
     if (!pid) throw new HttpError(400, 'MISSING_PRODUCT', 'productId không hợp lệ.');
 
-    const product = await queryOne(
-      'SELECT id, is_active FROM products WHERE id = ? LIMIT 1',
-      [pid],
+    const vid = rawVid ? parseId('v', rawVid) : null;
+    const sizeCode = typeof sizeId === 'string' && sizeId.trim() ? sizeId.trim() : null;
+    const variantWhere = vid ? 'AND pv.id = ?' : (sizeCode ? 'AND pv.variant_code = ?' : '');
+    const variantParams = vid ? [pid, vid] : (sizeCode ? [pid, sizeCode] : [pid]);
+    const pv = await queryOne(
+      `SELECT pv.id, pv.price
+       FROM product_variants pv
+       INNER JOIN products p ON p.id = pv.product_id
+       WHERE pv.product_id = ? ${variantWhere} AND pv.is_active = 1 AND p.is_active = 1
+       ORDER BY pv.sort_order ASC LIMIT 1`,
+      variantParams,
     );
-    if (!product || !product.is_active) {
+    if (!pv) {
       throw new HttpError(404, 'PRODUCT_NOT_FOUND', 'Sản phẩm không tồn tại hoặc đã ngừng bán.');
     }
 
-    const vid = rawVid ? parseId('v', rawVid) : null;
+    const serverPrice = Number(pv.price);
+    const resolvedVid = pv.id;
 
     // Kiểm tra tồn tại dòng giỏ hàng cùng (user, product, variant)
     const existing = await queryOne(
       'SELECT id, quantity FROM cart_items WHERE user_id = ? AND product_id = ? AND variant_id <=> ? AND item_type = ?',
-      [userId, pid, vid, 'product'],
+      [userId, pid, resolvedVid, 'product'],
     );
 
     if (existing) {
       const newQty = Math.min(99, existing.quantity + qty);
-      await pool.query('UPDATE cart_items SET quantity = ?, updated_at = NOW() WHERE id = ?', [newQty, existing.id]);
+      await pool.query('UPDATE cart_items SET quantity = ?, unit_price = ?, updated_at = NOW() WHERE id = ?', [newQty, serverPrice, existing.id]);
       return getCartByUser(userId);
     }
 
     await pool.query(
       `INSERT INTO cart_items (user_id, item_type, product_id, variant_id, flavor_label, cake_note, unit_price, quantity)
        VALUES (?, 'product', ?, ?, ?, ?, ?, ?)`,
-      [userId, pid, vid, flavorLabel ?? null, cakeNote ?? null, unitPrice, qty],
+      [userId, pid, resolvedVid, flavorLabel ?? null, cakeNote ?? null, serverPrice, qty],
     );
   } else {
-    // Bánh thiết kế riêng — không merge, luôn thêm mới
+    // Bánh thiết kế riêng — tính giá hoàn toàn từ custom_cake_options (không tin unitPrice client)
+    const priced = await priceAndValidateCustomCake(customOptions, { requireSchedule: false });
     await pool.query(
       `INSERT INTO cart_items (user_id, item_type, product_id, variant_id, flavor_label, cake_note, custom_options_json, unit_price, quantity)
-       VALUES (?, 'custom', NULL, NULL, NULL, ?, ?, ?, ?)`,
-      [userId, cakeNote ?? null, customOptions ? JSON.stringify(customOptions) : null, unitPrice, qty],
+       VALUES (?, 'custom', NULL, NULL, ?, ?, ?, ?, ?)`,
+      [userId, priced.flavorLabel, priced.cakeNote, JSON.stringify(priced.snapshot), priced.unitPrice, qty],
     );
   }
   return getCartByUser(userId);
