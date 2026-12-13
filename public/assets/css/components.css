@@ -256,7 +256,8 @@ input[type='file']:disabled::file-selector-button,
 .alert-error { background: #fbe0dd; border-color: #eeb0aa; color: #6d140f; }
 .alert-success { background: #e3ecdf; border-color: #b8cdb2; color: #243d21; }
 .state-box { text-align: center; padding: var(--space-7) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
-.state-box .material-symbols-outlined { font-size: 3rem; color: var(--text-muted); }
+.state-box > .material-symbols-outlined { font-size: 3rem; color: var(--text-muted); }
+.state-box .btn .material-symbols-outlined { font-size: 1.25rem; color: currentColor; }
 .skeleton { background: linear-gradient(90deg, var(--surface-soft) 25%, var(--cream-200) 50%, var(--surface-soft) 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite; border-radius: var(--radius-field); min-height: 1rem; }
 [data-theme='dark'] .skeleton { background: linear-gradient(90deg, #2b1a10 25%, #3a2518 50%, #2b1a10 75%); background-size: 200% 100%; }
 @keyframes shimmer { to { background-position: -200% 0; } }
