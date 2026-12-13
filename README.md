@@ -35,57 +35,124 @@ MySQL / MariaDB (database/)
 
 ---
 
-## 3. Hướng dẫn cài đặt & chạy nhanh (Full-Stack)
+## 3. Hướng dẫn cài đặt & chạy dự án
 
-### Bước 1: Khởi động MySQL và nạp cơ sở dữ liệu
-Chạy theo đúng thứ tự với bảng mã `utf8mb4` (PowerShell trên Windows dùng `cmd /c` vì PowerShell không hỗ trợ toán tử `<`):
+### Cách 1: Chạy Full-Stack (Frontend + Backend + MySQL) — Khuyến nghị
 
+#### Bước 1: Clone mã nguồn và khởi động MySQL / MariaDB
 ```bash
-# Linux / macOS / Git Bash
-mysql -u root -p --default-character-set=utf8mb4 < database/01_schema.sql
-mysql -u root -p --default-character-set=utf8mb4 < database/02_seed.sql
-mysql -u root -p --default-character-set=utf8mb4 < database/03_views.sql
-# (Tuỳ chọn cho môi trường dev/demo: nạp thêm 300 đơn lịch sử 12 tháng để biểu đồ đẹp hơn)
-mysql -u root -p --default-character-set=utf8mb4 < database/04_demo_history.sql
+git clone <url-repo>
+cd TMDT_Web-lam-banh
 ```
+Chọn **một trong 3 cách** bật MySQL/MariaDB trên cổng `3306`:
+- **XAMPP (Windows):** mở **XAMPP Control Panel** → bấm **Start** ở dòng **MySQL** (mặc định `user=root`, mật khẩu trống).
+- **Docker:**
+  ```bash
+  docker run --name tbm-mysql -e MYSQL_ROOT_PASSWORD=root -p 3306:3306 -d mysql:8.0
+  ```
+- **MySQL 8 cài trực tiếp:** đảm bảo dịch vụ `MySQL80` đang chạy.
 
+#### Bước 2: Nạp cơ sở dữ liệu (đúng thứ tự `01 -> 02 -> 03 -> 04`)
+Luôn dùng `--default-character-set=utf8mb4` để không bị lỗi tiếng Việt:
+
+- **Windows PowerShell (MySQL đã có trong PATH):**
+  ```powershell
+  cmd /c "mysql -u root -p --default-character-set=utf8mb4 < database\01_schema.sql"
+  cmd /c "mysql -u root -p --default-character-set=utf8mb4 < database\02_seed.sql"
+  cmd /c "mysql -u root -p --default-character-set=utf8mb4 < database\03_views.sql"
+  # Tuỳ chọn cho demo (300 đơn lịch sử 12 tháng để biểu đồ đẹp hơn; bộ test tự động yêu cầu chỉ nạp 01..03):
+  cmd /c "mysql -u root -p --default-character-set=utf8mb4 < database\04_demo_history.sql"
+  ```
+- **Windows PowerShell dùng XAMPP (mật khẩu root trống):**
+  ```powershell
+  cmd /c "C:\xampp\mysql\bin\mysql.exe -u root --default-character-set=utf8mb4 < database\01_schema.sql"
+  cmd /c "C:\xampp\mysql\bin\mysql.exe -u root --default-character-set=utf8mb4 < database\02_seed.sql"
+  cmd /c "C:\xampp\mysql\bin\mysql.exe -u root --default-character-set=utf8mb4 < database\03_views.sql"
+  cmd /c "C:\xampp\mysql\bin\mysql.exe -u root --default-character-set=utf8mb4 < database\04_demo_history.sql"
+  ```
+- **Docker (`tbm-mysql`):**
+  ```bash
+  docker exec -i tbm-mysql mysql -uroot -proot --default-character-set=utf8mb4 < database/01_schema.sql
+  docker exec -i tbm-mysql mysql -uroot -proot --default-character-set=utf8mb4 < database/02_seed.sql
+  docker exec -i tbm-mysql mysql -uroot -proot --default-character-set=utf8mb4 < database/03_views.sql
+  docker exec -i tbm-mysql mysql -uroot -proot --default-character-set=utf8mb4 < database/04_demo_history.sql
+  ```
+- **Linux / macOS / Git Bash:**
+  ```bash
+  mysql -u root -p --default-character-set=utf8mb4 < database/01_schema.sql
+  mysql -u root -p --default-character-set=utf8mb4 < database/02_seed.sql
+  mysql -u root -p --default-character-set=utf8mb4 < database/03_views.sql
+  mysql -u root -p --default-character-set=utf8mb4 < database/04_demo_history.sql
+  ```
+- **Muốn xoá sạch nạp lại từ đầu (dev):** chạy `database/00_reset_dev.sql` rồi nạp lại từ `01_schema.sql`.
+
+> **Ghi chú về 2 script hỗ trợ có sẵn (`setup-mysql.ps1` ở gốc và `backend/setup-db.ps1`):** hai script này có phần chức năng trùng nhau (`setup-mysql.ps1` tải MySQL 8 portable rồi nạp `01..03`; `backend/setup-db.ps1` nạp `00_reset_dev -> 01..03` vào MySQL đã cài sẵn). Trên Windows PowerShell 5.1, ưu tiên dùng lệnh `cmd /c` ở trên để đảm bảo bảng mã UTF-8 chuẩn.
+
+#### Bước 3: Cài thư viện & cấu hình `backend/.env`
 ```powershell
 # Windows PowerShell
-cmd /c "mysql -u root -p --default-character-set=utf8mb4 < database\01_schema.sql"
-cmd /c "mysql -u root -p --default-character-set=utf8mb4 < database\02_seed.sql"
-cmd /c "mysql -u root -p --default-character-set=utf8mb4 < database\03_views.sql"
-# Tuỳ chọn cho demo (lưu ý: bộ test tự động yêu cầu DB chỉ nạp 01..03)
-cmd /c "mysql -u root -p --default-character-set=utf8mb4 < database\04_demo_history.sql"
+cd backend
+npm install
+Copy-Item .env.example .env
 ```
-
-> **Ghi chú về 2 script hỗ trợ có sẵn (`setup-mysql.ps1` ở gốc và `backend/setup-db.ps1`):** hai script này có phần chức năng trùng nhau (`setup-mysql.ps1` tự tải MySQL 8 portable rồi nạp `01..03`; `backend/setup-db.ps1` nạp `00_reset_dev -> 01..03` vào MySQL đã cài sẵn). Khi chạy trên Windows PowerShell 5.1, ưu tiên dùng lệnh `cmd /c "mysql ... < ..."` ở trên để đảm bảo tiếng Việt UTF-8 không bị lỗi mã hoá.
-
-### Bước 2: Cấu hình biến môi trường Backend
 ```bash
+# Linux / macOS / Git Bash
 cd backend
 npm install
 cp .env.example .env
 ```
-Mở `backend/.env` và điền ít nhất:
-- `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME=tiem_banh_may`
-- `AI_DB_USER=ai_readonly` và `AI_DB_PASSWORD=CHANGE_ME_STRONG_PASSWORD_2026!` (đổi mật khẩu mạnh khi deploy thật)
-- `JWT_SECRET` (tạo ngẫu nhiên >= 32 ký tự: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`)
-- `PAYMENT_SANDBOX=true` (chỉ bật ở dev để dùng nút mô phỏng "Tôi đã chuyển khoản")
-- `AI_API_KEY` (Google Gemini API key — nếu bỏ trống, chatbot vẫn hoạt động ổn định bằng chế độ phân tích trực tiếp từ DB)
 
-### Bước 3: Chạy ứng dụng
+Tạo chuỗi `JWT_SECRET` ngẫu nhiên an toàn (copy kết quả dán vào `backend/.env`):
+```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
+
+Mở `backend/.env` và kiểm tra các biến chính:
+
+| Biến | Giá trị mẫu (dev) | Ghi chú |
+|---|---|---|
+| `PORT` | `4000` | Cổng chạy chung cả Backend API lẫn Frontend |
+| `SITE_URL` | `http://localhost:4000` | Dùng sinh `/robots.txt` và `/sitemap.xml` |
+| `DB_HOST` / `DB_PORT` | `127.0.0.1` / `3306` | Địa chỉ MySQL/MariaDB |
+| `DB_USER` / `DB_PASSWORD` | `root` / *(theo máy bạn)* | XAMPP thường để trống; Docker ví dụ trên là `root` |
+| `DB_NAME` | `tiem_banh_may` | Tên CSDL đã nạp ở Bước 2 |
+| `AI_DB_USER` / `AI_DB_PASSWORD` | `ai_readonly` / `CHANGE_ME_STRONG_PASSWORD_2026!` | Tài khoản chỉ đọc tạo bởi `03_views.sql` (đổi mật khẩu khi deploy) |
+| `JWT_SECRET` | *(chuỗi 96 ký tự vừa sinh)* | Bắt buộc >= 32 ký tự |
+| `PAYMENT_SANDBOX` | `true` | Bật nút mô phỏng "Tôi đã chuyển khoản" ở dev (`production` tự chặn) |
+| `AI_API_KEY` | *(tuỳ chọn)* | Khoá Google Gemini API; để trống chatbot vẫn chạy bằng phân tích DB thật |
+
+#### Bước 4: Khởi động server & mở trình duyệt
 ```bash
 # Trong thư mục backend/
-npm start
-# Mở trình duyệt: http://localhost:4000
+npm start          # Chạy bình thường
+# Hoặc: npm run dev  (tự khởi động lại khi sửa code backend)
 ```
+Khi thấy log `Tiệm Bánh Mây chạy tại http://localhost:4000`, kiểm tra nhanh:
+- **Kiểm tra server sống:** `http://localhost:4000/health` → trả `{"ok": true, ...}`
+- **Trang khách hàng:** `http://localhost:4000`
+- **Trang quản trị:** `http://localhost:4000/admin`
+- **SEO động:** `http://localhost:4000/robots.txt` và `http://localhost:4000/sitemap.xml`
 
-Nếu chỉ muốn xem giao diện tĩnh bằng dữ liệu giả (không cần MySQL):
+---
+
+### Cách 2: Chạy nhanh bản Demo tĩnh (Mock `localStorage`, không cần MySQL)
+Dùng khi chỉ muốn xem giao diện hoặc dự phòng lúc máy không bật được MySQL:
 ```bash
-# Ở thư mục gốc
+# Chạy ở thư mục gốc dự án
 node server.js
-# Mở: http://localhost:3000/?mock=1
+# Mở trình duyệt: http://localhost:3000/?mock=1
 ```
+- **Chuyển chế độ bất kỳ lúc nào:** thêm `?mock=1` để bật mock (`localStorage`), hoặc `?mock=0` để quay về API thật (`/api`).
+- **Đặt lại dữ liệu mock:** vào **Admin > Cài đặt > Khôi phục dữ liệu mẫu** (nút này tự ẩn khi đang ở chế độ API thật).
+
+---
+
+### Xử lý nhanh các lỗi thường gặp khi chạy
+- **`[CẤU HÌNH] Thiếu JWT_SECRET hoặc quá ngắn`:** chưa điền `JWT_SECRET` (>= 32 ký tự) trong `backend/.env`.
+- **`[DB] Không kết nối được MySQL (ECONNREFUSED)`:** MySQL/XAMPP chưa bật, hoặc sai `DB_PORT` / `DB_PASSWORD` trong `backend/.env`.
+- **Lỗi `Access denied for user 'ai_readonly'` khi hỏi AI Admin:** chưa nạp `database/03_views.sql` hoặc sai `AI_DB_PASSWORD` trong `backend/.env`.
+- **Lỗi `EADDRINUSE: address already in use :::4000`:** cổng `4000` đang có tiến trình khác chạy — tắt terminal cũ hoặc đổi `PORT=4001` trong `backend/.env`.
+- **Chữ tiếng Việt trong DB bị lỗi dấu (`Ã¡`, `Ä‘`):** đã nạp file SQL bằng `Get-Content | mysql` thay vì `cmd /c "mysql ... --default-character-set=utf8mb4 < ..."`; hãy chạy `00_reset_dev.sql` rồi nạp lại theo đúng Bước 2.
 
 ---
 
