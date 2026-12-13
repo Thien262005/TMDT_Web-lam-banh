@@ -229,7 +229,7 @@
 .coupon > div { flex: 1 1 10.5rem; min-width: 0; }
 .coupon-code { font-family: var(--font-display); font-weight: 800; font-size: var(--fs-lg); color: var(--caramel-700); letter-spacing: 0.02em; }
 .coupon p { margin: 0; font-size: var(--fs-sm); color: var(--text-muted); }
-.coupon .btn { margin-left: auto; flex-shrink: 0; }
+.coupon .btn { margin-left: auto; flex-shrink: 0; white-space: nowrap; }
 
 /* Đánh giá: ba thẻ lệch nhau để tránh cảm giác lưới rập khuôn */
 .testimonials { display: grid; gap: var(--space-4); }
@@ -250,7 +250,7 @@
 .newsletter .field { flex: 1 1 14rem; margin: 0; }
 .newsletter .field label { color: var(--cream-50); }
 .newsletter .field-error { color: #ffd9d4; }
-.newsletter .btn { background: var(--cream-50); color: var(--cocoa-900); align-self: flex-end; }
+.newsletter .btn { background: var(--cream-50); color: var(--cocoa-900); align-self: flex-end; white-space: nowrap; flex-shrink: 0; }
 .newsletter .btn:hover { background: var(--cream-100); color: var(--cocoa-900); }
 .newsletter-ok { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; }
 @media (min-width: 56rem) { .newsletter { grid-template-columns: 1fr 1.2fr; align-items: center; padding: var(--space-7); } }
@@ -269,8 +269,9 @@
 @media (min-width: 56rem) { .filters { position: sticky; top: calc(var(--header-h) + 3.5rem); } .filters-toggle { cursor: default; } }
 .catalog-bar { display: grid; gap: 0 var(--space-4); grid-template-columns: 1fr; }
 @media (min-width: 40rem) { .catalog-bar { grid-template-columns: 1fr 14rem; } }
-.search-inline { display: flex; gap: var(--space-2); }
-.search-inline .btn { padding: 0 var(--space-3); }
+.search-inline { display: flex; align-items: stretch; gap: var(--space-2); }
+.search-inline .input { flex: 1 1 0%; min-width: 0; width: auto; }
+.search-inline .btn { padding: 0 var(--space-4); white-space: nowrap; flex-shrink: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); }
 .chips:empty { display: none; }
 .chips button { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 2.75rem; padding: 0 var(--space-3); border: 1px solid var(--caramel-600); border-radius: var(--radius-pill); background: var(--cream-100); color: var(--cocoa-900); font-size: var(--fs-sm); }
@@ -514,7 +515,8 @@
 }
 .chat-suggestions button:hover { border-color: var(--primary); background: var(--cream-100); }
 .chat-form { flex-shrink: 0; display: flex; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-top: 1px solid var(--border); background: var(--surface); }
-.chat-form .input { min-height: 2.75rem; }
+.chat-form .input { flex: 1 1 0%; min-width: 0; width: auto; min-height: 2.75rem; }
+.chat-form .btn { white-space: nowrap; flex-shrink: 0; }
 .typing-dots { display: inline-flex; gap: 4px; align-items: center; padding-block: 0.5rem; }
 .typing-dots span { width: 6px; height: 6px; border-radius: 50%; background: var(--cocoa-600); animation: dot-bounce 1s infinite; }
 .typing-dots span:nth-child(2) { animation-delay: 0.15s; }

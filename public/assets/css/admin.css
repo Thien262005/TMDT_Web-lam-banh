@@ -329,6 +329,8 @@
 .admin-chat-msg.is-user .admin-chat-bubble { background: var(--primary); color: var(--white); border-color: transparent; }
 .mini-chart-box { margin-top: var(--space-4); padding: var(--space-3); border-radius: var(--radius-field); background: var(--bg); border: 1px solid var(--border); }
 .admin-chat-bar { padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border); background: var(--surface); display: grid; gap: var(--space-3); }
+.admin-chat-bar form .input { flex: 1 1 0%; min-width: 0; width: auto; }
+.admin-chat-bar form .btn { white-space: nowrap; flex-shrink: 0; }
 .admin-chat-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .admin-chat-chips button { min-height: 2.75rem; padding: 0 var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface-soft); color: var(--text); font-size: 0.8125rem; font-weight: 600; }
 .admin-chat-chips button:hover { border-color: var(--primary); }
