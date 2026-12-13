@@ -128,7 +128,14 @@ if (admin) {
       const code = o.orderCode || o.id;
       const st = STATUS_INFO[o.status] || { label: o.status, badge: 'badge-gray' };
       const refCode = o.payment?.referenceCode || `TBM ${code}`;
-      const canConfirmPay = canUpdateOrder && o.paymentStatus !== 'paid' && o.status !== 'cancelled';
+      const paymentExpTs = o.payment?.expiresAt
+        ? new Date(String(o.payment.expiresAt).replace(' ', 'T')).getTime()
+        : NaN;
+      const isPaymentExpired = o.paymentStatus !== 'paid' && Boolean(
+        o.payment?.status === 'expired'
+        || (Number.isFinite(paymentExpTs) && paymentExpTs <= Date.now()),
+      );
+      const canConfirmPay = canUpdateOrder && o.paymentStatus !== 'paid' && o.status !== 'cancelled' && !isPaymentExpired;
 
       const itemsHtml = (o.items || []).map((i) => {
         const d = i.customDetails || i.customOptions;
@@ -154,7 +161,11 @@ if (admin) {
           <div class="row no-print" style="justify-content:space-between">
             <a href="/admin/don-hang" class="btn btn-secondary">${icon('arrow_back')}Danh sách đơn</a>
             <div class="row" style="gap:.5rem">
-              ${canConfirmPay ? `<button type="button" class="btn btn-berry" id="confirm-payment-btn">${icon('payments', 'icon-sm')}Xác nhận thanh toán</button>` : ''}
+              ${canConfirmPay
+                ? `<button type="button" class="btn btn-berry" id="confirm-payment-btn">${icon('payments', 'icon-sm')}Xác nhận thanh toán</button>`
+                : (isPaymentExpired && o.status !== 'cancelled'
+                  ? `<span class="badge badge-red" style="min-height:2.75rem;padding-inline:1rem">${icon('schedule', 'icon-sm')}Đã hết hạn thanh toán</span>`
+                  : '')}
               <button type="button" class="btn" id="print-order-btn">${icon('print')}In phiếu giao bánh</button>
             </div>
           </div>
@@ -177,8 +188,8 @@ if (admin) {
               <div>
                 <h2 style="font-size:1.125rem">Thanh toán</h2>
                 <p style="margin:0">Phương thức: <strong>${escapeHtml(PAYMENT_LABELS[o.paymentMethod] || o.paymentMethod)}</strong><br>
-                Trạng thái: <strong>${o.paymentStatus === 'paid' ? 'Đã thanh toán' : o.paymentStatus === 'refunded' ? 'Đã hoàn tiền' : 'Chưa thanh toán'}</strong><br>
-                Mã tham chiếu: <code>${escapeHtml(refCode)}</code></p>
+                Trạng thái: <strong>${o.paymentStatus === 'paid' ? 'Đã thanh toán' : o.paymentStatus === 'refunded' ? 'Đã hoàn tiền' : isPaymentExpired ? 'Đã hết hạn thanh toán' : 'Chưa thanh toán'}</strong><br>
+                Mã tham chiếu: <code>${escapeHtml(refCode)}</code>${o.payment?.expiresAt && o.paymentStatus !== 'paid' ? `<br>Hạn thanh toán: ${formatDateTime(o.payment.expiresAt)}` : ''}</p>
               </div>
             </div>
 
