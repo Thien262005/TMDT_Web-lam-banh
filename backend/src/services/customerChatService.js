@@ -498,11 +498,13 @@ export async function handleCustomerChat(body, user = null) {
   );
   await pool.query('UPDATE chat_sessions SET updated_at = NOW() WHERE id = ?', [sessionId]);
 
+  const aiStatus = usedAi ? 'ok' : (aiResult.reason || 'AI_PROVIDER_ERROR');
   return {
     sessionId: toApiId('cs', sessionId),
     reply,
     products: suggestedProducts,
     actions,
     usedAi,
+    aiStatus,
   };
 }

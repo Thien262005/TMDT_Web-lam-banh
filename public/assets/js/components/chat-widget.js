@@ -130,7 +130,8 @@ export function initCustomerChat() {
         actions: res.actions || [],
       });
     } catch (error) {
-      history.push({ role: 'assistant', text: 'Xin lỗi, trợ lý đang bận một chút. Bạn thử lại sau nhé.', products: [], actions: [] });
+      const msg = (error && error.message) || 'Xin lỗi, trợ lý đang bận một chút. Bạn thử lại sau nhé.';
+      history.push({ role: 'assistant', text: msg, products: [], actions: [] });
     }
     history = history.slice(-24);
     writeStorage(HISTORY_KEY, history);

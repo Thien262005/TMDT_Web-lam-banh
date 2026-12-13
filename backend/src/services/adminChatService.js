@@ -261,13 +261,12 @@ async function execIntent(classified, question, user) {
 
     if (tokens.length > 0 && !removeAccents(question).includes('sap het') && !removeAccents(question).includes('het hang')) {
       const likes = tokens.slice(0, 3).map((t) => `%${escapeLike(t)}%`);
-      const conds = likes.map(() => `${sqlNoD('p.name')} LIKE ?`).join(' OR ');
-      const prodRows = await query(
-        `SELECT p.name, p.track_stock, p.low_stock_threshold, pv.size_label, pv.stock
-         FROM products p
-         LEFT JOIN product_variants pv ON pv.product_id = p.id AND pv.is_active = 1
-         WHERE p.is_active = 1 AND (${conds})
-         ORDER BY p.id, pv.sort_order`,
+      const conds = likes.map(() => `${sqlNoD('product_name')} LIKE ?`).join(' OR ');
+      const prodRows = await aiQuery(
+        `SELECT product_name AS name, track_stock, low_stock_threshold, size_label, stock
+         FROM v_product_stock
+         WHERE (${conds})
+         ORDER BY product_id, sort_order`,
         likes,
       );
       if (prodRows.length > 0) {
@@ -572,10 +571,10 @@ async function execIntent(classified, question, user) {
 
   if (intent === 'coupon_performance') {
     if (!hasPerm(user, 'marketing.manage')) return denyTopic('mã giảm giá và khuyến mãi', intent);
-    const rows = await query(
+    const rows = await aiQuery(
       `SELECT code, type, value, min_order, usage_limit, used_count, is_active, expires_at
-       FROM coupons
-       ORDER BY used_count DESC, id ASC`,
+       FROM v_coupon_performance
+       ORDER BY used_count DESC, coupon_id ASC`,
     );
     const activeCnt = rows.filter((c) => c.is_active).length;
     const top = rows[0];
@@ -643,7 +642,7 @@ async function execIntent(classified, question, user) {
     related.pendingOrders = pending;
   }
   if (hasPerm(user, 'products.manage')) {
-    const row = await queryOne('SELECT COUNT(*) AS cnt FROM products WHERE is_active = 1');
+    const row = await aiQueryOne('SELECT COUNT(DISTINCT product_id) AS cnt FROM v_product_stock');
     const activeProducts = Number(row?.cnt ?? 0);
     summaryRows.push(['Số mẫu bánh đang bán', String(activeProducts)]);
     related.activeProducts = activeProducts;
@@ -743,6 +742,8 @@ export async function handleAdminChat(body, user) {
 
   let reply = result.fallbackReply || result.reply || '';
   let usedAi = false;
+  let aiStatus = 'ok';
+  let aiNotice = null;
 
   if (!result.denied) {
     const aiRes = await generateGemini({
@@ -768,6 +769,12 @@ export async function handleAdminChat(body, user) {
     if (aiRes.ok && aiRes.text) {
       reply = cleanText(aiRes.text);
       usedAi = true;
+      aiStatus = 'ok';
+    } else {
+      aiStatus = aiRes.reason || 'AI_PROVIDER_ERROR';
+      aiNotice = aiStatus === 'AI_NOT_CONFIGURED'
+        ? 'Đang hiển thị phân tích trực tiếp từ CSDL (chưa cấu hình khoá AI_API_KEY).'
+        : 'Nhà cung cấp AI đang tạm bận, đã chuyển sang phân tích trực tiếp từ CSDL.';
     }
   }
 
@@ -776,6 +783,7 @@ export async function handleAdminChat(body, user) {
     month: result.month || null,
     denied: Boolean(result.denied),
     usedAi,
+    aiStatus,
     relatedData: result.relatedData || {},
   };
 
@@ -792,7 +800,9 @@ export async function handleAdminChat(body, user) {
     denied: Boolean(result.denied),
     relatedData: result.relatedData || {},
     usedAi,
+    aiStatus,
   };
+  if (aiNotice) response.aiNotice = aiNotice;
   if (result.table) response.table = result.table;
   if (result.chart) response.chart = result.chart;
   return response;

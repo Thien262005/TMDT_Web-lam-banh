@@ -273,3 +273,51 @@ describe('M12 – Inventory real IDs & shared check-cart summing duplicate varia
     assert.equal(r2.data.shortages[0].requested, totalReq);
   });
 });
+
+describe('M13 – AI Admin enforces ai_readonly pool & clear error/fallback code', () => {
+  it('mọi truy vấn phân tích trong adminChatService chạy qua aiPool (kể cả tồn kho theo tên bánh, mã giảm giá, tổng quan)', async () => {
+    // Kiểm tra tĩnh: execIntent không gọi query()/queryOne() trên pool ghi
+    const fs = await import('node:fs/promises');
+    const src = await fs.readFile(new URL('../src/services/adminChatService.js', import.meta.url), 'utf8');
+    const execStart = src.indexOf('async function execIntent');
+    const execEnd = src.indexOf('async function ensureAdminSession');
+    assert.ok(execStart > 0 && execEnd > execStart);
+    const execBody = src.slice(execStart, execEnd);
+    assert.ok(!/\bquery(?:One)?\s*\(/.test(execBody), 'execIntent không được gọi query()/queryOne() trên write pool');
+
+    // Gọi thật 3 intent từng dùng write pool (qua ai_readonly đã cấu hình trong test)
+    const rStock = await req('POST', '/api/chat/admin', {
+      token: adminToken,
+      body: { question: 'Tồn kho croissant còn bao nhiêu?' },
+    });
+    assert.equal(rStock.status, 200);
+    assert.equal(rStock.data.denied, false);
+    assert.equal(rStock.data.aiStatus, 'AI_NOT_CONFIGURED');
+    assert.ok(rStock.data.table && rStock.data.table.rows.length > 0);
+
+    const rCoupon = await req('POST', '/api/chat/admin', {
+      token: adminToken,
+      body: { question: 'Hiệu quả mã giảm giá' },
+    });
+    assert.equal(rCoupon.status, 200);
+    assert.equal(rCoupon.data.denied, false);
+    assert.ok(rCoupon.data.relatedData.totalCount > 0);
+
+    const rOverview = await req('POST', '/api/chat/admin', {
+      token: adminToken,
+      body: { question: 'Tóm tắt tình hình cửa hàng' },
+    });
+    assert.equal(rOverview.status, 200);
+    assert.equal(rOverview.data.denied, false);
+    assert.ok(rOverview.data.relatedData.activeProducts > 0);
+  });
+
+  it('db.js không âm thầm fallback về pool ghi: production thiếu AI_DB_USER ném 503 AI_READONLY_NOT_CONFIGURED', async () => {
+    const dbMod = await import('../src/config/db.js');
+    assert.equal(typeof dbMod.assertAiPoolReady, 'function', 'Thiếu hàm assertAiPoolReady trong config/db.js');
+    assert.throws(
+      () => dbMod.assertAiPoolReady({ isProd: true, hasAiUser: false }),
+      (err) => err && err.status === 503 && err.code === 'AI_READONLY_NOT_CONFIGURED',
+    );
+  });
+});

@@ -52,12 +52,17 @@ if (admin) {
         ? `<div class="mini-chart-box"><strong style="font-size:.875rem;display:block;margin-bottom:.5rem">${escapeHtml(msg.chart.title)}</strong><canvas id="chat-chart-${idx}"></canvas></div>`
         : '';
 
+      const noticeHtml = msg.aiNotice
+        ? `<p class="muted" style="margin:.5rem 0 0;font-size:.75rem">${escapeHtml(msg.aiNotice)}</p>`
+        : '';
+
       return `
         <div class="admin-chat-msg is-bot">
           <div class="admin-chat-bubble">
             <p style="margin:0">${escapeHtml(msg.reply)}</p>
             ${chartHtml}
             ${tableHtml}
+            ${noticeHtml}
           </div>
         </div>`;
     }).join('');
@@ -89,7 +94,8 @@ if (admin) {
       const res = await askAdminAssistant(text, history.slice(-4));
       history.push(Object.assign({ role: 'assistant' }, res));
     } catch (error) {
-      history.push({ role: 'assistant', reply: 'Không thể phân tích lúc này, vui lòng thử lại.' });
+      const msg = (error && error.message) || 'Không thể phân tích lúc này, vui lòng thử lại.';
+      history.push({ role: 'assistant', reply: msg });
     }
     history = history.slice(-16);
     writeStorage(STORAGE_KEY, history);
