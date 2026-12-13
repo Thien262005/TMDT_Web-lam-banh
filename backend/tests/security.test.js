@@ -515,6 +515,144 @@ describe('1. Bảo mật thanh toán: không tin trạng thái thanh toán từ 
       process.env.PAYMENT_SANDBOX = 'false';
     }
   });
+
+  it('auto-cancel sweep: đơn QR/bank quá hạn expires_at tự chuyển cancelled + expired, hoàn tồn 1 lần, giữ nguyên đơn đã thanh toán & COD', async () => {
+    const { sweepExpiredUnpaidOrders } = await import('../src/services/paymentService.js');
+    assert.equal(typeof sweepExpiredUnpaidOrders, 'function', 'paymentService phải export sweepExpiredUnpaidOrders');
+
+    const tracked = await query(
+      `SELECT p.id AS product_id, pv.id AS variant_id, pv.variant_code, pv.stock
+       FROM products p INNER JOIN product_variants pv ON pv.product_id = p.id
+       WHERE p.is_active = 1 AND p.track_stock = 1 AND pv.stock >= 5
+       ORDER BY pv.stock DESC LIMIT 1`,
+    );
+    assert.ok(tracked.length > 0);
+    const v = tracked[0];
+    const stockStart = Number(v.stock);
+
+    // 1. Tạo đơn VietQR chưa thanh toán (trừ 2) và đặt expires_at về quá khứ
+    const expOrd = await call('POST', '/api/orders', {
+      token: custTok,
+      body: {
+        items: [{ itemType: 'product', productId: `p${v.product_id}`, sizeId: v.variant_code, quantity: 2 }],
+        paymentMethod: 'vietqr',
+        customer: { fullName: 'Khách Hết Hạn', phone: '0912345678', email: 'khach@bakery.vn' },
+        shippingAddress: '12 Lê Lợi, Quận 1, TP. Hồ Chí Minh',
+        deliveryDate: futureDate(3),
+        deliverySlot: '14:00 – 16:00',
+      },
+    });
+    assert.equal(expOrd.status, 201);
+    trackOrder(expOrd.data);
+    const expOrderId = Number(expOrd.data.id.slice(1));
+
+    // 2. Tạo đơn COD (trừ 1) — không được đụng tới khi sweep
+    const codOrd = await call('POST', '/api/orders', {
+      token: custTok,
+      body: {
+        items: [{ itemType: 'product', productId: `p${v.product_id}`, sizeId: v.variant_code, quantity: 1 }],
+        paymentMethod: 'cod',
+        customer: { fullName: 'Khách COD', phone: '0912345678', email: 'khach@bakery.vn' },
+        shippingAddress: '12 Lê Lợi, Quận 1, TP. Hồ Chí Minh',
+        deliveryDate: futureDate(3),
+        deliverySlot: '14:00 – 16:00',
+      },
+    });
+    assert.equal(codOrd.status, 201);
+    trackOrder(codOrd.data);
+    const codOrderId = Number(codOrd.data.id.slice(1));
+
+    // 3. Tạo đơn VietQR ĐÃ thanh toán (trừ 1) rồi ép expires_at về quá khứ — vẫn phải giữ nguyên
+    process.env.PAYMENT_SANDBOX = 'true';
+    let paidOrderId;
+    try {
+      const paidOrd = await call('POST', '/api/orders', {
+        token: custTok,
+        body: {
+          items: [{ itemType: 'product', productId: `p${v.product_id}`, sizeId: v.variant_code, quantity: 1 }],
+          paymentMethod: 'vietqr',
+          customer: { fullName: 'Khách Đã Trả', phone: '0912345678', email: 'khach@bakery.vn' },
+          shippingAddress: '12 Lê Lợi, Quận 1, TP. Hồ Chí Minh',
+          deliveryDate: futureDate(3),
+          deliverySlot: '14:00 – 16:00',
+        },
+      });
+      assert.equal(paidOrd.status, 201);
+      trackOrder(paidOrd.data);
+      paidOrderId = Number(paidOrd.data.id.slice(1));
+      const paidRef = paidOrd.data.payment.referenceCode;
+      const sim = await call('POST', `/api/payments/${encodeURIComponent(paidRef)}/simulate`, {
+        body: { amount: paidOrd.data.total, referenceCode: paidRef },
+      });
+      assert.equal(sim.status, 200);
+      await query('UPDATE payments SET expires_at = DATE_SUB(NOW(), INTERVAL 10 MINUTE) WHERE order_id = ?', [paidOrderId]);
+    } finally {
+      process.env.PAYMENT_SANDBOX = 'false';
+    }
+
+    // Đặt đơn VietQR chưa thanh toán hết hạn 5 phút trước
+    await query('UPDATE payments SET expires_at = DATE_SUB(NOW(), INTERVAL 5 MINUTE) WHERE order_id = ?', [expOrderId]);
+
+    const stockBeforeSweep = Number((await query('SELECT stock FROM product_variants WHERE id = ?', [v.variant_id]))[0].stock);
+    assert.equal(stockBeforeSweep, stockStart - 4);
+
+    // Chạy sweep lần 1
+    const r1 = await sweepExpiredUnpaidOrders();
+    assert.ok(r1.cancelled >= 1);
+
+    const [expOrderRow] = await query('SELECT status, payment_status FROM orders WHERE id = ?', [expOrderId]);
+    assert.equal(expOrderRow.status, 'cancelled');
+    assert.equal(expOrderRow.payment_status, 'unpaid');
+    const [expPayRow] = await query('SELECT status FROM payments WHERE order_id = ?', [expOrderId]);
+    assert.equal(expPayRow.status, 'expired');
+
+    // Tồn kho hoàn đúng +2 (từ stockStart - 4 -> stockStart - 2)
+    const stockAfterSweep1 = Number((await query('SELECT stock FROM product_variants WHERE id = ?', [v.variant_id]))[0].stock);
+    assert.equal(stockAfterSweep1, stockStart - 2);
+
+    const restores1 = await query("SELECT COUNT(*) AS cnt FROM inventory_movements WHERE order_id = ? AND reason = 'cancel_restore'", [expOrderId]);
+    assert.equal(Number(restores1[0].cnt), 1);
+    const audits1 = await query("SELECT COUNT(*) AS cnt FROM audit_logs WHERE action = 'order.cancel' AND target_id = ?", [String(expOrderId)]);
+    assert.ok(Number(audits1[0].cnt) >= 1);
+
+    // Chạy sweep lần 2 -> idempotent, KHÔNG hoàn thêm
+    const r2 = await sweepExpiredUnpaidOrders();
+    assert.equal(r2.cancelled, 0);
+    const stockAfterSweep2 = Number((await query('SELECT stock FROM product_variants WHERE id = ?', [v.variant_id]))[0].stock);
+    assert.equal(stockAfterSweep2, stockStart - 2);
+
+    // Đơn COD và đơn đã thanh toán giữ nguyên trạng thái pending
+    const [codRow] = await query('SELECT status FROM orders WHERE id = ?', [codOrderId]);
+    assert.equal(codRow.status, 'pending');
+    const [paidRow] = await query('SELECT status, payment_status FROM orders WHERE id = ?', [paidOrderId]);
+    assert.equal(paidRow.status, 'pending');
+    assert.equal(paidRow.payment_status, 'paid');
+
+    // Kiểm tra tự huỷ ngay khi gọi GET /api/payments/:code/status trên đơn quá hạn mới
+    const expOrd2 = await call('POST', '/api/orders', {
+      token: custTok,
+      body: {
+        items: [{ itemType: 'product', productId: `p${v.product_id}`, sizeId: v.variant_code, quantity: 1 }],
+        paymentMethod: 'vietqr',
+        customer: { fullName: 'Khách Hết Hạn 2', phone: '0912345678', email: 'khach@bakery.vn' },
+        shippingAddress: '12 Lê Lợi, Quận 1, TP. Hồ Chí Minh',
+        deliveryDate: futureDate(3),
+        deliverySlot: '14:00 – 16:00',
+      },
+    });
+    assert.equal(expOrd2.status, 201);
+    trackOrder(expOrd2.data);
+    const expOrderId2 = Number(expOrd2.data.id.slice(1));
+    await query('UPDATE payments SET expires_at = DATE_SUB(NOW(), INTERVAL 2 MINUTE) WHERE order_id = ?', [expOrderId2]);
+
+    const stRes = await call('GET', `/api/payments/${encodeURIComponent(expOrd2.data.payment.referenceCode)}/status`);
+    assert.equal(stRes.status, 200);
+    assert.equal(stRes.data.status, 'expired');
+    const [expRow2] = await query('SELECT status FROM orders WHERE id = ?', [expOrderId2]);
+    assert.equal(expRow2.status, 'cancelled');
+    const stockFinal = Number((await query('SELECT stock FROM product_variants WHERE id = ?', [v.variant_id]))[0].stock);
+    assert.equal(stockFinal, stockStart - 2);
+  });
 });
 
 describe('2. Bảo vệ API tra cứu đơn hàng: không lộ PII khách hàng', () => {

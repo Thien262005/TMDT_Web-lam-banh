@@ -116,6 +116,7 @@ Mở `backend/.env` và kiểm tra các biến chính:
 | `AI_DB_USER` / `AI_DB_PASSWORD` | `ai_readonly` / `CHANGE_ME_STRONG_PASSWORD_2026!` | Tài khoản chỉ đọc tạo bởi `03_views.sql` (đổi mật khẩu khi deploy) |
 | `JWT_SECRET` | *(chuỗi 96 ký tự vừa sinh)* | Bắt buộc >= 32 ký tự |
 | `PAYMENT_SANDBOX` | `true` | Bật nút mô phỏng "Tôi đã chuyển khoản" ở dev (`production` tự chặn) |
+| `EXPIRE_SWEEP_SECONDS` | `60` | Chu kỳ quét tự huỷ đơn VietQR/chuyển khoản quá hạn `expires_at` và hoàn tồn (đặt `0` để tắt) |
 | `AI_API_KEY` | *(tuỳ chọn)* | Khoá Google Gemini API; để trống chatbot vẫn chạy bằng phân tích DB thật |
 
 #### Bước 4: Khởi động server & mở trình duyệt

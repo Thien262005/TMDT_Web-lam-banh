@@ -2,7 +2,7 @@
 //   1. POST /api/admin/orders/:id/confirm-payment  (nhân sự có orders.view + orders.update, ghi audit_logs)
 //   2. POST /api/payments/:code/simulate           (chỉ chạy khi PAYMENT_SANDBOX=true và NODE_ENV !== 'production')
 //   3. POST /api/webhooks/sepay                    (không JWT, xác thực HMAC-SHA256 trên raw body)
-import { queryOne, withTransaction } from '../config/db.js';
+import { query, queryOne, withTransaction } from '../config/db.js';
 import { isPaymentSandboxEnabled, getSepayWebhookSecret } from '../config/env.js';
 import { HttpError } from '../utils/httpError.js';
 import { parseId } from '../utils/ids.js';
@@ -125,10 +125,12 @@ async function confirmPaymentTx(conn, {
 
   // 7. Kiểm tra thời hạn thanh toán (expires_at)
   if (payment.status === 'expired' || Number(payment.is_expired_now) === 1) {
-    if (payment.status === 'pending') {
-      await conn.query("UPDATE payments SET status = 'expired' WHERE id = ? AND status = 'pending'", [payment.id]);
-    }
-    throw new HttpError(400, 'PAYMENT_EXPIRED', 'Giao dịch thanh toán đã hết hạn, không thể xác nhận.');
+    throw new HttpError(
+      400,
+      'PAYMENT_EXPIRED',
+      'Giao dịch thanh toán đã hết hạn, không thể xác nhận.',
+      { _expiredPaymentId: payment.id },
+    );
   }
 
   if (payment.status !== 'pending') {
@@ -170,6 +172,128 @@ async function confirmPaymentTx(conn, {
 }
 
 /* ======================================================================
+   0a. Tự động huỷ đơn chuyển khoản/VietQR quá hạn expires_at và hoàn tồn 1 lần
+   ====================================================================== */
+const EXPIRE_REASON = 'Hết hạn thanh toán';
+let sweepInProgress = false;
+
+export async function expireSinglePaymentIfOverdue(paymentId, req = null) {
+  if (!paymentId) return false;
+  return withTransaction(async (conn) => {
+    const [payRows] = await conn.query(
+      `SELECT id, order_id, payment_method, reference_code, status, expires_at,
+              (expires_at IS NOT NULL AND expires_at < NOW()) AS is_expired_now
+       FROM payments WHERE id = ? LIMIT 1 FOR UPDATE`,
+      [paymentId],
+    );
+    const payment = payRows?.[0];
+    if (!payment || payment.payment_method === 'cod' || payment.status === 'paid') {
+      return false;
+    }
+    if (payment.status !== 'expired' && Number(payment.is_expired_now) !== 1) {
+      return false;
+    }
+
+    const [orderRows] = await conn.query(
+      'SELECT id, order_code, status, payment_status FROM orders WHERE id = ? LIMIT 1 FOR UPDATE',
+      [payment.order_id],
+    );
+    const order = orderRows?.[0];
+    if (!order || order.payment_status === 'paid') {
+      return false;
+    }
+
+    if (payment.status === 'pending') {
+      await conn.query("UPDATE payments SET status = 'expired' WHERE id = ? AND status = 'pending'", [payment.id]);
+    }
+
+    // Chỉ huỷ và hoàn tồn nếu đơn vẫn đang pending + unpaid (idempotent, chống chạy trùng)
+    if (order.status !== 'pending') {
+      return false;
+    }
+
+    const [upd] = await conn.query(
+      "UPDATE orders SET status = 'cancelled', updated_at = NOW() WHERE id = ? AND status = 'pending' AND payment_status = 'unpaid'",
+      [order.id],
+    );
+    if (!upd.affectedRows) return false;
+
+    await conn.query(
+      'INSERT INTO order_status_history (order_id, status, changed_by_user_id, note) VALUES (?, ?, NULL, ?)',
+      [order.id, 'cancelled', EXPIRE_REASON],
+    );
+
+    await restoreOrderStockTx(order.id, null, EXPIRE_REASON, conn);
+
+    await recordAudit({
+      userId: null,
+      action: 'order.cancel',
+      targetType: 'order',
+      targetId: String(order.id),
+      detail: {
+        orderCode: order.order_code,
+        referenceCode: payment.reference_code,
+        source: 'payment_expired_auto',
+        before: 'pending',
+        after: 'cancelled',
+        reason: EXPIRE_REASON,
+      },
+    }, req, conn);
+
+    return true;
+  });
+}
+
+export async function sweepExpiredUnpaidOrders({ batchSize = 20 } = {}) {
+  if (sweepInProgress) return { scanned: 0, cancelled: 0, skipped: true };
+  sweepInProgress = true;
+  try {
+    const safeBatch = Math.min(100, Math.max(1, Number(batchSize) || 20));
+    const candidates = await query(
+      `SELECT p.id
+       FROM payments p
+       INNER JOIN orders o ON o.id = p.order_id
+       WHERE p.payment_method IN ('vietqr', 'bank')
+         AND p.status IN ('pending', 'expired')
+         AND p.expires_at IS NOT NULL
+         AND p.expires_at < NOW()
+         AND o.status = 'pending'
+         AND o.payment_status = 'unpaid'
+       ORDER BY p.expires_at ASC
+       LIMIT ?`,
+      [safeBatch],
+    );
+
+    let cancelled = 0;
+    for (const c of candidates) {
+      const didCancel = await expireSinglePaymentIfOverdue(c.id);
+      if (didCancel) cancelled += 1;
+    }
+    return { scanned: candidates.length, cancelled };
+  } finally {
+    sweepInProgress = false;
+  }
+}
+
+async function runConfirmPayment(txOptions) {
+  try {
+    return await withTransaction((conn) => confirmPaymentTx(conn, txOptions));
+  } catch (error) {
+    if (error?.code === 'PAYMENT_EXPIRED' && error?.details?._expiredPaymentId) {
+      const pid = error.details._expiredPaymentId;
+      delete error.details._expiredPaymentId;
+      if (Object.keys(error.details).length === 0) error.details = undefined;
+      try {
+        await expireSinglePaymentIfOverdue(pid, txOptions.req || null);
+      } catch (e) {
+        console.warn('[payment] Không thể tự huỷ đơn hết hạn:', e?.message || e);
+      }
+    }
+    throw error;
+  }
+}
+
+/* ======================================================================
    0. Kiểm tra trạng thái thanh toán công khai: GET /api/payments/:code/status
       Chỉ tra theo đúng mã tham chiếu khó đoán (reference_code), trả tối thiểu
       { orderCode, status, amount, expiresAt }, tuyệt đối KHÔNG trả PII khách.
@@ -182,7 +306,8 @@ export async function getPublicPaymentStatus(codeParam) {
   }
 
   const row = await queryOne(
-    `SELECT p.status, p.amount, p.expires_at, o.order_code, o.status AS order_status,
+    `SELECT p.id AS payment_id, p.payment_method, p.status, p.amount, p.expires_at,
+            o.order_code, o.status AS order_status, o.payment_status,
             (p.expires_at IS NOT NULL AND p.expires_at < NOW()) AS is_expired_now
      FROM payments p
      INNER JOIN orders o ON o.id = p.order_id
@@ -197,7 +322,13 @@ export async function getPublicPaymentStatus(codeParam) {
   let status = row.status;
   if (row.order_status === 'cancelled' && status === 'pending') {
     status = 'failed';
-  } else if (status === 'pending' && Number(row.is_expired_now) === 1) {
+  } else if (
+    row.payment_method !== 'cod'
+    && row.payment_status === 'unpaid'
+    && (status === 'pending' || status === 'expired')
+    && Number(row.is_expired_now) === 1
+  ) {
+    await expireSinglePaymentIfOverdue(row.payment_id);
     status = 'expired';
   }
 
@@ -312,17 +443,15 @@ export async function adminConfirmPayment(rawOrderId, body = {}, actorId, req = 
   }
 
   const { amount, referenceCode, note = '' } = body || {};
-  const result = await withTransaction((conn) =>
-    confirmPaymentTx(conn, {
-      orderLookup: isCode ? { orderCode: raw.toUpperCase() } : { orderId },
-      expectedAmount: amount,
-      expectedRef: referenceCode,
-      provider: 'admin',
-      actorId,
-      note: String(note || '').slice(0, 250),
-      req,
-    }),
-  );
+  const result = await runConfirmPayment({
+    orderLookup: isCode ? { orderCode: raw.toUpperCase() } : { orderId },
+    expectedAmount: amount,
+    expectedRef: referenceCode,
+    provider: 'admin',
+    actorId,
+    note: String(note || '').slice(0, 250),
+    req,
+  });
 
   const order = await fetchOrderById(result.orderId, { includeInternal: true });
   return { ...order, alreadyPaid: result.alreadyPaid };
@@ -345,18 +474,15 @@ export async function simulatePayment(codeParam, body = {}, req = null) {
   const isOrderCode = /^DH\d{4,12}$/.test(rawCode);
   const orderLookup = isOrderCode ? { orderCode: rawCode } : { referenceCode: rawCode };
 
-  const result = await withTransaction(async (conn) => {
-    const out = await confirmPaymentTx(conn, {
-      orderLookup,
-      expectedAmount: body?.amount,
-      expectedRef: body?.referenceCode ?? rawCode,
-      provider: 'sandbox',
-      providerTxId: body?.txId ? String(body.txId).slice(0, 100) : null,
-      actorId: null,
-      note: 'Mô phỏng thanh toán sandbox',
-      req,
-    });
-    return out;
+  const result = await runConfirmPayment({
+    orderLookup,
+    expectedAmount: body?.amount,
+    expectedRef: body?.referenceCode ?? rawCode,
+    provider: 'sandbox',
+    providerTxId: body?.txId ? String(body.txId).slice(0, 100) : null,
+    actorId: null,
+    note: 'Mô phỏng thanh toán sandbox',
+    req,
   });
 
   const order = await fetchOrderById(result.orderId);
@@ -397,18 +523,16 @@ export async function handleSepayWebhook(rawBody, body = {}, headers = {}, req =
   }
 
   const transferAmount = Number(body.transferAmount);
-  const result = await withTransaction((conn) =>
-    confirmPaymentTx(conn, {
-      orderLookup: { orderCode: extractedCode },
-      expectedAmount: transferAmount,
-      expectedRef: extractedCode,
-      provider: 'sepay',
-      providerTxId: providerTxId || null,
-      actorId: null,
-      note: `SePay ${body.gateway || ''} ${body.referenceCode || ''}`.trim().slice(0, 250),
-      req,
-    }),
-  );
+  const result = await runConfirmPayment({
+    orderLookup: { orderCode: extractedCode },
+    expectedAmount: transferAmount,
+    expectedRef: extractedCode,
+    provider: 'sepay',
+    providerTxId: providerTxId || null,
+    actorId: null,
+    note: `SePay ${body.gateway || ''} ${body.referenceCode || ''}`.trim().slice(0, 250),
+    req,
+  });
 
   // Đúng quy ước SePay: trả { "success": true } kể cả khi giao dịch đã được xử lý trước đó
   return {

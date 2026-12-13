@@ -89,6 +89,7 @@ export const env = {
     sepayWebhookSecret: (process.env.SEPAY_WEBHOOK_SECRET || '').trim(),
     vietqrExpireMinutes: Math.max(1, toInt(process.env.PAYMENT_VIETQR_EXPIRE_MINUTES, 15)),
     bankExpireMinutes: Math.max(5, toInt(process.env.PAYMENT_BANK_EXPIRE_MINUTES, 1440)),
+    expireSweepSeconds: Math.max(0, toInt(process.env.EXPIRE_SWEEP_SECONDS, 60)),
   },
 };
 
