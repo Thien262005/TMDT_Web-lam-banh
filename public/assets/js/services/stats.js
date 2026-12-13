@@ -4,9 +4,15 @@ import { http } from './http.js';
 import { db, wait } from '../mocks/db.js';
 import { STOCK_STATUS } from './inventory.js';
 import { requirePermission } from './roles.js';
+import { adaptOrderFromApi } from './orders.js';
 
 export async function getDashboardStats({ range = '12m', groupBy = 'month' } = {}) {
-  if (!USE_MOCK) return http.get('/admin/stats', { range, groupBy });
+  if (!USE_MOCK) {
+    const res = await http.get('/admin/stats', { range, groupBy });
+    return Object.assign({}, res, {
+      recentOrders: Array.isArray(res.recentOrders) ? res.recentOrders.map(adaptOrderFromApi) : [],
+    });
+  }
   requirePermission('dashboard.view');
   await wait(120);
 

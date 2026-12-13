@@ -8,6 +8,127 @@ import { validateAndDeductOrderStock, restoreOrderStock } from './inventory.js';
 import { recordAuditLog } from './audit.js';
 import { requirePermission, requireAnyPermission } from './roles.js';
 
+function toIsoDateTime(value) {
+  if (!value) return '';
+  const s = String(value).trim();
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/.test(s)) return s.replace(' ', 'T');
+  return s;
+}
+
+function toIntMoney(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.round(n) : 0;
+}
+
+function parseCustomDetails(raw) {
+  if (!raw) return null;
+  let obj = raw;
+  if (typeof raw === 'string') {
+    try { obj = JSON.parse(raw); } catch (e) { return null; }
+  }
+  if (!obj || typeof obj !== 'object') return null;
+  const rawToppings = Array.isArray(obj.toppings) ? obj.toppings : [];
+  const toppingLabels = rawToppings.map((t) => (typeof t === 'string' ? t : (t && (t.label || t.id)) || '')).filter(Boolean);
+  const toppingIds = Array.isArray(obj.toppingIds)
+    ? obj.toppingIds
+    : rawToppings.map((t) => (t && typeof t === 'object' ? t.id : null)).filter(Boolean);
+  return Object.assign({}, obj, { toppings: toppingLabels, toppingIds });
+}
+
+export function adaptOrderItemFromApi(i) {
+  if (!i || typeof i !== 'object') return i;
+  const unitPrice = toIntMoney(i.unitPrice);
+  const quantity = Math.max(1, Math.round(Number(i.quantity) || 1));
+  const customDetails = parseCustomDetails(i.customOptions ?? i.customDetails);
+  return {
+    id: i.id,
+    type: i.itemType || i.type || 'product',
+    itemType: i.itemType || i.type || 'product',
+    productId: i.productId || null,
+    variantId: i.variantId || null,
+    name: i.productName || i.name || 'Sản phẩm',
+    productName: i.productName || i.name || 'Sản phẩm',
+    slug: i.productSlug || i.slug || '',
+    image: i.productImage || i.image || '/assets/images/custom-cake.jpg',
+    sizeLabel: i.sizeLabel || '',
+    flavorLabel: i.flavorLabel || '',
+    note: i.cakeNote ?? i.note ?? '',
+    customDetails,
+    customOptions: customDetails,
+    isMadeToOrder: Boolean(i.isMadeToOrder),
+    unitPrice,
+    quantity,
+    lineTotal: toIntMoney(i.lineTotal ?? (unitPrice * quantity)),
+  };
+}
+
+export function adaptOrderFromApi(o) {
+  if (!o || typeof o !== 'object') return o;
+  const code = o.orderCode || o.id;
+  const pay = o.payment
+    ? Object.assign({}, o.payment, {
+        amount: toIntMoney(o.payment.amount),
+        expiresAt: o.payment.expiresAt ? toIsoDateTime(o.payment.expiresAt) : null,
+        confirmedAt: o.payment.confirmedAt ? toIsoDateTime(o.payment.confirmedAt) : null,
+      })
+    : null;
+  return {
+    id: code,
+    orderCode: code,
+    rawId: o.id,
+    userId: o.userId ?? null,
+    couponCode: o.couponCode ?? null,
+    customer: o.customer || { fullName: o.customerName || '', phone: o.customerPhone || '', email: '' },
+    shippingAddress: o.shippingAddress || '',
+    deliveryDate: o.deliveryDate ? String(o.deliveryDate).slice(0, 10) : '',
+    deliverySlot: o.deliverySlot || '',
+    note: o.note || '',
+    subtotal: toIntMoney(o.subtotal),
+    shippingFee: toIntMoney(o.shippingFee),
+    discount: toIntMoney(o.discount),
+    total: toIntMoney(o.total),
+    paymentMethod: o.paymentMethod,
+    paymentStatus: o.paymentStatus,
+    status: o.status,
+    createdAt: toIsoDateTime(o.createdAt),
+    updatedAt: toIsoDateTime(o.updatedAt),
+    items: Array.isArray(o.items) ? o.items.map(adaptOrderItemFromApi) : [],
+    timeline: Array.isArray(o.timeline)
+      ? o.timeline.map((t) => Object.assign({}, t, { at: toIsoDateTime(t.at) }))
+      : [],
+    payment: pay,
+    alreadyPaid: o.alreadyPaid,
+  };
+}
+
+export function adaptPublicLookupOrder(o) {
+  if (!o || typeof o !== 'object') return o;
+  const code = o.orderCode || o.id;
+  return {
+    id: code,
+    orderCode: code,
+    isPublicLookup: true,
+    status: o.status,
+    items: Array.isArray(o.items) ? o.items.map(adaptOrderItemFromApi) : [],
+    subtotal: toIntMoney(o.subtotal),
+    shippingFee: toIntMoney(o.shippingFee),
+    discount: toIntMoney(o.discount),
+    total: toIntMoney(o.total),
+    paymentMethod: o.paymentMethod,
+    paymentStatus: o.paymentStatus,
+    deliveryDate: o.deliveryDate ? String(o.deliveryDate).slice(0, 10) : '',
+    deliverySlot: o.deliverySlot || '',
+    phoneMasked: o.phoneMasked || '',
+    shippingArea: o.shippingArea || '',
+    customer: { fullName: 'Khách hàng', phone: o.phoneMasked || '', email: '' },
+    shippingAddress: o.shippingArea || '',
+    createdAt: toIsoDateTime(o.createdAt),
+    timeline: Array.isArray(o.timeline)
+      ? o.timeline.map((t) => ({ status: t.status, at: toIsoDateTime(t.at) }))
+      : [],
+  };
+}
+
 function nextOrderId(orders) {
   const maxNum = orders.reduce((max, o) => {
     const m = /^DH(\d+)$/.exec(o.id);
@@ -65,7 +186,7 @@ function buildServerOrderPayload(payload) {
 
 // Tạo đơn hàng mới từ giỏ hàng
 export async function createOrder(payload) {
-  if (!USE_MOCK) return http.post('/orders', buildServerOrderPayload(payload));
+  if (!USE_MOCK) return adaptOrderFromApi(await http.post('/orders', buildServerOrderPayload(payload)));
   await wait(350);
 
   const orders = db.getTable('orders');
@@ -118,7 +239,7 @@ export async function createOrder(payload) {
 
 // Lấy chi tiết 1 đơn hàng (dùng cho trang thành công & chi tiết đơn)
 export async function getOrderById(id) {
-  if (!USE_MOCK) return http.get('/orders/' + encodeURIComponent(id));
+  if (!USE_MOCK) return adaptOrderFromApi(await http.get('/orders/' + encodeURIComponent(id)));
   await wait(120);
   const order = db.getTable('orders').find((o) => o.id === id);
   if (!order) throw new ApiError(404, 'Không tìm thấy đơn hàng.', 'ORDER_NOT_FOUND');
@@ -127,7 +248,10 @@ export async function getOrderById(id) {
 
 // Danh sách đơn của khách đang đăng nhập (nhánh API thật bắt buộc đăng nhập, không gửi phone/email)
 export async function listMyOrders(phoneFilter = '') {
-  if (!USE_MOCK) return http.get('/orders/my');
+  if (!USE_MOCK) {
+    const rows = await http.get('/orders/my');
+    return Array.isArray(rows) ? rows.map(adaptOrderFromApi) : [];
+  }
   await wait(150);
   const user = getCurrentUser();
   const orders = db.getTable('orders');
@@ -153,7 +277,7 @@ export async function lookupOrders(orderCodeOrKeyword, phone = '') {
     if (!orderCode || !cleanPhone) return [];
     try {
       const order = await http.post('/orders/lookup', { orderCode, phone: cleanPhone });
-      return order ? [order] : [];
+      return order ? [adaptPublicLookupOrder(order)] : [];
     } catch (error) {
       if (error.status === 404) return [];
       throw error;
@@ -179,9 +303,22 @@ export async function lookupOrders(orderCodeOrKeyword, phone = '') {
 // Xác nhận thanh toán thủ công phía quản trị (API thật)
 export async function adminConfirmPayment(id, { amount, referenceCode, note = '' }) {
   if (!USE_MOCK) {
-    return http.post('/admin/orders/' + encodeURIComponent(id) + '/confirm-payment', { amount, referenceCode, note });
+    const res = await http.post('/admin/orders/' + encodeURIComponent(id) + '/confirm-payment', { amount, referenceCode, note });
+    return adaptOrderFromApi(res);
   }
   return adminUpdateOrder(id, { paymentStatus: 'paid', note });
+}
+
+// Kiểm tra trạng thái thanh toán công khai theo mã tham chiếu (dùng cho polling VietQR)
+export async function getPaymentStatus(referenceCode) {
+  if (!USE_MOCK) {
+    const res = await http.get('/payments/' + encodeURIComponent(referenceCode) + '/status', undefined, { silentAuth: true, silentNetwork: true });
+    return Object.assign({}, res, {
+      amount: toIntMoney(res.amount),
+      expiresAt: res.expiresAt ? toIsoDateTime(res.expiresAt) : null,
+    });
+  }
+  return { orderCode: referenceCode, status: 'pending', amount: 0, expiresAt: null };
 }
 
 // Mô phỏng "Tôi đã chuyển khoản" trong chế độ PAYMENT_SANDBOX (dev)
@@ -193,8 +330,11 @@ export async function simulateOrderPayment(code, { amount, referenceCode } = {})
 }
 
 // Khách tự huỷ đơn (chỉ cho phép khi đang ở trạng thái 'pending')
-export async function cancelOrder(id, reason = 'Khách hàng yêu cầu huỷ') {
-  if (!USE_MOCK) return http.post('/orders/' + encodeURIComponent(id) + '/cancel', { reason });
+export async function cancelOrder(id, reason = 'Khách hàng yêu cầu huỷ', phone = '') {
+  if (!USE_MOCK) {
+    const body = phone ? { reason, phone } : { reason };
+    return adaptOrderFromApi(await http.post('/orders/' + encodeURIComponent(id) + '/cancel', body));
+  }
   await wait(250);
   const orders = db.getTable('orders');
   const idx = orders.findIndex((o) => o.id === id);
@@ -229,7 +369,12 @@ export function previewNextOrderCode() {
 
 /* ---------- Quản trị đơn hàng (Admin) ---------- */
 export async function adminListOrders({ q = '', status = 'all', dateFrom = '', dateTo = '', page = 1, pageSize = 10 } = {}) {
-  if (!USE_MOCK) return http.get('/admin/orders', { q, status, dateFrom, dateTo, page, pageSize });
+  if (!USE_MOCK) {
+    const res = await http.get('/admin/orders', { q, status, dateFrom, dateTo, page, pageSize });
+    return Object.assign({}, res, {
+      items: Array.isArray(res.items) ? res.items.map(adaptOrderFromApi) : [],
+    });
+  }
   requireAnyPermission(['orders.view', 'orders.update']);
   await wait(120);
   let items = db.getTable('orders').sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -248,7 +393,11 @@ export async function adminListOrders({ q = '', status = 'all', dateFrom = '', d
 }
 
 export async function adminUpdateOrder(id, { status, paymentStatus, note = '' }) {
-  if (!USE_MOCK) return http.patch('/admin/orders/' + encodeURIComponent(id), { status, paymentStatus, note });
+  if (!USE_MOCK) {
+    const body = { status, note };
+    if (paymentStatus && paymentStatus !== 'paid') body.paymentStatus = paymentStatus;
+    return adaptOrderFromApi(await http.patch('/admin/orders/' + encodeURIComponent(id), body));
+  }
   requirePermission('orders.update');
   await wait(200);
   const orders = db.getTable('orders');

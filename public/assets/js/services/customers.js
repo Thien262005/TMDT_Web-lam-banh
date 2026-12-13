@@ -4,6 +4,7 @@ import { http, ApiError } from './http.js';
 import { db, wait } from '../mocks/db.js';
 import { removeAccents } from '../utils/format.js';
 import { requirePermission } from './roles.js';
+import { adaptOrderFromApi } from './orders.js';
 
 function sanitize(user) {
   const copy = Object.assign({}, user);
@@ -33,7 +34,12 @@ export async function adminListCustomers({ q = '', status = 'all' } = {}) {
 }
 
 export async function adminGetCustomer(id) {
-  if (!USE_MOCK) return http.get('/admin/customers/' + encodeURIComponent(id));
+  if (!USE_MOCK) {
+    const res = await http.get('/admin/customers/' + encodeURIComponent(id));
+    return Object.assign({}, res, {
+      orders: Array.isArray(res.orders) ? res.orders.map(adaptOrderFromApi) : [],
+    });
+  }
   requirePermission('customers.manage');
   await wait(120);
   const user = db.getTable('users').find((u) => u.id === id && u.role === 'customer');

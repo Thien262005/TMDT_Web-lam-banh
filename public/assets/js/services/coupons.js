@@ -5,9 +5,28 @@ import { db, wait, newId } from '../mocks/db.js';
 import { formatVND } from '../utils/format.js';
 import { requirePermission } from './roles.js';
 
+export function adaptCouponFromApi(c) {
+  if (!c || typeof c !== 'object') return c;
+  const used = Math.round(Number(c.used ?? c.usedCount ?? 0));
+  return Object.assign({}, c, {
+    value: Math.round(Number(c.value) || 0),
+    maxDiscount: c.maxDiscount !== null && c.maxDiscount !== undefined ? Math.round(Number(c.maxDiscount)) : null,
+    minOrder: Math.round(Number(c.minOrder) || 0),
+    usageLimit: c.usageLimit !== null && c.usageLimit !== undefined ? Math.round(Number(c.usageLimit)) : null,
+    used,
+    usedCount: used,
+    startsAt: c.startsAt ? String(c.startsAt).slice(0, 10) : '',
+    expiresAt: c.expiresAt ? String(c.expiresAt).slice(0, 10) : '',
+    isActive: Boolean(c.isActive),
+  });
+}
+
 // Mã đang áp dụng, hiển thị công khai ở trang chủ / giỏ hàng
 export async function listPublicCoupons() {
-  if (!USE_MOCK) return http.get('/coupons/public');
+  if (!USE_MOCK) {
+    const rows = await http.get('/coupons/public');
+    return Array.isArray(rows) ? rows.map(adaptCouponFromApi) : [];
+  }
   await wait(80);
   const today = new Date().toISOString().slice(0, 10);
   return db.getTable('coupons').filter((c) => c.isActive && c.startsAt <= today && c.expiresAt >= today);
@@ -17,7 +36,7 @@ export async function listPublicCoupons() {
 export async function validateCoupon(code, subtotal) {
   const cleanCode = String(code || '').trim().toUpperCase();
   if (!cleanCode) throw new ApiError(400, 'Vui lòng nhập mã giảm giá.', 'EMPTY_COUPON');
-  if (!USE_MOCK) return http.post('/coupons/validate', { code: cleanCode, subtotal });
+  if (!USE_MOCK) return adaptCouponFromApi(await http.post('/coupons/validate', { code: cleanCode, subtotal }));
 
   await wait(200);
   const coupon = db.getTable('coupons').find((c) => c.code.toUpperCase() === cleanCode);
@@ -38,7 +57,10 @@ export async function validateCoupon(code, subtotal) {
 
 /* ---------- Quản trị mã giảm giá (Admin) ---------- */
 export async function adminListCoupons() {
-  if (!USE_MOCK) return http.get('/admin/coupons');
+  if (!USE_MOCK) {
+    const rows = await http.get('/admin/coupons');
+    return Array.isArray(rows) ? rows.map(adaptCouponFromApi) : [];
+  }
   requirePermission('marketing.manage');
   await wait(100);
   return db.getTable('coupons');
@@ -46,7 +68,8 @@ export async function adminListCoupons() {
 
 export async function adminSaveCoupon(data) {
   if (!USE_MOCK) {
-    return data.id ? http.put('/admin/coupons/' + data.id, data) : http.post('/admin/coupons', data);
+    const res = data.id ? await http.put('/admin/coupons/' + data.id, data) : await http.post('/admin/coupons', data);
+    return adaptCouponFromApi(res);
   }
   requirePermission('marketing.manage');
   await wait(180);
@@ -82,7 +105,7 @@ export async function adminSaveCoupon(data) {
 }
 
 export async function adminToggleCoupon(id) {
-  if (!USE_MOCK) return http.patch('/admin/coupons/' + id + '/toggle');
+  if (!USE_MOCK) return adaptCouponFromApi(await http.patch('/admin/coupons/' + id + '/toggle'));
   requirePermission('marketing.manage');
   await wait(100);
   const list = db.getTable('coupons');
