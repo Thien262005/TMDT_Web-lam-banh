@@ -379,18 +379,23 @@ CREATE TABLE payments (
   order_id BIGINT UNSIGNED NOT NULL COMMENT 'Đơn hàng được thanh toán (orders.id)',
   payment_method ENUM('cod', 'bank', 'vietqr') NOT NULL COMMENT 'Phương thức thanh toán',
   amount BIGINT NOT NULL COMMENT 'Số tiền cần thanh toán / đã thanh toán (VND)',
-  reference_code VARCHAR(64) NOT NULL COMMENT 'Nội dung chuyển khoản / mã tham chiếu (vd TBM DH260001)',
+  reference_code VARCHAR(64) NOT NULL COMMENT 'Nội dung chuyển khoản / mã tham chiếu duy nhất (vd TBM DH260001)',
   bank_code VARCHAR(20) NULL COMMENT 'Mã ngân hàng nhận cho chuyển khoản/VietQR (vd VCB)',
   account_no VARCHAR(40) NULL COMMENT 'Số tài khoản nhận tiền',
   status ENUM('pending', 'paid', 'failed', 'expired') NOT NULL DEFAULT 'pending' COMMENT 'Trạng thái giao dịch thanh toán',
+  provider VARCHAR(32) NULL COMMENT 'Nguồn xác nhận thanh toán: admin | sandbox | sepay',
+  provider_tx_id VARCHAR(100) NULL COMMENT 'Mã giao dịch duy nhất từ cổng thanh toán (chống xác nhận trùng khi webhook retry)',
+  expires_at DATETIME NULL COMMENT 'Thời hạn hiệu lực thanh toán (NULL với COD); quá hạn không cho xác nhận',
   confirmed_at DATETIME NULL COMMENT 'Thời điểm xác nhận đã nhận tiền',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Thời điểm tạo giao dịch',
   CONSTRAINT fk_payments_order FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT chk_payments_amount CHECK (amount >= 0),
+  UNIQUE KEY uq_payments_ref (reference_code),
+  UNIQUE KEY uq_payments_provider_tx (provider, provider_tx_id),
   KEY idx_payments_order (order_id),
-  KEY idx_payments_ref (reference_code),
-  KEY idx_payments_status (status)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Bản ghi thanh toán COD, chuyển khoản và mô phỏng VietQR';
+  KEY idx_payments_status (status),
+  KEY idx_payments_expires (status, expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Bản ghi thanh toán COD, chuyển khoản, VietQR và đối soát webhook';
 
 CREATE TABLE inventory_movements (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY COMMENT 'Khoá chính dòng nhật ký biến động tồn kho',

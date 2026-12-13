@@ -17,7 +17,7 @@ Node.js 18+ / Express 4 / MySQL 8 & MariaDB 10.4+ (`mysql2`), JWT + bcrypt, RBAC
 | Đánh giá | `GET/POST /api/products/:id/reviews` |
 | Quản trị sản phẩm & danh mục | `CRUD /api/admin/products*`, `CRUD /api/admin/categories*`, `POST /api/admin/upload` |
 | Giỏ hàng & Tồn kho | `CRUD /api/cart*`, `POST /api/inventory/check-cart`, `GET /api/inventory/custom-capacity`, `GET /api/admin/inventory*`, `POST /api/admin/inventory/adjust` |
-| Đơn hàng, Khách hàng & Mã giảm giá | `POST /api/orders`, `GET /api/orders/my|lookup|:id|next-code`, `POST /api/orders/:id/cancel`, `GET/PATCH /api/admin/orders*`, `GET/PATCH /api/admin/customers*`, `GET /api/coupons/public`, `POST /api/coupons/validate`, `CRUD /api/admin/coupons*` |
+| Đơn hàng, Thanh toán, Khách hàng & Mã giảm giá | `POST /api/orders`, `GET /api/orders/my\|:id\|next-code`, `POST /api/orders/lookup`, `POST /api/orders/:id/cancel`, `POST /api/payments/:code/simulate`, `POST /api/webhooks/sepay`, `GET/PATCH /api/admin/orders*`, `POST /api/admin/orders/:id/confirm-payment`, `GET/PATCH /api/admin/customers*`, `GET /api/coupons/public`, `POST /api/coupons/validate`, `CRUD /api/admin/coupons*` |
 | Thống kê, Trợ lý AI & Cài đặt | `GET /api/admin/stats`, `GET /api/admin/statistics/*`, `POST /api/chat/customer`, `POST /api/chat/admin`, `GET /api/settings/public`, `/banners`, `/testimonials`, `POST /api/newsletter`, `GET/PUT /api/admin/settings`, `CRUD /api/admin/banners*` |
 
 ## 2. Chạy
@@ -65,6 +65,10 @@ Tài khoản thử (seed): `admin@bakery.vn / Admin@123`, `quanly@bakery.vn`, `n
 - Khách chỉ thấy bánh đang bán **và** thuộc danh mục đang hiện. Bánh hết hàng xếp cuối; ẩn hẳn khi `inStockOnly=1` hoặc cài đặt `show_out_of_stock = 0`.
 - **Admin sản phẩm:** `PUT` kiểu gộp (trường không gửi thì giữ nguyên). Đổi giá gốc → giá từng size tính lại. Sửa `sizeStocks` trên form → ghi `inventory_movements` để tồn luôn khớp sổ cái. Kích thước không bao giờ bị xoá cứng (chỉ `is_active = 0`). Xoá bánh đã có đơn **hoặc** đã có lịch sử kho ⇒ chỉ ẩn (`hiddenInstead: true`) để giữ lịch sử. Hỗ trợ thêm `sizes[]`, `occasions[]`, `flavorOptions[]`, `gallery[]` (form hiện tại của FE chưa gửi các trường này).
 - **Ảnh:** nhận PNG/JPEG/WebP, kiểm tra bằng "chữ ký" file (không tin Content-Type/đuôi), tối đa `UPLOAD_MAX_MB`, tên file ngẫu nhiên, không nhận SVG. Ảnh cũ không còn ai dùng (kể cả snapshot trong `order_items`) sẽ được dọn.
+- **Xác nhận thanh toán & Webhook:** `POST /api/orders` luôn bỏ qua `paymentStatus` / `paid` / `paidAt` / số tiền do client gửi và khởi tạo `payment_status = 'unpaid'`, kèm bản ghi `payments` có nội dung chuyển khoản duy nhất (`reference_code`) và thời hạn (`expires_at`). Chỉ có 3 đường xác nhận thanh toán (đều chạy trong transaction, khớp đúng mã + đúng số tiền, chống hết hạn và idempotent):
+  1. `POST /api/admin/orders/:id/confirm-payment` (cần quyền `orders.view` và `orders.update`, ghi `audit_logs`).
+  2. `POST /api/payments/:code/simulate` — mô phỏng nút "Tôi đã chuyển khoản", **chỉ bật khi `PAYMENT_SANDBOX=true`** (mặc định `false`; ở `NODE_ENV=production` luôn trả `404`).
+  3. `POST /api/webhooks/sepay` — không dùng JWT, xác thực chữ ký HMAC-SHA256 trên raw body bằng `SEPAY_WEBHOOK_SECRET` (chưa cấu hình secret thì trả `503`, không bao giờ bỏ qua xác thực; xử lý xong hoặc trùng giao dịch đều trả `{"success": true}`).
 - **Bảo mật:** bcrypt, đăng nhập chống dò email (so khớp hash giả), rate-limit đăng nhập/đăng ký/quên mật khẩu/đánh giá, OTP lưu dạng HMAC (không lưu mã gốc), sai OTP 5 lần thì huỷ mã, helmet, CORS theo danh sách, JSON giới hạn 5 MB (đủ cho ảnh nén Base64 trong form sản phẩm/danh mục).
 
 ## 5. Hạn chế đã biết / việc nên làm tiếp

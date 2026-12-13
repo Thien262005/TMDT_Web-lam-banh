@@ -8,7 +8,7 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "node --test --test-concurrency=1 tests/api.test.js",
+    "test": "node --test --test-concurrency=1 tests/api.test.js tests/security.test.js",
     "test:nguoi-d": "node --test --test-concurrency=1 tests/nguoi_d.test.js"
   },
   "engines": {

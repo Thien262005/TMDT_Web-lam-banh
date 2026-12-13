@@ -2,6 +2,7 @@
 // Trừ tồn kho nguyên tử trong transaction (không trừ nửa chừng).
 // Giới hạn bánh làm theo đơn theo ngày (maxCustomCakesPerDay từ bảng settings).
 import { pool, query, queryOne, withTransaction } from '../config/db.js';
+import { env } from '../config/env.js';
 import { HttpError } from '../utils/httpError.js';
 import { toApiId, parseId } from '../utils/ids.js';
 import { validateCoupon, incrementCouponUsage, calcDiscount } from './couponService.js';
@@ -9,6 +10,7 @@ import { clearCart, removeOrderedItems } from './cartService.js';
 import { recordAudit } from '../utils/audit.js';
 import { getBankInfo } from './settingsService.js';
 import { getDashboardStats } from './statisticsService.js';
+import { priceAndValidateCustomCake } from './customCakeService.js';
 
 /* ======================================================================
    Tiện ích
@@ -89,7 +91,7 @@ function orderDto(o, items = [], timeline = []) {
 
 /* ---------- Đọc chi tiết 1 đơn ---------- */
 
-async function fetchOrderById(orderId) {
+export async function fetchOrderById(orderId, { includeInternal = false } = {}) {
   const o = await queryOne('SELECT * FROM orders WHERE id = ? LIMIT 1', [orderId]);
   if (!o) return null;
   const items = await query(`
@@ -101,10 +103,17 @@ async function fetchOrderById(orderId) {
     SELECT * FROM order_status_history
     WHERE order_id = ? ORDER BY created_at ASC`, [orderId]);
   const pay = await queryOne(
-    'SELECT payment_method, amount, reference_code, bank_code, account_no, status FROM payments WHERE order_id = ? ORDER BY id DESC LIMIT 1',
+    `SELECT payment_method, amount, reference_code, bank_code, account_no, status,
+            provider, expires_at, confirmed_at
+     FROM payments WHERE order_id = ? ORDER BY id DESC LIMIT 1`,
     [orderId],
   );
-  const dto = orderDto(o, items.map(itemDto), timeline.map(timelineDto));
+  const timelineMapped = timeline.map((r) => {
+    const t = timelineDto(r);
+    if (!includeInternal) delete t.changedBy;
+    return t;
+  });
+  const dto = orderDto(o, items.map(itemDto), timelineMapped);
   // Thông tin thanh toán để FE hiển thị nội dung chuyển khoản / VietQR của đúng đơn này
   dto.payment = pay
     ? {
@@ -115,6 +124,9 @@ async function fetchOrderById(orderId) {
           ? { bankId: pay.bank_code, accountNo: pay.account_no, accountName: null }
           : null,
         status: pay.status,
+        expiresAt: pay.expires_at ? String(pay.expires_at) : null,
+        confirmedAt: pay.confirmed_at ? String(pay.confirmed_at) : null,
+        ...(includeInternal && pay.provider ? { provider: pay.provider } : {}),
       }
     : null;
   return dto;
@@ -134,11 +146,11 @@ async function getSetting(key, defaultVal, conn = pool) {
 }
 
 export async function createOrder(body, userId, req = null) {
+  // Bỏ qua mọi trường paymentStatus / paid / paidAt / paidAmount do client gửi lên.
   const {
     items: rawItems = [],
     couponCode,
     paymentMethod,
-    paymentStatus = 'unpaid',
     customer = {},
     shippingAddress = '',
     note = '',
@@ -150,21 +162,23 @@ export async function createOrder(body, userId, req = null) {
   if (!['cod', 'bank', 'vietqr'].includes(paymentMethod)) {
     throw new HttpError(400, 'INVALID_PAYMENT_METHOD', 'Phương thức thanh toán không hợp lệ.');
   }
-  if (!['unpaid', 'paid'].includes(paymentStatus)) {
-    throw new HttpError(400, 'INVALID_PAYMENT_STATUS', 'Trạng thái thanh toán không hợp lệ.');
-  }
   if (!deliveryDate || !/^\d{4}-\d{2}-\d{2}$/.test(deliveryDate)) {
     throw new HttpError(400, 'INVALID_DELIVERY_DATE', 'Ngày giao hàng không hợp lệ.');
   }
+
+  // Server tự quyết định trạng thái thanh toán ban đầu: bank/VietQR và COD đều khởi tạo 'unpaid'.
+  const serverPaymentStatus = 'unpaid';
 
   const createdId = await withTransaction(async (conn) => {
     /* ---- 1. Validate và tính giá server-side từ CSDL ---- */
     const shortages = [];
     const trackedNeed = new Map(); // variantId -> { variantId, productId, productName, sizeId, sizeLabel, available, requested }
     const orderItemsData = [];
+    const minLeadHoursBase = await getSetting('shipping_min_lead_hours', 4, conn);
 
     for (const item of rawItems) {
-      const pid = parseId('p', item.productId);
+      const isCustom = item.itemType === 'custom' || item.type === 'custom';
+      const pid = isCustom ? null : parseId('p', item.productId);
       const vid = item.variantId ? parseId('v', item.variantId) : null;
       const sizeCode = typeof item.sizeId === 'string' && item.sizeId ? item.sizeId : null;
       const qty = Number(item.quantity);
@@ -172,27 +186,31 @@ export async function createOrder(body, userId, req = null) {
         throw new HttpError(400, 'INVALID_QUANTITY', 'Số lượng sản phẩm phải là số nguyên từ 1 đến 99.');
       }
 
-      if (item.itemType === 'custom' || item.type === 'custom' || !pid) {
-        // Bánh thiết kế riêng – không trừ tồn; kiểm tra đơn giá nguyên dương hợp lệ
-        const customPrice = Number(item.unitPrice);
-        if (!Number.isInteger(customPrice) || customPrice <= 0) {
-          throw new HttpError(400, 'INVALID_PRICE', 'Đơn giá bánh thiết kế riêng không hợp lệ.');
-        }
+      if (isCustom || !pid) {
+        // Bánh thiết kế riêng – KHÔNG nhận unitPrice/price từ client; tra custom_cake_options & kiểm tra lead time ở server
+        const rawOpt = item.customOptions ?? item.customDetails;
+        const priced = await priceAndValidateCustomCake(rawOpt, {
+          conn,
+          minLeadHoursBase,
+          orderDeliveryDate: deliveryDate,
+          orderDeliverySlot: deliverySlot,
+          requireSchedule: true,
+        });
         orderItemsData.push({
           itemType: 'custom',
           productId: null,
           variantId: null,
-          productName: item.productName ?? item.name ?? 'Bánh thiết kế riêng',
+          productName: priced.productName,
           productSlug: null,
-          productImage: item.productImage ?? item.image ?? null,
-          sizeLabel: item.sizeLabel ?? null,
-          flavorLabel: item.flavorLabel ?? null,
-          cakeNote: item.cakeNote ?? item.note ?? null,
-          customOptions: item.customOptions ?? item.customDetails ?? null,
+          productImage: priced.productImage,
+          sizeLabel: priced.sizeLabel,
+          flavorLabel: priced.flavorLabel,
+          cakeNote: priced.cakeNote,
+          customOptions: priced.snapshot,
           isMadeToOrder: 1,
-          unitPrice: customPrice,
+          unitPrice: priced.unitPrice,
           quantity: qty,
-          lineTotal: customPrice * qty,
+          lineTotal: priced.unitPrice * qty,
         });
         continue;
       }
@@ -272,10 +290,13 @@ export async function createOrder(body, userId, req = null) {
         'Không đủ tồn kho cho một hoặc nhiều sản phẩm.', { shortages });
     }
 
-    /* ---- 2. Kiểm tra giới hạn bánh làm theo đơn trong ngày ---- */
+    /* ---- 2. Kiểm tra giới hạn bánh làm theo đơn trong ngày (khoá setting FOR UPDATE trong transaction) ---- */
     const mtoCount = orderItemsData.filter((i) => i.isMadeToOrder).reduce((s, i) => s + i.quantity, 0);
     if (mtoCount > 0) {
-      const maxPerDay = await getSetting('max_custom_cakes_per_day', 10, conn);
+      const [limitRows] = await conn.query(
+        "SELECT setting_value FROM settings WHERE setting_key = 'max_custom_cakes_per_day' LIMIT 1 FOR UPDATE",
+      );
+      const maxPerDay = Number(limitRows?.[0]?.setting_value) || 10;
       const [countRows] = await conn.query(
         `SELECT COALESCE(SUM(oi.quantity), 0) AS cnt
          FROM order_items oi
@@ -333,7 +354,7 @@ export async function createOrder(body, userId, req = null) {
         customer.fullName ?? '', customer.phone ?? '', customer.email ?? '',
         shippingAddress, deliveryDate, deliverySlot, note,
         serverSubtotal, serverShipping, discountAmount, serverTotal,
-        paymentMethod, paymentStatus,
+        paymentMethod, serverPaymentStatus,
       ],
     );
     const orderId = orderResult.insertId;
@@ -393,17 +414,21 @@ export async function createOrder(body, userId, req = null) {
       [orderId, 'pending', userId ?? null, 'Đơn hàng mới được tạo.'],
     );
 
-    /* ---- 11. Tạo bản ghi payments (đủ thông tin đối soát từng đơn) ---- */
+    /* ---- 11. Tạo bản ghi payments (nội dung chuyển khoản duy nhất, số tiền server, thời hạn expires_at) ---- */
     const bankInfo = await getBankInfo();
     const refCode = `TBM ${orderCode}`;
+    const expireMinutes = paymentMethod === 'vietqr'
+      ? env.payment.vietqrExpireMinutes
+      : paymentMethod === 'bank'
+        ? env.payment.bankExpireMinutes
+        : null;
     await conn.query(
-      `INSERT INTO payments (order_id, payment_method, amount, reference_code, bank_code, account_no, status, confirmed_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, IF(? = 'paid', NOW(), NULL))`,
-      [orderId, paymentMethod, serverTotal, refCode,
-       paymentMethod === 'cod' ? null : bankInfo.bankId,
-       paymentMethod === 'cod' ? null : bankInfo.accountNo,
-       paymentStatus === 'paid' ? 'paid' : 'pending',
-       paymentStatus],
+      `INSERT INTO payments (order_id, payment_method, amount, reference_code, bank_code, account_no, status, expires_at, confirmed_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'pending', ${expireMinutes ? 'DATE_ADD(NOW(), INTERVAL ? MINUTE)' : 'NULL'}, NULL)`,
+      expireMinutes
+        ? [orderId, paymentMethod, serverTotal, refCode,
+           bankInfo.bankId, bankInfo.accountNo, expireMinutes]
+        : [orderId, paymentMethod, serverTotal, refCode, null, null],
     );
 
     /* ---- 12. Xoá các dòng đã đặt khỏi cart_items (nếu user đăng nhập) ---- */
@@ -438,58 +463,123 @@ export async function previewNextOrderCode() {
   return `DH${m ? Number(m[1]) + 1 : 260001}`;
 }
 
-export async function getOrderByPublicId(rawId) {
-  // Chấp nhận cả 'o123' lẫn mã đơn 'DH260001'
+function normalizePhone(phone) {
+  return String(phone || '').replace(/[\s.-]/g, '').trim();
+}
+
+function maskPhone(phone) {
+  const digits = normalizePhone(phone);
+  if (!digits) return '';
+  if (digits.length <= 6) return `${digits.slice(0, 2)}***`;
+  return `${digits.slice(0, 4)}***${digits.slice(-3)}`;
+}
+
+function extractDistrictCity(address) {
+  const parts = String(address || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (parts.length >= 2) {
+    return parts.slice(-2).join(', ');
+  }
+  return '';
+}
+
+function canStaffViewOrders(user) {
+  if (!user || !user.isStaff || user.mustChangePassword) return false;
+  if (user.role === 'admin') return true;
+  const perms = new Set(user.permissions || []);
+  return perms.has('orders.view');
+}
+
+export async function getOrderForUser(rawId, user) {
+  if (!user) throw new HttpError(401, 'UNAUTHORIZED', 'Vui lòng đăng nhập để xem đơn hàng.');
   let order;
-  if (/^DH\d+$/i.test(rawId)) {
-    order = await queryOne('SELECT * FROM orders WHERE order_code = ? LIMIT 1', [rawId.toUpperCase()]);
+  if (/^DH\d+$/i.test(String(rawId || ''))) {
+    order = await queryOne('SELECT id, user_id FROM orders WHERE order_code = ? LIMIT 1', [String(rawId).toUpperCase()]);
   } else {
     const id = parseId('o', rawId);
     if (!id) throw new HttpError(404, 'ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng.');
-    order = await queryOne('SELECT * FROM orders WHERE id = ? LIMIT 1', [id]);
+    order = await queryOne('SELECT id, user_id FROM orders WHERE id = ? LIMIT 1', [id]);
   }
   if (!order) throw new HttpError(404, 'ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng.');
-  return fetchOrderById(order.id);
+
+  const isOwner = Boolean(order.user_id && Number(order.user_id) === Number(user.id));
+  const isStaffViewer = canStaffViewOrders(user);
+  // Không phân biệt "không tồn tại" và "không phải của bạn" -> cùng trả 404 ORDER_NOT_FOUND
+  if (!isOwner && !isStaffViewer) {
+    throw new HttpError(404, 'ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng.');
+  }
+  return fetchOrderById(order.id, { includeInternal: isStaffViewer });
 }
 
-export async function listMyOrders(userId, phoneFilter = '') {
-  let rows;
-  if (userId) {
-    rows = await query(
-      'SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC',
-      [userId],
-    );
-  } else if (phoneFilter) {
-    const cleanPhone = String(phoneFilter).replace(/[\s.-]/g, '');
-    rows = await query(
-      'SELECT * FROM orders WHERE customer_phone = ? ORDER BY created_at DESC LIMIT 20',
-      [cleanPhone],
-    );
-  } else {
-    return [];
-  }
-  const result = [];
-  for (const o of rows) {
-    result.push(await fetchOrderById(o.id));
-  }
-  return result;
-}
-
-export async function lookupOrders(keyword) {
-  const q = String(keyword ?? '').trim();
-  if (!q) return [];
-  const cleanPhone = q.replace(/[\s.-]/g, '');
+export async function listMyOrders(userId) {
+  if (!userId) throw new HttpError(401, 'UNAUTHORIZED', 'Vui lòng đăng nhập để xem đơn hàng của bạn.');
   const rows = await query(
-    `SELECT * FROM orders
-     WHERE order_code = ? OR customer_phone = ?
-     ORDER BY created_at DESC LIMIT 10`,
-    [q.toUpperCase(), cleanPhone],
+    'SELECT id FROM orders WHERE user_id = ? ORDER BY created_at DESC',
+    [userId],
   );
   const result = [];
   for (const o of rows) {
-    result.push(await fetchOrderById(o.id));
+    result.push(await fetchOrderById(o.id, { includeInternal: false }));
   }
   return result;
+}
+
+const GENERIC_LOOKUP_ERR = 'Không tìm thấy đơn hàng khớp thông tin.';
+
+export async function lookupOrderPublic({ orderCode, phone } = {}) {
+  const code = String(orderCode || '').trim().toUpperCase();
+  const cleanPhone = normalizePhone(phone);
+  if (!/^DH\d{4,12}$/.test(code) || cleanPhone.length < 8) {
+    throw new HttpError(404, 'ORDER_NOT_FOUND', GENERIC_LOOKUP_ERR);
+  }
+
+  const o = await queryOne('SELECT * FROM orders WHERE order_code = ? LIMIT 1', [code]);
+  if (!o || normalizePhone(o.customer_phone) !== cleanPhone) {
+    throw new HttpError(404, 'ORDER_NOT_FOUND', GENERIC_LOOKUP_ERR);
+  }
+
+  const items = await query(
+    `SELECT item_type, product_name, product_slug, product_image, size_label, flavor_label,
+            cake_note, unit_price, quantity, line_total
+     FROM order_items WHERE order_id = ? ORDER BY id`,
+    [o.id],
+  );
+  const timeline = await query(
+    'SELECT status, created_at FROM order_status_history WHERE order_id = ? ORDER BY created_at ASC',
+    [o.id],
+  );
+
+  // Chỉ trả dữ liệu tối thiểu cho khách vãng lai: che SĐT, chỉ quận/thành phố, không email/ghi chú/ID nội bộ/chi tiết thanh toán nhạy cảm
+  return {
+    orderCode: o.order_code,
+    status: o.status,
+    items: items.map((r) => ({
+      itemType: r.item_type,
+      productName: r.product_name,
+      productSlug: r.product_slug,
+      productImage: r.product_image,
+      sizeLabel: r.size_label,
+      flavorLabel: r.flavor_label,
+      cakeNote: r.cake_note,
+      unitPrice: Number(r.unit_price),
+      quantity: r.quantity,
+      lineTotal: Number(r.line_total),
+    })),
+    subtotal: Number(o.subtotal),
+    shippingFee: Number(o.shipping_fee),
+    discount: Number(o.discount_amount),
+    total: Number(o.total_amount),
+    paymentMethod: o.payment_method,
+    paymentStatus: o.payment_status,
+    deliveryDate: String(o.delivery_date).slice(0, 10),
+    deliverySlot: o.delivery_slot,
+    phoneMasked: maskPhone(o.customer_phone),
+    shippingArea: extractDistrictCity(o.shipping_address),
+    createdAt: String(o.created_at),
+    timeline: timeline.map((t) => ({ status: t.status, at: String(t.created_at) })),
+  };
 }
 
 /* ======================================================================
@@ -611,7 +701,7 @@ export async function adminListOrders({ q = '', status = 'all', dateFrom = '', d
 
   const items = [];
   for (const o of rows) {
-    items.push(await fetchOrderById(o.id));
+    items.push(await fetchOrderById(o.id, { includeInternal: true }));
   }
 
   return { items, total, page: p, pageSize: ps, totalPages: Math.max(1, Math.ceil(total / ps)) };
@@ -626,6 +716,13 @@ export async function adminUpdateOrder(rawId, { status, paymentStatus, note = ''
   }
   if (paymentStatus !== undefined && paymentStatus !== '' && !VALID_PAYMENT_STATUSES.has(paymentStatus)) {
     throw new HttpError(400, 'INVALID_PAYMENT_STATUS', 'Trạng thái thanh toán không hợp lệ.');
+  }
+  if (paymentStatus === 'paid') {
+    throw new HttpError(
+      400,
+      'USE_CONFIRM_PAYMENT_ENDPOINT',
+      'Vui lòng xác nhận thanh toán qua POST /api/admin/orders/:id/confirm-payment kèm số tiền và mã tham chiếu.',
+    );
   }
 
   const updatedId = await withTransaction(async (conn) => {
@@ -670,13 +767,6 @@ export async function adminUpdateOrder(rawId, { status, paymentStatus, note = ''
         'UPDATE orders SET payment_status = ?, updated_at = NOW() WHERE id = ?',
         [paymentStatus, orderId],
       );
-      // Cập nhật bản ghi payments nếu chuyển sang paid (idempotent: chỉ đổi từ pending -> paid)
-      if (paymentStatus === 'paid') {
-        await conn.query(
-          "UPDATE payments SET status = 'paid', confirmed_at = NOW() WHERE order_id = ? AND status = 'pending'",
-          [orderId],
-        );
-      }
     }
 
     if ((status && status !== prevStatus) || (paymentStatus && paymentStatus !== prevPay)) {
@@ -691,7 +781,7 @@ export async function adminUpdateOrder(rawId, { status, paymentStatus, note = ''
     return orderId;
   });
   // Fetch sau khi transaction đã COMMIT
-  return fetchOrderById(updatedId);
+  return fetchOrderById(updatedId, { includeInternal: true });
 }
 
 /* ======================================================================

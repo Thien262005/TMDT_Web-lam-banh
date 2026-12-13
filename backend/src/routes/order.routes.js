@@ -1,18 +1,19 @@
-// order.routes.js – đơn hàng phía khách.
-// Tất cả routes theo đúng api-contract:
-//   POST   /orders
-//   GET    /orders/my          (cần token hoặc ?phone=...)
-//   GET    /orders/lookup      (công khai, ?q=...)
-//   GET    /orders/:id         (công khai – ai có mã đơn thì xem được)
-//   POST   /orders/:id/cancel  (cần token hoặc kiểm tra phone)
+// order.routes.js – đơn hàng phía khách (đã bảo vệ PII & phân quyền chủ sở hữu).
+//   POST   /orders             (optionalAuth – khách đăng nhập hoặc khách vãng lai)
+//   GET    /orders/next-code   (mã đơn dự kiến)
+//   GET    /orders/my          (bắt buộc requireAuth – chỉ trả đơn của req.user.id, bỏ phone/email)
+//   POST   /orders/lookup      (tra cứu khách vãng lai bằng { orderCode, phone }, rate-limit chặt, dữ liệu tối thiểu đã che PII)
+//   GET    /orders/:id         (bắt buộc requireAuth – chủ đơn hoặc nhân sự có orders.view, khác trả 404)
+//   POST   /orders/:id/cancel  (chủ đơn hoặc khách vãng lai khớp phone)
 import { Router } from 'express';
 import { requireAuth, optionalAuth } from '../middlewares/auth.js';
+import { orderLookupLimiter } from '../middlewares/rateLimit.js';
 import { asyncHandler } from '../utils/httpError.js';
 import {
   createOrder,
-  getOrderByPublicId,
+  getOrderForUser,
   listMyOrders,
-  lookupOrders,
+  lookupOrderPublic,
   cancelOrder,
   previewNextOrderCode,
 } from '../services/orderService.js';
@@ -30,24 +31,24 @@ router.get('/next-code', asyncHandler(async (req, res) => {
   res.json({ orderCode: await previewNextOrderCode() });
 }));
 
-/* ---- GET /orders/my ---- */
-// Cần token hoặc ?phone= để tra cứu
-router.get('/my', optionalAuth, asyncHandler(async (req, res) => {
-  const phone = typeof req.query.phone === 'string' ? req.query.phone.trim() : '';
-  const orders = await listMyOrders(req.user?.id ?? null, phone);
+/* ---- GET /orders/my (bắt buộc đăng nhập, bỏ hoàn toàn tham số phone/email) ---- */
+router.get('/my', requireAuth, asyncHandler(async (req, res) => {
+  const orders = await listMyOrders(req.user.id);
   res.json(orders);
 }));
 
-/* ---- GET /orders/lookup ---- */
-router.get('/lookup', asyncHandler(async (req, res) => {
-  const q = typeof req.query.q === 'string' ? req.query.q : '';
-  const orders = await lookupOrders(q);
-  res.json(orders);
+/* ---- POST /orders/lookup (tra cứu cho khách vãng lai: bắt buộc khớp cả orderCode + phone) ---- */
+router.post('/lookup', orderLookupLimiter, asyncHandler(async (req, res) => {
+  const order = await lookupOrderPublic({
+    orderCode: req.body?.orderCode,
+    phone: req.body?.phone,
+  });
+  res.json(order);
 }));
 
-/* ---- GET /orders/:id ---- */
-router.get('/:id', asyncHandler(async (req, res) => {
-  const order = await getOrderByPublicId(req.params.id);
+/* ---- GET /orders/:id (bắt buộc đăng nhập; chỉ chủ đơn hoặc nhân sự có orders.view; khác trả 404) ---- */
+router.get('/:id', requireAuth, asyncHandler(async (req, res) => {
+  const order = await getOrderForUser(req.params.id, req.user);
   res.json(order);
 }));
 
