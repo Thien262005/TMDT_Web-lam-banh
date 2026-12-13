@@ -1,6 +1,9 @@
-// tests/smoke.mjs – kiểm thử tự động các hàm trong services/ (chạy: node tests/smoke.mjs)
+// tests/smoke.mjs – kiểm thử tự động các hàm trong services/ ở chế độ mock (chạy: node tests/smoke.mjs)
 // Chỉ dùng module có sẵn của Node, tự giả lập localStorage và CustomEvent.
 import assert from 'node:assert/strict';
+
+// Bật tường minh chế độ mock (vì USE_MOCK mặc định là false để nối API thật)
+globalThis.__TBM_USE_MOCK__ = true;
 
 // Giả lập môi trường trình duyệt tối thiểu
 const storageData = {};

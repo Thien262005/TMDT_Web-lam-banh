@@ -1,7 +1,7 @@
 // config.js – cấu hình chung của frontend
 // Chuyển chế độ bằng query ?mock=1 (mock localStorage) hoặc ?mock=0 (API thật tại /api),
 // lưu lựa chọn vào localStorage khoá `tbm_mode`. Hỗ trợ chạy cả trong Node (tests/smoke.mjs).
-const DEFAULT_USE_MOCK = true;
+const DEFAULT_USE_MOCK = false;
 const MODE_STORAGE_KEY = 'tbm_mode';
 
 function resolveUseMock() {
