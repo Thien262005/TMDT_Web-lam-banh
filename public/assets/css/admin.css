@@ -261,6 +261,16 @@
   padding: var(--space-4); background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--radius-card); display: grid; gap: var(--space-2);
 }
+.kpi-card > .row {
+  flex-wrap: nowrap; align-items: flex-start; gap: var(--space-2); min-width: 0;
+}
+.kpi-card > .row > span:first-child {
+  min-width: 0; line-height: 1.3; overflow-wrap: break-word;
+}
+.kpi-card > .row .material-symbols-outlined { flex-shrink: 0; }
+@container (max-width: 11.5rem) {
+  .kpi-card > .row { font-size: 0.8125rem !important; }
+}
 .admin-content .card { box-shadow: none; }
 .kpi-value {
   font-family: var(--font-display); font-size: clamp(0.95rem, 8.5cqi, 1.55rem); font-weight: 800;

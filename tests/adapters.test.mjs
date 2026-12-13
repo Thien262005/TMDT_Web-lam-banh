@@ -18,6 +18,7 @@ const couponsSvc = await import('../public/assets/js/services/coupons.js');
 const cartSvc = await import('../public/assets/js/services/cart.js');
 const chatSvc = await import('../public/assets/js/services/chat.js');
 const settingsSvc = await import('../public/assets/js/services/settings.js');
+const validateUtil = await import('../public/assets/js/utils/validate.js');
 
 describe('M4 DTO Adapters (Backend -> Frontend)', () => {
   it('adaptOrderFromApi chuyển orderCode thành id hiển thị (#DH...), map items & customOptions.toppings, số tiền nguyên và ngày ISO', () => {
@@ -287,5 +288,18 @@ describe('Active banner selection on Home (LỖI #3)', () => {
     const active = settingsSvc.selectActiveBanners(raw, now);
     assert.deepEqual(active.map((b) => b.id), ['b1', 'b3', 'b4']);
     assert.ok(active[2].image && active[2].image.startsWith('/assets/images/'), 'Banner thiếu ảnh phải có ảnh dự phòng');
+  });
+});
+
+describe('Validation error message casing (LỖI #8)', () => {
+  it('validateNumberRange và validateRequired viết hoa chữ cái đầu câu khi nhãn viết thường', () => {
+    const errRange = validateUtil.validateNumberRange('150', 'giá trị', 1, 100);
+    assert.equal(errRange, 'Giá trị phải từ 1 đến 100.');
+
+    const errLen = validateUtil.validateRequired('a'.repeat(25), 'mã code', 20);
+    assert.equal(errLen, 'Mã code không được dài quá 20 ký tự.');
+
+    const errEmpty = validateUtil.validateRequired('', 'giá trị', 100);
+    assert.equal(errEmpty, 'Vui lòng nhập giá trị.');
   });
 });
