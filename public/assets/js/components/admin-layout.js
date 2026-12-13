@@ -1,6 +1,7 @@
 // admin-layout.js – layout quản trị dùng chung, guard phân quyền admin, sidebar thu gọn, dark/light mode
-import { SHOP_NAME } from '../config.js';
-import { getCurrentUser, logout } from '../services/auth.js';
+import { USE_MOCK, SHOP_NAME } from '../config.js';
+import { getCurrentUser, logout, bootstrapSession } from '../services/auth.js';
+import { tokenStore } from '../services/http.js';
 import {
   ADMIN_NAV,
   ADMIN_NAV_GROUPS,
@@ -213,6 +214,32 @@ export function initAdminLayout(pageTitle = 'Quản trị') {
       window.location.href = '/dang-nhap';
     });
   });
+
+  // Khi chạy API thật và có token: gọi GET /api/auth/me để đồng bộ quyền, trạng thái khoá và mustChangePassword
+  if (!USE_MOCK && tokenStore.get()) {
+    const prevRole = user.role;
+    const prevPerms = JSON.stringify(user.permissions || []);
+    const prevForce = Boolean(user.mustChangePassword);
+    bootstrapSession().then((fresh) => {
+      if (!fresh) {
+        const next = encodeURIComponent(window.location.pathname + window.location.search);
+        window.location.replace('/dang-nhap?next=' + next);
+        return;
+      }
+      if (!isStaffRole(fresh.role)) {
+        window.location.replace('/');
+        return;
+      }
+      if (fresh.mustChangePassword && currentPath !== '/admin/doi-mat-khau') {
+        window.location.replace('/admin/doi-mat-khau');
+        return;
+      }
+      const nextPerms = JSON.stringify(fresh.permissions || []);
+      if (fresh.role !== prevRole || nextPerms !== prevPerms || Boolean(fresh.mustChangePassword) !== prevForce) {
+        window.location.reload();
+      }
+    });
+  }
 
   return allowed ? user : null;
 }

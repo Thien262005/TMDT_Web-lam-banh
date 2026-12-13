@@ -1,7 +1,8 @@
 // layout.js – header, footer, menu mobile dùng chung cho mọi trang khách
-import { SHOP_NAME, HOTLINE, SHOP_EMAIL, SHOP_ADDRESS } from '../config.js';
+import { USE_MOCK, SHOP_NAME, HOTLINE, SHOP_EMAIL, SHOP_ADDRESS } from '../config.js';
 import { icon, escapeHtml, qs } from '../utils/dom.js';
-import { getCurrentUser, logout } from '../services/auth.js';
+import { getCurrentUser, logout, bootstrapSession } from '../services/auth.js';
+import { tokenStore } from '../services/http.js';
 import { isStaffRole, getDefaultAdminPath } from '../services/roles.js';
 import { getCartCount } from '../services/cart.js';
 import { initCustomerChat } from './chat-widget.js';
@@ -187,5 +188,18 @@ export function initLayout() {
   if (flashError) {
     sessionStorage.removeItem('tbm_flash_error');
     showToast(flashError, 'error');
+  }
+
+  // Khi chạy API thật và có token: làm mới phiên từ GET /api/auth/me để đồng bộ quyền / trạng thái khoá
+  if (!USE_MOCK && tokenStore.get()) {
+    const prevSnapshot = JSON.stringify(getCurrentUser());
+    bootstrapSession().then((fresh) => {
+      const nextSnapshot = JSON.stringify(fresh);
+      if (nextSnapshot !== prevSnapshot && headerEl) {
+        headerEl.innerHTML = headerHtml();
+        updateCartCount();
+        window.dispatchEvent(new CustomEvent('session:refreshed', { detail: fresh }));
+      }
+    });
   }
 }

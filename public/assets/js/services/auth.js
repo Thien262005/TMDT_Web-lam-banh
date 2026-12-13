@@ -26,6 +26,36 @@ export function getCurrentUser() {
   }
 }
 
+// Làm mới thông tin người dùng, quyền, trạng thái khoá, mustChangePassword từ GET /api/auth/me khi !USE_MOCK
+let _bootstrapPromise = null;
+export async function bootstrapSession({ force = false } = {}) {
+  if (USE_MOCK) return getCurrentUser();
+  const token = tokenStore.get();
+  if (!token) {
+    localStorage.removeItem(SESSION_KEY);
+    return null;
+  }
+  if (!force && _bootstrapPromise) return _bootstrapPromise;
+  _bootstrapPromise = (async () => {
+    try {
+      const user = await http.get('/auth/me', undefined, { silentAuth: true, silentForbidden: true, silentNetwork: true });
+      if (user && user.id) return saveSession(user);
+      return getCurrentUser();
+    } catch (error) {
+      if (error && (error.status === 401 || error.code === 'ACCOUNT_LOCKED')) {
+        tokenStore.clear();
+        localStorage.removeItem(SESSION_KEY);
+        sessionStorage.removeItem('tbm_impersonate_origin');
+        return null;
+      }
+      return getCurrentUser();
+    } finally {
+      _bootstrapPromise = null;
+    }
+  })();
+  return _bootstrapPromise;
+}
+
 export function isAdmin() {
   const user = getCurrentUser();
   return !!user && user.role !== 'customer';
