@@ -22,8 +22,7 @@ MySQL / MariaDB (database/)
    └── Pool chỉ đọc `ai_readonly` (chỉ SELECT trên 9 view báo cáo `v_*`)
 ```
 
-- **Chế độ dữ liệu:** Frontend mặc định kết nối **API thật (`USE_MOCK = false`, `API_URL = "/api"`)** chạy chung origin trên cổng `4000`.
-- **Chuyển nhanh chế độ Demo tĩnh (Mock `localStorage`):** thêm `?mock=1` vào URL (ví dụ `http://localhost:4000/?mock=1` hoặc `http://localhost:3000/?mock=1`); quay lại API thật bằng `?mock=0`. Lựa chọn được lưu vào `localStorage['tbm_mode']`.
+- **Chế độ dữ liệu:** Frontend kết nối trực tiếp **Backend Express + MySQL** (`API_URL = "/api"`) chạy chung origin trên cổng `4000` (không còn dữ liệu mock cục bộ trong `public/`).
 
 ---
 
@@ -36,8 +35,6 @@ MySQL / MariaDB (database/)
 ---
 
 ## 3. Hướng dẫn cài đặt & chạy dự án
-
-### Cách 1: Chạy Full-Stack (Frontend + Backend + MySQL) — Khuyến nghị
 
 #### Bước 1: Clone mã nguồn và khởi động MySQL / MariaDB
 ```bash
@@ -135,18 +132,6 @@ Khi thấy log `Tiệm Bánh Mây chạy tại http://localhost:4000`, kiểm tr
 
 ---
 
-### Cách 2: Chạy nhanh bản Demo tĩnh (Mock `localStorage`, không cần MySQL)
-Dùng khi chỉ muốn xem giao diện hoặc dự phòng lúc máy không bật được MySQL:
-```bash
-# Chạy ở thư mục gốc dự án
-node server.js
-# Mở trình duyệt: http://localhost:3000/?mock=1
-```
-- **Chuyển chế độ bất kỳ lúc nào:** thêm `?mock=1` để bật mock (`localStorage`), hoặc `?mock=0` để quay về API thật (`/api`).
-- **Đặt lại dữ liệu mock:** vào **Admin > Cài đặt > Khôi phục dữ liệu mẫu** (nút này tự ẩn khi đang ở chế độ API thật).
-
----
-
 ### Xử lý nhanh các lỗi thường gặp khi chạy
 - **`[CẤU HÌNH] Thiếu JWT_SECRET hoặc quá ngắn`:** chưa điền `JWT_SECRET` (>= 32 ký tự) trong `backend/.env`.
 - **`[DB] Không kết nối được MySQL (ECONNREFUSED)`:** MySQL/XAMPP chưa bật, hoặc sai `DB_PORT` / `DB_PASSWORD` trong `backend/.env`.
@@ -173,8 +158,7 @@ node server.js
 ## 5. Lệnh kiểm thử tự động
 
 ```bash
-# 1. Frontend mock smoke tests (19 bài test) & DTO adapters (3 bài test) — chạy ở thư mục gốc
-node tests/smoke.mjs
+# 1. Frontend DTO adapters (3 bài test) — chạy ở thư mục gốc
 node --test tests/adapters.test.mjs
 
 # 2. Backend integration, security, hardening & E2E tests — chạy trong thư mục backend/
@@ -210,12 +194,12 @@ node --test tests/order.unit.test.js   # 22 unit test thuần logic đơn hàng 
 ## 7. Cấu trúc thư mục
 
 ```
-server.js                     Server tĩnh FE cổng 3000 (gợi ý ?mock=1 khi không chạy backend)
+server.js                     Server tĩnh FE cổng 3000 (chỉ kiểm tra HTML/CSS tĩnh; chạy thật qua backend/)
 api-contract.md               Hợp đồng REST API chuẩn khớp code hiện tại
 public/                       Giao diện tĩnh (HTML/CSS/JS thuần, Express phục vụ trực tiếp)
   admin/                      Trang quản trị (noindex)
   assets/css/                 tokens.css, base.css, components.css, customer.css, admin.css
-  assets/js/                  config.js, services/ (adapter + _mock.js động), components/, pages/, utils/
+  assets/js/                  config.js, services/ (gọi REST API + DTO adapters), components/, pages/, utils/
 backend/                      REST API Node.js/Express 4
   src/config/                 env.js, db.js (pool + aiPool), prodGuards.js
   src/middlewares/            auth.js, rbac.js, rateLimit.js, upload.js, errorHandler.js
@@ -223,7 +207,7 @@ backend/                      REST API Node.js/Express 4
   src/services/               Nghiệp vụ + transaction + AI + RBAC + audit
   tests/                      api.test.js, security.test.js, hardening.test.js, e2e.flow.test.js, nguoi_d.test.js
 database/                     00_reset_dev.sql, 01_schema.sql, 02_seed.sql, 03_views.sql, 04_demo_history.sql, queries.sql
-tests/                        smoke.mjs (mock FE), adapters.test.mjs (DTO adapters)
+tests/                        adapters.test.mjs (unit test DTO adapters cho FE)
 ```
 
 ---

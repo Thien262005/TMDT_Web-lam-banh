@@ -42,7 +42,7 @@ node --test tests/order.unit.test.js  # 22 unit test thuần cho logic đơn hà
 
 Tạo `JWT_SECRET`: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`
 
-**Nối Frontend:** `public/assets/js/config.js` hiện mặc định `USE_MOCK = false` và `API_URL = '/api'`, mở trực tiếp qua Express (`http://localhost:4000`) là chạy API thật cùng origin không cần CORS. Chuyển nhanh sang bản mock tĩnh bằng `http://localhost:4000/?mock=1` (quay lại API thật bằng `?mock=0`).
+**Nối Frontend:** `public/assets/js/config.js` sử dụng `API_URL = '/api'`, mở trực tiếp qua Express (`http://localhost:4000`) là chạy API thật cùng origin không cần CORS (toàn bộ dữ liệu mock cục bộ đã được gỡ bỏ).
 
 Tài khoản thử (seed): `admin@bakery.vn / Admin@123`, `quanly@bakery.vn`, `nhanvien@bakery.vn`, `tho@bakery.vn` / `Staff@123`, `khach@bakery.vn / Khach@123`.
 
