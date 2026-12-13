@@ -120,6 +120,7 @@ export async function resetPassword(input, req) {
 
   const row = await findUserByEmail(email);
   if (!row) throw new HttpError(404, 'USER_NOT_FOUND', 'Không tìm thấy tài khoản.');
+  if (row.status === 'locked') throw new HttpError(403, 'ACCOUNT_LOCKED', 'Tài khoản đã bị khoá. Vui lòng liên hệ cửa hàng.');
 
   // Chặn dò mã: sai 5 lần thì huỷ mã hiện tại, phải xin mã mới
   const tries = wrongCodeAttempts.get(row.id);

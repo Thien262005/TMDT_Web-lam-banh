@@ -1,23 +1,24 @@
-# Backend – Tiệm Bánh Mây (phần Người B: Auth + Sản phẩm)
+# Backend – Tiệm Bánh Mây
 
-Node.js 18+ / Express 4 / MySQL 8 (`mysql2`), JWT + bcrypt, RBAC 12 quyền theo `api-contract.md`.
+Node.js 18+ / Express 4 / MySQL 8 & MariaDB 10.4+ (`mysql2`), JWT + bcrypt, RBAC 12 quyền theo `api-contract.md`.
 
-## 1. Phạm vi đã làm
+## 1. Phạm vi API đã tích hợp
 
 | Nhóm | Endpoint |
 |---|---|
 | Đăng ký / đăng nhập / JWT | `POST /api/auth/register`, `/login`, `/logout` · `GET/PATCH /api/auth/me` |
 | Mật khẩu | `POST /api/auth/change-password`, `/forgot-password`, `/reset-password` |
 | Sổ địa chỉ | `PUT /api/auth/addresses` |
-| Phân quyền | middleware `requireAuth`, `requirePermission`, `requireAnyPermission` (admin / nhân sự / khách) |
-| Danh mục & bộ lọc (công khai) | `GET /api/categories`, `/api/filters` |
+| Phân quyền RBAC | middleware `requireAuth`, `requirePermission`, `requireAnyPermission` (admin / nhân sự / khách) |
+| Vai trò & Nhân sự | `GET/POST/PUT/DELETE /api/admin/roles*`, `PATCH /api/admin/roles/:code/permissions`, `GET/POST /api/admin/staff`, `POST /api/admin/staff/:id/reset-password`, `PATCH .../role`, `.../toggle-lock` |
+| Nhật ký hoạt động | `GET /api/admin/audit-logs` (`audit.view`) |
+| Danh mục, bộ lọc & Bánh thiết kế | `GET /api/categories`, `/api/filters`, `/api/custom-cake/options` |
 | Sản phẩm (công khai) | `GET /api/products` (tìm kiếm, lọc, sắp xếp, phân trang), `/products/:slug`, `/products/:slug/related` |
 | Đánh giá | `GET/POST /api/products/:id/reviews` |
-| Quản trị sản phẩm | `GET/POST /api/admin/products`, `PUT/DELETE /api/admin/products/:id`, `PATCH .../:id/toggle` |
-| Quản trị danh mục | `GET/POST /api/admin/categories`, `PUT/DELETE .../:id`, `PATCH .../:id/toggle` |
-| Upload ảnh | `POST /api/admin/upload` (multipart, trường `file`) **và** ảnh base64 nằm trong JSON của sản phẩm/danh mục |
-
-Không thuộc phạm vi (người khác làm): đơn hàng, kho/điều chỉnh tồn, mã giảm giá, banner, cài đặt, thống kê, vai trò/nhân sự, nhật ký (xem), trợ lý AI.
+| Quản trị sản phẩm & danh mục | `CRUD /api/admin/products*`, `CRUD /api/admin/categories*`, `POST /api/admin/upload` |
+| Giỏ hàng & Tồn kho | `CRUD /api/cart*`, `POST /api/inventory/check-cart`, `GET /api/inventory/custom-capacity`, `GET /api/admin/inventory*`, `POST /api/admin/inventory/adjust` |
+| Đơn hàng, Khách hàng & Mã giảm giá | `POST /api/orders`, `GET /api/orders/my|lookup|:id|next-code`, `POST /api/orders/:id/cancel`, `GET/PATCH /api/admin/orders*`, `GET/PATCH /api/admin/customers*`, `GET /api/coupons/public`, `POST /api/coupons/validate`, `CRUD /api/admin/coupons*` |
+| Thống kê, Trợ lý AI & Cài đặt | `GET /api/admin/stats`, `GET /api/admin/statistics/*`, `POST /api/chat/customer`, `POST /api/chat/admin`, `GET /api/settings/public`, `/banners`, `/testimonials`, `POST /api/newsletter`, `GET/PUT /api/admin/settings`, `CRUD /api/admin/banners*` |
 
 ## 2. Chạy
 
@@ -32,7 +33,9 @@ cd backend
 npm install
 cp .env.example .env          # rồi điền DB_PASSWORD và JWT_SECRET (>= 32 ký tự)
 npm start                     # http://localhost:4000  (cũng phục vụ luôn giao diện trong ../public)
-npm test                      # 25 test tích hợp trên MySQL thật (tự dọn dữ liệu)
+npm test                      # 48 test tích hợp Auth/RBAC/Catalog/Audit trên DB sạch (01..03)
+npm run test:nguoi-d          # 15 test tích hợp Thống kê / AI / Cài đặt (hỗ trợ ai_readonly)
+node --test tests/order.unit.test.js  # 22 unit test thuần cho logic đơn hàng & giảm giá
 ```
 
 Tạo `JWT_SECRET`: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`

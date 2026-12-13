@@ -54,7 +54,8 @@ router.get('/:id', asyncHandler(async (req, res) => {
 /* ---- POST /orders/:id/cancel ---- */
 router.post('/:id/cancel', optionalAuth, asyncHandler(async (req, res) => {
   const reason = req.body?.reason || 'Khách hàng yêu cầu huỷ';
-  const order = await cancelOrder(req.params.id, req.user?.id ?? null, reason, req);
+  const phone = typeof req.body?.phone === 'string' ? req.body.phone : '';
+  const order = await cancelOrder(req.params.id, req.user?.id ?? null, reason, req, phone);
   res.json(order);
 }));
 

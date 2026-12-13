@@ -1,7 +1,7 @@
 // config.js – cấu hình chung của frontend
 // USE_MOCK = true : dùng dữ liệu giả lưu trong localStorage (không cần backend)
 // USE_MOCK = false: gọi API thật tại API_URL (thành viên làm BE chỉ cần đổi dòng này)
-export const USE_MOCK = false;
+export const USE_MOCK = true;
 export const API_URL = 'http://localhost:4000/api';
 
 export const SHOP_NAME = 'Tiệm Bánh Mây';

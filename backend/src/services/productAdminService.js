@@ -300,11 +300,13 @@ export async function saveProduct(data, rawId = null, actorId = null) {
     const { productId, removedImages } = await withTransaction(async (conn) => {
       let existing = null;
       if (id) {
-        // FOR UPDATE OF p: chỉ khoá dòng sản phẩm, không khoá danh mục/hương vị
+        // Khoá riêng dòng sản phẩm (tương thích cả MariaDB 10.4 và MySQL 8.0), rồi mới JOIN lấy slug
+        const locked = await queryOne('SELECT id FROM products WHERE id = ? FOR UPDATE', [id], conn);
+        if (!locked) throw notFound();
         const row = await queryOne(
           `SELECT p.*, c.slug AS category_slug, f.slug AS flavor_slug
            FROM products p INNER JOIN categories c ON c.id = p.category_id LEFT JOIN flavors f ON f.id = p.flavor_id
-           WHERE p.id = ? FOR UPDATE OF p`,
+           WHERE p.id = ?`,
           [id], conn,
         );
         if (!row) throw notFound();
