@@ -8,8 +8,9 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "node --test --test-concurrency=1 tests/api.test.js tests/security.test.js",
-    "test:nguoi-d": "node --test --test-concurrency=1 tests/nguoi_d.test.js"
+    "test": "node --test --test-concurrency=1 tests/api.test.js tests/security.test.js tests/hardening.test.js tests/e2e.flow.test.js",
+    "test:nguoi-d": "node --test --test-concurrency=1 tests/nguoi_d.test.js",
+    "test:e2e": "node --test tests/e2e.flow.test.js"
   },
   "engines": {
     "node": ">=18"
