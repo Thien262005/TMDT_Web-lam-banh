@@ -12,7 +12,8 @@ const poolConfig = {
    charset: 'utf8mb4',
 
   // Chỉ dùng cho môi trường phát triển local với MySQL Docker.
-  allowPublicKeyRetrieval: true,
+  allowPublicKeyRetrieval: !env.db.ssl,
+  ...(env.db.ssl ? { ssl: { minVersion: 'TLSv1.2', rejectUnauthorized: true } } : {}),
 
   waitForConnections: true,
   connectionLimit: 10,

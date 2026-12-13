@@ -359,3 +359,42 @@ describe('M15 – Dynamic SEO /robots.txt & /sitemap.xml from SITE_URL', () => {
     }
   });
 });
+
+describe('M17 – Production guards, /health, Helmet CSP & cache headers', () => {
+  it('GET /health trả 200 ok và Helmet bật CSP cho phép Google Fonts + ảnh VietQR', async () => {
+    const res = await fetch(baseUrl + '/health');
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.ok, true);
+
+    const csp = res.headers.get('content-security-policy') || '';
+    assert.ok(csp.includes('https://fonts.googleapis.com'), 'CSP phải cho phép Google Fonts CSS');
+    assert.ok(csp.includes('https://fonts.gstatic.com'), 'CSP phải cho phép Google Fonts font files');
+    assert.ok(csp.includes('https://img.vietqr.io'), 'CSP phải cho phép ảnh VietQR');
+  });
+
+  it('checkProductionEnv chặn JWT yếu, PAYMENT_SANDBOX=true, EXPOSE_RESET_CODE=true khi NODE_ENV=production', async () => {
+    const { checkProductionEnv, checkSeedPasswordsInDb } = await import('../src/config/prodGuards.js');
+
+    const bad = checkProductionEnv({
+      NODE_ENV: 'production',
+      JWT_SECRET: 'secret_change_me_12345678901234567890',
+      PAYMENT_SANDBOX: 'true',
+      EXPOSE_RESET_CODE: 'true',
+    });
+    assert.equal(bad.ok, false);
+    assert.ok(bad.errors.length >= 3);
+
+    const good = checkProductionEnv({
+      NODE_ENV: 'production',
+      JWT_SECRET: '9f8e7d6c5b4a39281716f5e4d3c2b1a09876543210fedcba9876543210abcdef',
+      PAYMENT_SANDBOX: 'false',
+      EXPOSE_RESET_CODE: 'false',
+    });
+    assert.equal(good.ok, true);
+
+    // DB seed hiện đang dùng mật khẩu mẫu -> checkSeedPasswordsInDb phải phát hiện được
+    const weakAccounts = await checkSeedPasswordsInDb(pool);
+    assert.ok(weakAccounts.some((x) => x.includes('admin@bakery.vn')), 'Phải phát hiện admin@bakery.vn dùng mật khẩu seed');
+  });
+});

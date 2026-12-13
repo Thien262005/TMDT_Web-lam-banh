@@ -15,7 +15,7 @@ import { pool } from '../config/db.js';
 import { HttpError } from './httpError.js';
 
 export const UPLOAD_URL_PREFIX = '/uploads/';
-const UPLOAD_DIR = path.join(env.publicDir, 'uploads');
+const UPLOAD_DIR = env.uploadDir;
 const UPLOAD_NAME_RE = /^[a-f0-9]{32}\.(jpg|png|webp)$/;
 const MAX_URL_LENGTH = 500;
 

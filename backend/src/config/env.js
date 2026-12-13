@@ -29,12 +29,17 @@ if (!jwtSecret || jwtSecret.length < 32) {
   process.exit(1);
 }
 
+const publicDir = path.resolve(rootDir, process.env.PUBLIC_DIR || '../public');
+const uploadDir = process.env.UPLOAD_DIR
+  ? path.resolve(rootDir, process.env.UPLOAD_DIR)
+  : path.join(publicDir, 'uploads');
+
 export const env = {
   nodeEnv,
   isProduction,
   port: toInt(process.env.PORT, 4000),
   siteUrl: (process.env.SITE_URL || `http://localhost:${toInt(process.env.PORT, 4000)}`).trim().replace(/\/+$/, ''),
-  trustProxy: toBool(process.env.TRUST_PROXY, false),
+  trustProxy: toBool(process.env.TRUST_PROXY, isProduction),
 
   db: {
     host: process.env.DB_HOST || '127.0.0.1',
@@ -42,6 +47,7 @@ export const env = {
     user: process.env.DB_USER || 'root',
     password: process.env.DB_PASSWORD || '',
     database: process.env.DB_NAME || 'tiem_banh_may',
+    ssl: toBool(process.env.DB_SSL, false),
   },
 
   aiDb: {
@@ -66,7 +72,8 @@ export const env = {
     .map((s) => s.trim())
     .filter(Boolean),
 
-  publicDir: path.resolve(rootDir, process.env.PUBLIC_DIR || '../public'),
+  publicDir,
+  uploadDir,
   uploadMaxBytes: Math.max(1, toInt(process.env.UPLOAD_MAX_MB, 2)) * 1024 * 1024,
 
   // Chỉ cho phép trả mã OTP trong response khi KHÔNG phải production

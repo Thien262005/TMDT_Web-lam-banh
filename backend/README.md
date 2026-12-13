@@ -78,6 +78,7 @@ Tài khoản thử (seed): `admin@bakery.vn / Admin@123`, `quanly@bakery.vn`, `n
 3. FE `forgot-password.js` luôn hiển thị `(Mã mô phỏng: ${res.demoCode})` – khi `demoCode` không có (production) sẽ hiện chữ `undefined`; nên sửa FE để ẩn dòng đó.
 4. Thông tin `forgot-password` trả `404 USER_NOT_FOUND` theo đúng contract (cho phép dò email đã đăng ký); đổi sang luôn trả `ok` nếu muốn chặt hơn.
 5. In-memory: bộ đếm sai OTP mất khi restart; rate-limit tính theo từng tiến trình (chạy nhiều instance cần store chung như Redis).
+6. **Lưu trữ ảnh upload trên production:** mặc định ảnh tải lên lưu vào `UPLOAD_DIR` (hoặc `PUBLIC_DIR/uploads`) trên ổ đĩa cục bộ của máy chủ. Trên các nền tảng PaaS dùng ổ đĩa tạm (như Render Free), **ảnh upload sẽ bị mất sau mỗi lần deploy lại hoặc restart container** — khi triển khai thật cần gắn Persistent Disk trỏ `UPLOAD_DIR` vào đó, hoặc chuyển sang dịch vụ lưu trữ đối tượng (Cloudinary / S3 / R2).
 
 ## 6. Ghi chú về `database/01_schema.sql`
 

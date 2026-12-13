@@ -11,11 +11,25 @@ import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js';
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
-  if (env.trustProxy) app.set('trust proxy', 1);
+  if (env.trustProxy || env.isProduction) app.set('trust proxy', 1);
 
-  // CSP tắt vì giao diện dùng font/ảnh từ CDN và module ES inline; các header bảo vệ khác của helmet vẫn bật.
+  // Helmet bật CSP an toàn: cho phép Google Fonts, ảnh nội bộ, data:/blob: và VietQR (img.vietqr.io).
   // crossOriginResourcePolicy: cho phép FE ở origin khác (vd :3000) hiển thị ảnh /uploads.
-  app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+  app.use(helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+        fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+        imgSrc: ["'self'", 'data:', 'blob:', 'https://img.vietqr.io', 'https:'],
+        connectSrc: ["'self'"],
+        objectSrc: ["'none'"],
+        frameAncestors: ["'none'"],
+      },
+    },
+  }));
   app.use(cors({
     origin(origin, cb) {
       // Không có Origin (cùng origin, curl, Postman) hoặc nằm trong danh sách cho phép
@@ -36,14 +50,29 @@ export function createApp() {
     },
   }));
 
+  app.get('/health', (_req, res) => {
+    res.json({ ok: true, env: env.nodeEnv, time: new Date().toISOString() });
+  });
+
   app.use('/api', routes);
   app.use('/api', notFoundHandler);
 
   // ----- SEO động: /robots.txt và /sitemap.xml theo SITE_URL (đăng ký trước express.static) -----
   app.use(seoRoutes);
 
-  // ----- Phục vụ giao diện tĩnh (public/) và URL động như README mục 3 -----
-  app.use(express.static(env.publicDir, { extensions: ['html'], index: 'index.html' }));
+  // ----- Phục vụ thư mục upload riêng (UPLOAD_DIR) và giao diện tĩnh (public/) -----
+  app.use('/uploads', express.static(env.uploadDir, { maxAge: '7d' }));
+  app.use(express.static(env.publicDir, {
+    extensions: ['html'],
+    index: 'index.html',
+    setHeaders(res, filePath) {
+      if (filePath.endsWith('.html')) {
+        res.setHeader('Cache-Control', 'no-cache');
+      } else if (/\.(css|js|png|jpe?g|webp|ico|woff2?)$/i.test(filePath)) {
+        res.setHeader('Cache-Control', env.isProduction ? 'public, max-age=86400' : 'public, max-age=300');
+      }
+    },
+  }));
   const dynamicPages = /^\/(banh-kem|san-pham|don-hang|dat-hang-thanh-cong|admin\/don-hang|admin\/khach-hang)\/[^/]+\/?$/;
   app.get(dynamicPages, (req, res, next) => {
     const base = req.path.split('/').filter(Boolean).slice(0, req.path.startsWith('/admin') ? 2 : 1).join('/');
