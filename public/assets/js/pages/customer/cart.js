@@ -5,6 +5,7 @@ import { showToast } from '../../components/toast.js';
 import {
   getCartItems,
   isCartItemSelected,
+  isCartItemTracked,
   setCartQuantity,
   setCartItemSelected,
   setAllCartItemsSelected,
@@ -14,6 +15,7 @@ import {
   calculateCartTotals,
   getCartItemMaxStock,
   reconcileCartWithStock,
+  syncCartStockWithServer,
 } from '../../services/cart.js';
 import { listPublicCoupons, validateCoupon } from '../../services/coupons.js';
 import { getPublicSettings } from '../../services/settings.js';
@@ -28,6 +30,43 @@ let publicCoupons = [];
 let activeCoupon = null;
 let couponError = '';
 let stockNotices = [];
+let stockSyncTimer = null;
+let stockSyncInFlight = false;
+
+function scheduleStockSync() {
+  if (stockSyncTimer) clearTimeout(stockSyncTimer);
+  stockSyncTimer = setTimeout(async () => {
+    stockSyncTimer = null;
+    await runStockSync({ silentOk: true });
+  }, 280);
+}
+
+async function runStockSync({ silentOk = false } = {}) {
+  if (stockSyncInFlight) return null;
+  stockSyncInFlight = true;
+  try {
+    const res = await syncCartStockWithServer();
+    if (!res.checked) {
+      if (!silentOk) {
+        showToast('Không thể kết nối kiểm tra tồn kho. Vui lòng thử lại sau ít phút.', 'error');
+      }
+      return res;
+    }
+    if (res.adjustments.length) {
+      stockNotices = res.adjustments;
+      showToast(res.adjustments[0], 'error');
+      render();
+    } else if (!silentOk) {
+      render();
+    } else {
+      // Vẫn cập nhật lại trạng thái nút + và nhãn tồn nếu tồn kho thay đổi nhẹ ở server
+      render();
+    }
+    return res;
+  } finally {
+    stockSyncInFlight = false;
+  }
+}
 
 function renderCustomDetails(item) {
   if (!item.customDetails) {
@@ -90,14 +129,15 @@ function render() {
 
   const itemsHtml = items.map((item) => {
     const href = item.type === 'custom' ? '/thiet-ke-banh' : '/san-pham/' + encodeURIComponent(item.slug);
+    const tracked = isCartItemTracked(item);
     const maxStock = getCartItemMaxStock(item);
-    const isOut = outOfStockSet.has(item.key);
+    const isOut = outOfStockSet.has(item.key) || (tracked && maxStock <= 0);
     const isChecked = !isOut && isCartItemSelected(item);
-    const atMax = !isOut && maxStock < 99 && item.quantity >= maxStock;
+    const atMax = !isOut && tracked && item.quantity >= maxStock;
     const stockNote = isOut
       ? '<div style="margin-top:.375rem"><span class="badge badge-red">Hết hàng – vui lòng xoá</span></div>'
-      : maxStock < 99
-        ? `<div class="muted" style="font-size:.75rem;margin-top:.25rem">Tồn kho hiện có: ${maxStock}</div>`
+      : tracked
+        ? `<div class="muted" style="font-size:.75rem;margin-top:.25rem">Chỉ còn ${maxStock} sản phẩm</div>`
         : '';
     return `
       <article class="cart-item ${isChecked ? 'is-selected' : 'is-unselected'}" data-key="${escapeHtml(item.key)}">
@@ -195,7 +235,7 @@ function render() {
 
         ${selectedItems.length === 0
           ? `<button type="button" class="btn btn-secondary btn-lg btn-block" disabled aria-disabled="true">${icon(selectableItems.length === 0 ? 'production_quantity_limits' : 'check_box_outline_blank')}${selectableItems.length === 0 ? 'Xoá sản phẩm hết hàng để tiếp tục' : 'Chọn sản phẩm để thanh toán'}</button>`
-          : `<a href="/thanh-toan" class="btn btn-berry btn-lg btn-block">${icon('shopping_bag')}Tiến hành thanh toán (${selectedItems.length})</a>`}
+          : `<a href="/thanh-toan" id="proceed-checkout-btn" class="btn btn-berry btn-lg btn-block">${icon('shopping_bag')}Tiến hành thanh toán (${selectedItems.length})</a>`}
         <a href="/banh-kem" class="btn btn-ghost btn-block">${icon('arrow_back')}Tiếp tục chọn bánh</a>
       </aside>
     </div>`;
@@ -249,14 +289,16 @@ function bindEvents(outOfStockKeys = []) {
     if (inc) {
       const item = getCartItems().find((i) => i.key === inc.dataset.inc);
       if (item) {
+        const tracked = isCartItemTracked(item);
         const maxStock = getCartItemMaxStock(item);
-        if (item.quantity >= maxStock) {
-          showToast(`Chỉ còn tối đa ${maxStock} sản phẩm trong kho.`, 'error');
+        if (tracked && item.quantity >= maxStock) {
+          showToast(`Chỉ còn ${maxStock} sản phẩm trong kho.`, 'error');
           return;
         }
         stockNotices = [];
         setCartQuantity(item.key, item.quantity + 1);
         render();
+        scheduleStockSync();
       }
       return;
     }
@@ -267,7 +309,38 @@ function bindEvents(outOfStockKeys = []) {
         stockNotices = [];
         setCartQuantity(item.key, item.quantity - 1);
         render();
+        scheduleStockSync();
       }
+      return;
+    }
+    const checkoutBtn = event.target.closest('#proceed-checkout-btn');
+    if (checkoutBtn) {
+      event.preventDefault();
+      if (stockSyncTimer) {
+        clearTimeout(stockSyncTimer);
+        stockSyncTimer = null;
+      }
+      checkoutBtn.setAttribute('aria-disabled', 'true');
+      const res = await syncCartStockWithServer();
+      checkoutBtn.removeAttribute('aria-disabled');
+      if (!res.checked) {
+        showToast('Không thể kiểm tra tồn kho do lỗi mạng. Vui lòng thử lại.', 'error');
+        return;
+      }
+      if (res.adjustments.length) {
+        stockNotices = res.adjustments;
+        showToast(res.adjustments[0], 'error');
+        render();
+        return;
+      }
+      const outSet = new Set(res.outOfStockKeys);
+      const stillSelected = res.items.filter((i) => !outSet.has(i.key) && isCartItemSelected(i));
+      if (!stillSelected.length) {
+        showToast('Sản phẩm bạn chọn hiện không còn hàng. Vui lòng kiểm tra lại giỏ.', 'error');
+        render();
+        return;
+      }
+      window.location.href = '/thanh-toan';
       return;
     }
     const rem = event.target.closest('[data-remove]');
@@ -311,9 +384,20 @@ function bindEvents(outOfStockKeys = []) {
 }
 
 (async function start() {
-  const [pubSettings, coupons] = await Promise.all([getPublicSettings(), listPublicCoupons()]);
+  const [pubSettings, coupons, stockRes] = await Promise.all([
+    getPublicSettings(),
+    listPublicCoupons(),
+    syncCartStockWithServer(),
+  ]);
   if (pubSettings && pubSettings.shipping) shipping = pubSettings.shipping;
   publicCoupons = coupons;
+
+  if (stockRes && !stockRes.checked && getCartItems().length) {
+    showToast('Chưa thể kiểm tra tồn kho trực tuyến, vui lòng kiểm tra lại trước khi đặt hàng.', 'error');
+  } else if (stockRes && stockRes.adjustments.length) {
+    stockNotices = stockRes.adjustments;
+    showToast(stockRes.adjustments[0], 'error');
+  }
 
   const savedCode = getSavedCouponCode();
   const { items, outOfStockKeys } = reconcileCartWithStock();

@@ -5,15 +5,13 @@ import {
   getCustomerChatSession,
   deleteCustomerChatSession,
   formatChatText,
+  getCustomerChatKeys,
+  clearLegacyAndUserChatCache,
 } from '../services/chat.js';
 import { getCurrentUser } from '../services/auth.js';
 import { escapeHtml, icon, qs } from '../utils/dom.js';
 import { formatVND, formatDateTime } from '../utils/format.js';
 import { readStorage, writeStorage } from '../utils/storage.js';
-
-const HISTORY_KEY = 'tbm_customer_chat';
-const SESSION_ID_KEY = 'tbm_customer_chat_sid';
-const GUEST_SESSIONS_KEY = 'tbm_customer_chat_sessions';
 
 const QUICK_QUESTIONS = [
   'Gợi ý bánh sinh nhật dưới 500k',
@@ -33,12 +31,12 @@ function isLoggedIn() {
   return Boolean(getCurrentUser());
 }
 
-function saveGuestSession(sid, messages) {
+function saveGuestSession(guestSessionsKey, sid, messages) {
   if (!sid || !Array.isArray(messages) || messages.length <= 1) return;
   const userMsg = messages.find((m) => m.role === 'user');
   const title = String(userMsg?.text || 'Cuộc trò chuyện').trim().slice(0, 68);
   const now = new Date().toISOString();
-  const list = readStorage(GUEST_SESSIONS_KEY, []);
+  const list = readStorage(guestSessionsKey, []);
   const next = list.filter((s) => s.id !== sid);
   next.unshift({
     id: sid,
@@ -47,14 +45,17 @@ function saveGuestSession(sid, messages) {
     updatedAt: now,
     messages: messages.slice(-24),
   });
-  writeStorage(GUEST_SESSIONS_KEY, next.slice(0, 15));
+  writeStorage(guestSessionsKey, next.slice(0, 15));
 }
 
 export function initCustomerChat() {
   if (qs('#customer-chat-root')) return;
-  let history = readStorage(HISTORY_KEY, [WELCOME_MSG]);
+  clearLegacyAndUserChatCache(null);
+
+  let keys = getCustomerChatKeys(getCurrentUser());
+  let history = readStorage(keys.historyKey, [WELCOME_MSG]);
   if (!Array.isArray(history) || history.length === 0) history = [WELCOME_MSG];
-  let activeSessionId = readStorage(SESSION_ID_KEY, null);
+  let activeSessionId = readStorage(keys.sessionIdKey, null);
   let historyDrawerOpen = false;
 
   const container = document.createElement('div');
@@ -114,11 +115,24 @@ export function initCustomerChat() {
   const historyDrawer = qs('#chat-history-drawer', container);
   const historyListEl = qs('#chat-history-list', container);
 
+  function syncScopeWithUser({ forceReload = false } = {}) {
+    const nextKeys = getCustomerChatKeys(getCurrentUser());
+    if (!forceReload && nextKeys.scope === keys.scope) return false;
+    keys = nextKeys;
+    const loaded = readStorage(keys.historyKey, [WELCOME_MSG]);
+    history = Array.isArray(loaded) && loaded.length > 0 ? loaded : [WELCOME_MSG];
+    activeSessionId = readStorage(keys.sessionIdKey, null);
+    setHistoryDrawer(false);
+    renderMessages(false);
+    return true;
+  }
+
   function persistLocal() {
-    writeStorage(HISTORY_KEY, history.slice(-24));
-    writeStorage(SESSION_ID_KEY, activeSessionId);
+    keys = getCustomerChatKeys(getCurrentUser());
+    writeStorage(keys.historyKey, history.slice(-24));
+    writeStorage(keys.sessionIdKey, activeSessionId);
     if (!isLoggedIn() && activeSessionId) {
-      saveGuestSession(activeSessionId, history);
+      saveGuestSession(keys.guestSessionsKey, activeSessionId, history);
     }
   }
 
@@ -177,7 +191,7 @@ export function initCustomerChat() {
         sessions = [];
       }
     } else {
-      sessions = readStorage(GUEST_SESSIONS_KEY, []);
+      sessions = readStorage(keys.guestSessionsKey, []);
     }
 
     if (sessions.length === 0) {
@@ -231,7 +245,7 @@ export function initCustomerChat() {
         return;
       }
     }
-    const localList = readStorage(GUEST_SESSIONS_KEY, []);
+    const localList = readStorage(keys.guestSessionsKey, []);
     const found = localList.find((s) => s.id === sid);
     if (found && Array.isArray(found.messages) && found.messages.length > 0) {
       history = found.messages;
@@ -251,8 +265,8 @@ export function initCustomerChat() {
         return;
       }
     } else {
-      const localList = readStorage(GUEST_SESSIONS_KEY, []).filter((s) => s.id !== sid);
-      writeStorage(GUEST_SESSIONS_KEY, localList);
+      const localList = readStorage(keys.guestSessionsKey, []).filter((s) => s.id !== sid);
+      writeStorage(keys.guestSessionsKey, localList);
     }
     if (activeSessionId === sid) {
       history = [WELCOME_MSG];
@@ -266,7 +280,9 @@ export function initCustomerChat() {
   function togglePanel(open) {
     panel.hidden = !open;
     fab.setAttribute('aria-expanded', String(open));
+    fab.classList.remove('is-scroll-hidden');
     if (open) {
+      syncScopeWithUser();
       renderMessages();
       inputEl.focus();
     } else {
@@ -344,4 +360,30 @@ export function initCustomerChat() {
       else togglePanel(false);
     }
   });
+
+  window.addEventListener('auth:changed', () => {
+    syncScopeWithUser({ forceReload: true });
+  });
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'tbm_session') syncScopeWithUser({ forceReload: true });
+  });
+
+  // Trên mobile: ẩn nút nổi khi cuộn xuống để không che nội dung, hiện lại khi cuộn lên hoặc về đầu trang
+  let lastScrollY = window.scrollY || 0;
+  window.addEventListener('scroll', () => {
+    const y = window.scrollY || 0;
+    const isMobile = window.innerWidth < 768;
+    if (!isMobile || !panel.hidden || y < 80) {
+      fab.classList.remove('is-scroll-hidden');
+      lastScrollY = y;
+      return;
+    }
+    const delta = y - lastScrollY;
+    if (delta > 12 && y > 140) {
+      fab.classList.add('is-scroll-hidden');
+    } else if (delta < -8) {
+      fab.classList.remove('is-scroll-hidden');
+    }
+    lastScrollY = y;
+  }, { passive: true });
 }

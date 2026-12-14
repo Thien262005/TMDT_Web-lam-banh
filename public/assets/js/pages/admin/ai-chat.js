@@ -8,14 +8,13 @@ import {
   getAdminChatSession,
   deleteAdminChatSession,
   formatChatText,
+  getAdminChatKeys,
+  clearLegacyAndUserChatCache,
 } from '../../services/chat.js';
 import { hasPermission } from '../../services/roles.js';
 import { escapeHtml, icon, qs } from '../../utils/dom.js';
 import { formatDateTime } from '../../utils/format.js';
 import { readStorage, writeStorage } from '../../utils/storage.js';
-
-const STORAGE_KEY = 'tbm_admin_chat';
-const SESSION_ID_KEY = 'tbm_admin_chat_sid';
 
 const SUGGESTIONS = [
   { text: 'Sản phẩm nào sắp hết hàng?', perm: 'inventory.view' },
@@ -34,9 +33,11 @@ const WELCOME = {
 
 const admin = initAdminLayout('Trợ lý AI');
 if (admin) {
-  let history = readStorage(STORAGE_KEY, [WELCOME]);
+  clearLegacyAndUserChatCache(null);
+  let adminKeys = getAdminChatKeys(admin);
+  let history = readStorage(adminKeys.historyKey, [WELCOME]);
   if (!Array.isArray(history) || history.length === 0) history = [WELCOME];
-  let activeSessionId = readStorage(SESSION_ID_KEY, null);
+  let activeSessionId = readStorage(adminKeys.sessionIdKey, null);
   let drawerOpen = false;
 
   const logEl = qs('#admin-chat-log');
@@ -51,8 +52,8 @@ if (admin) {
   ).join('');
 
   function persistLocal() {
-    writeStorage(STORAGE_KEY, history.slice(-20));
-    writeStorage(SESSION_ID_KEY, activeSessionId);
+    writeStorage(adminKeys.historyKey, history.slice(-20));
+    writeStorage(adminKeys.sessionIdKey, activeSessionId);
   }
 
   function render(typing = false) {
@@ -230,5 +231,14 @@ if (admin) {
   });
 
   qs('#admin-theme-btn').addEventListener('click', () => setTimeout(() => render(false), 20));
+  window.addEventListener('auth:changed', (e) => {
+    const nextUser = e?.detail?.user || null;
+    adminKeys = getAdminChatKeys(nextUser);
+    const loaded = readStorage(adminKeys.historyKey, [WELCOME]);
+    history = Array.isArray(loaded) && loaded.length > 0 ? loaded : [WELCOME];
+    activeSessionId = readStorage(adminKeys.sessionIdKey, null);
+    setDrawer(false);
+    render(false);
+  });
   render(false);
 }

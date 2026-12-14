@@ -15,6 +15,10 @@ globalThis.window = { dispatchEvent() {} };
 
 const ordersSvc = await import('../public/assets/js/services/orders.js');
 const couponsSvc = await import('../public/assets/js/services/coupons.js');
+const cartSvc = await import('../public/assets/js/services/cart.js');
+const chatSvc = await import('../public/assets/js/services/chat.js');
+const settingsSvc = await import('../public/assets/js/services/settings.js');
+const validateUtil = await import('../public/assets/js/utils/validate.js');
 
 describe('M4 DTO Adapters (Backend -> Frontend)', () => {
   it('adaptOrderFromApi chuyển orderCode thành id hiển thị (#DH...), map items & customOptions.toppings, số tiền nguyên và ngày ISO', () => {
@@ -152,5 +156,150 @@ describe('M4 DTO Adapters (Backend -> Frontend)', () => {
     assert.equal(adapted.minOrder, 200000);
     assert.equal(adapted.usageLimit, 100);
     assert.equal(adapted.isActive, true);
+  });
+});
+
+describe('Cart stock enforcement (LỖI #1)', () => {
+  it('reconcileCartWithStock tự hạ số lượng vượt tồn, chặn chọn món hết hàng, không giới hạn bánh làm theo đơn', async () => {
+    localStorage.clear();
+    if (typeof cartSvc.clearCartStockSnapshot === 'function') cartSvc.clearCartStockSnapshot();
+    cartSvc.saveCartItems([
+      {
+        key: 'p9|s250|',
+        type: 'product',
+        productId: 'p9',
+        sizeId: 's250',
+        name: 'Brioche sữa tươi',
+        unitPrice: 85000,
+        quantity: 4,
+        selected: true,
+      },
+      {
+        key: 'p5|s16|',
+        type: 'product',
+        productId: 'p5',
+        sizeId: 's16',
+        name: 'Mousse xoài mặt gương',
+        unitPrice: 410000,
+        quantity: 1,
+        selected: true,
+      },
+      {
+        key: 'custom|1',
+        type: 'custom',
+        productId: 'custom',
+        name: 'Bánh thiết kế riêng',
+        unitPrice: 520000,
+        quantity: 2,
+        selected: true,
+      },
+    ]);
+
+    assert.equal(typeof cartSvc.syncCartStockWithServer, 'function', 'Thiếu export syncCartStockWithServer');
+    const mockServer = async () => ({
+      ok: false,
+      shortages: [
+        { productId: 'p9', sizeId: 's250', available: 3, requested: 4, keys: ['p9|s250|'] },
+        { productId: 'p5', sizeId: 's16', available: 0, requested: 1, keys: ['p5|s16|'] },
+      ],
+      variants: [
+        { productId: 'p9', sizeId: 's250', available: 3, requested: 4, trackStock: true, keys: ['p9|s250|'] },
+        { productId: 'p5', sizeId: 's16', available: 0, requested: 1, trackStock: true, keys: ['p5|s16|'] },
+      ],
+    });
+
+    const res = await cartSvc.syncCartStockWithServer(mockServer);
+    assert.equal(res.checked, true);
+    assert.equal(res.error, null);
+    assert.ok(res.adjustments.length >= 2, 'Phải có thông báo điều chỉnh cho món vượt tồn và hết hàng');
+    assert.deepEqual(res.outOfStockKeys, ['p5|s16|']);
+
+    const brioche = res.items.find((i) => i.key === 'p9|s250|');
+    const mousse = res.items.find((i) => i.key === 'p5|s16|');
+    const custom = res.items.find((i) => i.key === 'custom|1');
+    assert.equal(brioche.quantity, 3, 'Số lượng vượt tồn phải tự hạ về mức tối đa 3');
+    assert.equal(cartSvc.getCartItemMaxStock(brioche), 3, 'getCartItemMaxStock phải trả 3 theo tồn thực');
+    assert.equal(mousse.selected, false, 'Món hết hàng phải bị bỏ chọn thanh toán');
+    assert.equal(cartSvc.getCartItemMaxStock(mousse), 0);
+    assert.equal(custom.quantity, 2, 'Bánh thiết kế riêng không bị giới hạn tồn');
+    assert.equal(cartSvc.getCartItemMaxStock(custom), 99);
+  });
+
+  it('syncCartStockWithServer xử lý lỗi mạng thân thiện, không làm mất giỏ hàng', async () => {
+    localStorage.clear();
+    cartSvc.saveCartItems([
+      { key: 'p9|s250|', type: 'product', productId: 'p9', sizeId: 's250', name: 'Brioche', unitPrice: 85000, quantity: 2, selected: true },
+    ]);
+    const failingServer = async () => { throw new Error('Mất kết nối máy chủ'); };
+    const res = await cartSvc.syncCartStockWithServer(failingServer);
+    assert.equal(res.checked, false);
+    assert.ok(res.error);
+    assert.equal(cartSvc.getCartItems().length, 1);
+  });
+});
+
+describe('Chat cache scoping per user (LỖI #2)', () => {
+  it('tách riêng khóa localStorage cho khách A, khách B, khách vãng lai và admin; không rò rỉ sau khi dọn cache', () => {
+    assert.equal(typeof chatSvc.getCustomerChatKeys, 'function', 'Thiếu export getCustomerChatKeys');
+    assert.equal(typeof chatSvc.getAdminChatKeys, 'function', 'Thiếu export getAdminChatKeys');
+    assert.equal(typeof chatSvc.clearLegacyAndUserChatCache, 'function', 'Thiếu export clearLegacyAndUserChatCache');
+
+    const keysA = chatSvc.getCustomerChatKeys({ id: 'u5' });
+    const keysB = chatSvc.getCustomerChatKeys({ id: 'u18' });
+    const keysGuest = chatSvc.getCustomerChatKeys(null);
+
+    assert.notEqual(keysA.historyKey, keysB.historyKey);
+    assert.notEqual(keysA.sessionIdKey, keysB.sessionIdKey);
+    assert.notEqual(keysA.historyKey, keysGuest.historyKey);
+    assert.ok(keysGuest.historyKey.endsWith(':guest'));
+
+    const adminKeys1 = chatSvc.getAdminChatKeys({ id: 'u1' });
+    const adminKeys2 = chatSvc.getAdminChatKeys({ id: 'u2' });
+    assert.notEqual(adminKeys1.historyKey, adminKeys2.historyKey);
+    assert.notEqual(adminKeys1.sessionIdKey, adminKeys2.sessionIdKey);
+
+    localStorage.clear();
+    localStorage.setItem('tbm_customer_chat', '["legacy"]');
+    localStorage.setItem('tbm_admin_chat', '["legacy_admin"]');
+    localStorage.setItem(keysA.historyKey, '["tin nhan cua A"]');
+    localStorage.setItem(keysA.sessionIdKey, '"cs_a"');
+    localStorage.setItem(keysGuest.historyKey, '["tin nhan khach vang lai"]');
+
+    chatSvc.clearLegacyAndUserChatCache('u5');
+    assert.equal(localStorage.getItem('tbm_customer_chat'), null, 'Phải xoá khoá legacy không gắn user');
+    assert.equal(localStorage.getItem('tbm_admin_chat'), null, 'Phải xoá khoá admin legacy');
+    assert.equal(localStorage.getItem(keysA.historyKey), null, 'Phải xoá cache chat của u5 khi đăng xuất');
+    assert.equal(localStorage.getItem(keysA.sessionIdKey), null);
+    assert.equal(localStorage.getItem(keysGuest.historyKey), '["tin nhan khach vang lai"]', 'Không xoá nhầm dữ liệu guest');
+  });
+});
+
+describe('Active banner selection on Home (LỖI #3)', () => {
+  it('selectActiveBanners giữ mọi banner đang bật kể cả order >= 4, sắp xếp theo order tăng dần, bỏ banner tắt/hết hạn và có ảnh dự phòng', () => {
+    assert.equal(typeof settingsSvc.selectActiveBanners, 'function', 'Thiếu export selectActiveBanners');
+    const now = new Date('2026-12-14T00:00:00+07:00');
+    const raw = [
+      { id: 'b4', title: 'Banner mới', subtitle: 'Khuyến mãi mới', image: '', link: '/banh-kem', order: 4, isActive: true },
+      { id: 'b2', title: 'Banner tắt', image: '/a.jpg', order: 2, isActive: false },
+      { id: 'b5', title: 'Banner hết hạn', image: '/b.jpg', order: 5, isActive: true, expiresAt: '2026-12-01' },
+      { id: 'b3', title: 'Giáng sinh', image: '/assets/images/banner-uu-dai.jpg', link: '/banh-kem/banh-theo-mua', order: 3, isActive: true },
+      { id: 'b1', title: 'Banner đầu', image: '/assets/images/hero.jpg', link: '/thiet-ke-banh', order: 1, isActive: true },
+    ];
+    const active = settingsSvc.selectActiveBanners(raw, now);
+    assert.deepEqual(active.map((b) => b.id), ['b1', 'b3', 'b4']);
+    assert.ok(active[2].image && active[2].image.startsWith('/assets/images/'), 'Banner thiếu ảnh phải có ảnh dự phòng');
+  });
+});
+
+describe('Validation error message casing (LỖI #8)', () => {
+  it('validateNumberRange và validateRequired viết hoa chữ cái đầu câu khi nhãn viết thường', () => {
+    const errRange = validateUtil.validateNumberRange('150', 'giá trị', 1, 100);
+    assert.equal(errRange, 'Giá trị phải từ 1 đến 100.');
+
+    const errLen = validateUtil.validateRequired('a'.repeat(25), 'mã code', 20);
+    assert.equal(errLen, 'Mã code không được dài quá 20 ký tự.');
+
+    const errEmpty = validateUtil.validateRequired('', 'giá trị', 100);
+    assert.equal(errEmpty, 'Vui lòng nhập giá trị.');
   });
 });

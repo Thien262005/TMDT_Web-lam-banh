@@ -1,9 +1,14 @@
 // validate.js – kiểm tra dữ liệu form bằng JS thuần
 // Mỗi hàm trả về chuỗi lỗi (tiếng Việt) hoặc '' nếu hợp lệ.
+function capitalizeLabel(label) {
+  const s = String(label || '').trim();
+  return s ? s.charAt(0).toLocaleUpperCase('vi-VN') + s.slice(1) : '';
+}
+
 export function validateRequired(value, label, maxLength = 200) {
   const text = String(value || '').trim();
   if (!text) return `Vui lòng nhập ${label}.`;
-  if (text.length > maxLength) return `${label} không được dài quá ${maxLength} ký tự.`;
+  if (text.length > maxLength) return `${capitalizeLabel(label)} không được dài quá ${maxLength} ký tự.`;
   return '';
 }
 
@@ -42,7 +47,7 @@ export function validatePassword(value) {
 export function validateNumberRange(value, label, min, max) {
   const n = Number(value);
   if (value === '' || Number.isNaN(n)) return `Vui lòng nhập ${label}.`;
-  if (n < min || n > max) return `${label} phải từ ${min} đến ${max}.`;
+  if (n < min || n > max) return `${capitalizeLabel(label)} phải từ ${min} đến ${max}.`;
   return '';
 }
 

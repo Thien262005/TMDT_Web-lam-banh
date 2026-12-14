@@ -311,6 +311,18 @@ describe('M12 – Inventory real IDs & shared check-cart summing duplicate varia
     assert.equal(r2.status, 200);
     assert.equal(r2.data.ok, false, '/cart/inventory-check phải dùng chung hàm và cộng dồn');
     assert.equal(r2.data.shortages[0].requested, totalReq);
+    assert.ok(Array.isArray(r1.data.variants) && r1.data.variants.length === 1, 'check-cart phải trả danh sách variants theo dõi tồn');
+    assert.equal(r1.data.variants[0].available, target.stock);
+
+    // Khi requested <= stock, shortages rỗng nhưng variants vẫn trả tồn thực để FE vô hiệu nút +
+    const rOk = await req('POST', '/api/inventory/check-cart', {
+      body: { items: [{ productId: target.productId, sizeId: target.sizeId, quantity: target.stock, key: 'line_ok' }] },
+    });
+    assert.equal(rOk.status, 200);
+    assert.equal(rOk.data.ok, true);
+    assert.equal(rOk.data.shortages.length, 0);
+    assert.equal(rOk.data.variants.length, 1);
+    assert.equal(rOk.data.variants[0].available, target.stock);
   });
 });
 

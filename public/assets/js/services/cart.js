@@ -1,8 +1,49 @@
 // cart.js – giỏ hàng và mã giảm giá đang áp dụng (lưu nháp localStorage, tồn kho kiểm tra trực tiếp qua backend)
 import { readStorage, writeStorage, removeStorage } from '../utils/storage.js';
+import { checkCartStock } from './inventory.js';
 
 const CART_KEY = 'tbm_cart';
 const COUPON_KEY = 'tbm_cart_coupon';
+
+// Bộ đệm tồn kho thực tế từ POST /api/inventory/check-cart trong phiên hiện tại
+const stockSnapshot = new Map();
+
+function variantLookupKey(productId, sizeId) {
+  return `${String(productId || '').trim()}::${String(sizeId || '').trim()}`;
+}
+
+function getItemStockEntry(item) {
+  if (!item || item.type === 'custom' || item.productId === 'custom' || !item.productId) return null;
+  const exact = stockSnapshot.get(variantLookupKey(item.productId, item.sizeId));
+  if (exact) return exact;
+  return stockSnapshot.get(variantLookupKey(item.productId, '')) || null;
+}
+
+export function clearCartStockSnapshot() {
+  stockSnapshot.clear();
+}
+
+export function updateCartStockSnapshot(checkResult) {
+  stockSnapshot.clear();
+  if (!checkResult || typeof checkResult !== 'object') return;
+  const list = Array.isArray(checkResult.variants)
+    ? checkResult.variants
+    : Array.isArray(checkResult.shortages)
+      ? checkResult.shortages
+      : [];
+  for (const entry of list) {
+    if (!entry || !entry.productId) continue;
+    const normalized = {
+      productId: String(entry.productId),
+      sizeId: String(entry.sizeId || ''),
+      productName: entry.productName || '',
+      sizeLabel: entry.sizeLabel || '',
+      available: Math.max(0, Number(entry.available) || 0),
+      trackStock: entry.trackStock !== false,
+    };
+    stockSnapshot.set(variantLookupKey(normalized.productId, normalized.sizeId), normalized);
+  }
+}
 
 export function getCartItems() {
   return readStorage(CART_KEY, []);
@@ -80,13 +121,115 @@ export function clearCart() {
   removeStorage(COUPON_KEY);
 }
 
-// Giới hạn mặc định trên UI giỏ hàng (tồn kho thực tế được kiểm tra tại server khi đặt hàng)
-export function getCartItemMaxStock() {
+// Kiểm tra một dòng giỏ hàng có theo dõi tồn kho hay không
+export function isCartItemTracked(item) {
+  if (!item || item.type === 'custom' || item.productId === 'custom' || !item.productId) return false;
+  const entry = getItemStockEntry(item);
+  if (entry) return Boolean(entry.trackStock);
+  return item.trackStock === true;
+}
+
+// Trả về tồn kho tối đa hiện có của dòng giỏ hàng (bánh làm theo đơn trả 99)
+export function getCartItemMaxStock(item) {
+  if (!item || item.type === 'custom' || item.productId === 'custom' || !item.productId) return 99;
+  const entry = getItemStockEntry(item);
+  if (entry && entry.trackStock) return Math.max(0, Number(entry.available) || 0);
+  if (item.trackStock === true && Number.isFinite(Number(item.availableStock))) {
+    return Math.max(0, Number(item.availableStock));
+  }
   return 99;
 }
 
-export function reconcileCartWithStock() {
-  return { items: getCartItems(), adjustments: [], outOfStockKeys: [] };
+// Đối chiếu giỏ hàng với snapshot tồn kho từ backend: tự hạ số lượng vượt tồn và bỏ chọn món hết hàng
+export function reconcileCartWithStock(checkResult = null) {
+  if (checkResult) updateCartStockSnapshot(checkResult);
+  const current = getCartItems();
+  const adjustments = [];
+  const outOfStockKeys = [];
+  const usedByVariant = new Map();
+  let changed = false;
+
+  const nextItems = current.map((item) => {
+    if (!item || item.type === 'custom' || item.productId === 'custom' || !item.productId) {
+      return item;
+    }
+    const entry = getItemStockEntry(item);
+    if (!entry || !entry.trackStock) return item;
+
+    const vKey = variantLookupKey(entry.productId, entry.sizeId);
+    const totalAvailable = Math.max(0, Number(entry.available) || 0);
+    const alreadyAllocated = usedByVariant.get(vKey) || 0;
+    const remaining = Math.max(0, totalAvailable - alreadyAllocated);
+    const label = item.sizeLabel ? `${item.name} (${item.sizeLabel})` : item.name;
+
+    if (totalAvailable <= 0) {
+      outOfStockKeys.push(item.key);
+      if (item.selected !== false) {
+        changed = true;
+      }
+      adjustments.push(`"${label}" đã hết hàng và không thể chọn thanh toán.`);
+      return Object.assign({}, item, { selected: false, trackStock: true, availableStock: 0 });
+    }
+
+    if (remaining <= 0) {
+      outOfStockKeys.push(item.key);
+      if (item.selected !== false) changed = true;
+      adjustments.push(`"${label}" đã vượt tổng tồn kho (${totalAvailable} sản phẩm) ở các dòng trong giỏ.`);
+      return Object.assign({}, item, { selected: false, trackStock: true, availableStock: totalAvailable });
+    }
+
+    const nextQty = Math.min(Math.max(1, Number(item.quantity) || 1), remaining);
+    usedByVariant.set(vKey, alreadyAllocated + nextQty);
+    if (nextQty !== item.quantity) {
+      changed = true;
+      adjustments.push(`"${label}" chỉ còn ${totalAvailable} sản phẩm, đã tự điều chỉnh số lượng từ ${item.quantity} xuống ${nextQty}.`);
+    }
+    if (item.trackStock !== true || item.availableStock !== totalAvailable) {
+      changed = true;
+    }
+    return Object.assign({}, item, { quantity: nextQty, trackStock: true, availableStock: totalAvailable });
+  });
+
+  if (changed) {
+    saveCartItems(nextItems);
+  }
+  return { items: nextItems, adjustments, outOfStockKeys };
+}
+
+// Đồng bộ tồn kho giỏ hàng với backend (POST /api/inventory/check-cart)
+export async function syncCartStockWithServer(checkerFn = checkCartStock) {
+  const items = getCartItems();
+  if (!items.length) {
+    clearCartStockSnapshot();
+    return { items: [], adjustments: [], outOfStockKeys: [], checked: true, error: null };
+  }
+  const payload = items
+    .filter((i) => i && i.type !== 'custom' && i.productId && i.productId !== 'custom')
+    .map((i) => ({
+      productId: i.productId,
+      sizeId: i.sizeId || '',
+      quantity: Math.max(1, Number(i.quantity) || 1),
+      key: i.key,
+    }));
+
+  if (!payload.length) {
+    clearCartStockSnapshot();
+    return { items, adjustments: [], outOfStockKeys: [], checked: true, error: null };
+  }
+
+  try {
+    const result = await checkerFn(payload);
+    const reconciled = reconcileCartWithStock(result);
+    return Object.assign({}, reconciled, { checked: true, error: null });
+  } catch (error) {
+    return {
+      items: getCartItems(),
+      adjustments: [],
+      outOfStockKeys: [],
+      checked: false,
+      error,
+    };
+  }
 }
 
 export function getSavedCouponCode() {
