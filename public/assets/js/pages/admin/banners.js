@@ -16,7 +16,7 @@ if (admin) {
     banners = await adminListBanners();
     qs('#banners-table').innerHTML = `
       <table class="responsive-table">
-        <thead><tr><th>Hình ảnh</th><th>Tiêu đề</th><th>Liên kết</th><th>Thứ tự</th><th>Hiển thị</th><th>Thao tác</th></tr></thead>
+        <thead><tr><th>Hình ảnh</th><th>Mô tả</th><th>Liên kết</th><th>Thứ tự</th><th>Hiển thị</th><th>Thao tác</th></tr></thead>
         <tbody>
           ${banners.map((b) => `
             <tr>

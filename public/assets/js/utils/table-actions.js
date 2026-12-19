@@ -1,5 +1,7 @@
 // table-actions.js – gắn event delegation dùng chung cho các nút hành động trong bảng admin
 // Mỗi nút dùng thuộc tính data-action="edit|delete|toggle|lock" và data-id="..."
+import { showToast } from '../components/toast.js';
+
 export function bindTableActions(container, handlers) {
   if (!container || container.dataset.actionsBound) return;
   container.dataset.actionsBound = '1';
@@ -9,7 +11,9 @@ export function bindTableActions(container, handlers) {
     const action = btn.dataset.action;
     const handler = handlers[action];
     if (typeof handler === 'function') {
-      handler(btn.dataset.id, btn, event);
+      Promise.resolve(handler(btn.dataset.id, btn, event)).catch((error) => {
+        showToast((error && error.message) || 'Thao tác thất bại, vui lòng thử lại.', 'error');
+      });
     }
   });
 }
