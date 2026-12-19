@@ -49,33 +49,37 @@ if (admin) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!validateForm(form, rules)) return;
-    await adminSaveSettings({
-      shopName: form.elements.shopName.value.trim(),
-      phone: form.elements.phone.value.trim(),
-      email: form.elements.email.value.trim(),
-      address: form.elements.address.value.trim(),
-      openingHours: [
-        { day: 'Thứ Hai – Thứ Sáu', hours: form.elements.hoursWeekday.value.trim() },
-        { day: 'Thứ Bảy – Chủ Nhật', hours: form.elements.hoursWeekend.value.trim() },
-      ],
-      shipping: {
-        baseFee: Number(form.elements.baseFee.value),
-        freeFrom: Number(form.elements.freeFrom.value),
-        minLeadHours: Number(form.elements.minLeadHours.value),
-      },
-      bank: {
-        bankId: form.elements.bankId.value,
-        accountNo: form.elements.accountNo.value.trim(),
-        accountName: form.elements.accountName.value.trim().toUpperCase(),
-      },
-      maxCustomCakesPerDay: Number(form.elements.maxCustomCakesPerDay.value),
-      showOutOfStock: form.elements.showOutOfStock.checked,
-      seo: {
-        title: form.elements.seoTitle.value.trim(),
-        description: form.elements.seoDescription.value.trim(),
-      },
-    });
-    showToast('Đã lưu cài đặt cửa hàng.');
+    try {
+      await adminSaveSettings({
+        shopName: form.elements.shopName.value.trim(),
+        phone: form.elements.phone.value.trim(),
+        email: form.elements.email.value.trim(),
+        address: form.elements.address.value.trim(),
+        openingHours: [
+          { day: 'Thứ Hai – Thứ Sáu', hours: form.elements.hoursWeekday.value.trim() },
+          { day: 'Thứ Bảy – Chủ Nhật', hours: form.elements.hoursWeekend.value.trim() },
+        ],
+        shipping: {
+          baseFee: Number(form.elements.baseFee.value),
+          freeFrom: Number(form.elements.freeFrom.value),
+          minLeadHours: Number(form.elements.minLeadHours.value),
+        },
+        bank: {
+          bankId: form.elements.bankId.value,
+          accountNo: form.elements.accountNo.value.trim(),
+          accountName: form.elements.accountName.value.trim().toUpperCase(),
+        },
+        maxCustomCakesPerDay: Number(form.elements.maxCustomCakesPerDay.value),
+        showOutOfStock: form.elements.showOutOfStock.checked,
+        seo: {
+          title: form.elements.seoTitle.value.trim(),
+          description: form.elements.seoDescription.value.trim(),
+        },
+      });
+      showToast('Đã lưu cài đặt cửa hàng.');
+    } catch (error) {
+      showToast(error.message || 'Không lưu được cài đặt.', 'error');
+    }
   });
 
   loadForm();
