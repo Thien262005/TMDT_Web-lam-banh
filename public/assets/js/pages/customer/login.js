@@ -2,7 +2,7 @@
 import { initLayout } from '../../components/layout.js';
 import { login, getCurrentUser } from '../../services/auth.js';
 import { isStaffRole, getDefaultAdminPath } from '../../services/roles.js';
-import { qs, qsa, getQueryParam } from '../../utils/dom.js';
+import { qs, getQueryParam } from '../../utils/dom.js';
 import { validateEmail, validateRequired, validateForm, attachLiveValidation } from '../../utils/validate.js';
 
 initLayout();
@@ -49,14 +49,5 @@ form.addEventListener('submit', async (event) => {
     alertBox.hidden = false;
     btn.disabled = false;
   }
-});
-
-qsa('[data-demo]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const isAdmin = btn.dataset.demo === 'admin';
-    form.elements.email.value = isAdmin ? 'admin@bakery.vn' : 'khach@bakery.vn';
-    form.elements.password.value = isAdmin ? 'Admin@123' : 'Khach@123';
-    alertBox.hidden = true;
-  });
 });
 
