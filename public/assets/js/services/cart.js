@@ -2,8 +2,92 @@
 import { readStorage, writeStorage, removeStorage } from '../utils/storage.js';
 import { checkCartStock } from './inventory.js';
 
-const CART_KEY = 'tbm_cart';
-const COUPON_KEY = 'tbm_cart_coupon';
+const LEGACY_CART_KEY = 'tbm_cart';
+const LEGACY_COUPON_KEY = 'tbm_cart_coupon';
+const SESSION_KEY = 'tbm_session';
+
+function getCartScope() {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (!raw) return 'guest';
+    const user = JSON.parse(raw);
+    const uid = user && user.id != null ? String(user.id).trim() : '';
+    return uid || 'guest';
+  } catch {
+    return 'guest';
+  }
+}
+
+export function getCartStorageKeys(scope = getCartScope()) {
+  const clean = String(scope || 'guest').trim() || 'guest';
+  return {
+    scope: clean,
+    cartKey: `${LEGACY_CART_KEY}:${clean}`,
+    couponKey: `${LEGACY_COUPON_KEY}:${clean}`,
+  };
+}
+
+export function clearLegacyCartCache() {
+  try {
+    removeStorage(LEGACY_CART_KEY);
+    removeStorage(LEGACY_COUPON_KEY);
+  } catch { /* bỏ qua */ }
+}
+
+function dispatchCartChanged() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('cart:changed'));
+    }
+  } catch { /* bỏ qua */ }
+}
+
+// Khi khách vãng lai đã bỏ bánh vào giỏ rồi đăng nhập: gộp giỏ guest vào tài khoản và xoá giỏ guest
+export function mergeGuestCartToUser(userId) {
+  clearLegacyCartCache();
+  clearCartStockSnapshot();
+  const uid = userId != null ? String(userId).trim() : '';
+  if (!uid || uid === 'guest') {
+    dispatchCartChanged();
+    return;
+  }
+  const guestKeys = getCartStorageKeys('guest');
+  const userKeys = getCartStorageKeys(uid);
+  const guestItems = readStorage(guestKeys.cartKey, []);
+  const guestCoupon = readStorage(guestKeys.couponKey, '');
+
+  if (Array.isArray(guestItems) && guestItems.length > 0) {
+    const userItems = readStorage(userKeys.cartKey, []);
+    const merged = Array.isArray(userItems) ? userItems.slice() : [];
+    for (const item of guestItems) {
+      if (!item || !item.key) continue;
+      const idx = merged.findIndex((x) => x.key === item.key);
+      if (idx !== -1) {
+        merged[idx] = Object.assign({}, merged[idx], {
+          quantity: Math.min(99, (Number(merged[idx].quantity) || 1) + (Number(item.quantity) || 1)),
+        });
+      } else {
+        merged.push(item);
+      }
+    }
+    writeStorage(userKeys.cartKey, merged);
+    removeStorage(guestKeys.cartKey);
+  }
+  if (guestCoupon && !readStorage(userKeys.couponKey, '')) {
+    writeStorage(userKeys.couponKey, guestCoupon);
+  }
+  removeStorage(guestKeys.couponKey);
+  dispatchCartChanged();
+}
+
+export function onCartAuthChanged() {
+  clearLegacyCartCache();
+  clearCartStockSnapshot();
+  dispatchCartChanged();
+}
+
+// Dọn khoá giỏ hàng cũ không tách tài khoản để tránh bị dính số lượng cũ giữa các phiên
+clearLegacyCartCache();
 
 // Bộ đệm tồn kho thực tế từ POST /api/inventory/check-cart trong phiên hiện tại
 const stockSnapshot = new Map();
@@ -46,7 +130,7 @@ export function updateCartStockSnapshot(checkResult) {
 }
 
 export function getCartItems() {
-  return readStorage(CART_KEY, []);
+  return readStorage(getCartStorageKeys().cartKey, []);
 }
 
 export function isCartItemSelected(item) {
@@ -58,8 +142,8 @@ export function getSelectedCartItems() {
 }
 
 export function saveCartItems(items) {
-  writeStorage(CART_KEY, items);
-  window.dispatchEvent(new CustomEvent('cart:changed'));
+  writeStorage(getCartStorageKeys().cartKey, items);
+  dispatchCartChanged();
 }
 
 export function getCartCount() {
@@ -117,8 +201,10 @@ export function removeCartItemsByKeys(keys) {
 }
 
 export function clearCart() {
-  saveCartItems([]);
-  removeStorage(COUPON_KEY);
+  const keys = getCartStorageKeys();
+  writeStorage(keys.cartKey, []);
+  removeStorage(keys.couponKey);
+  dispatchCartChanged();
 }
 
 // Kiểm tra một dòng giỏ hàng có theo dõi tồn kho hay không
@@ -233,12 +319,13 @@ export async function syncCartStockWithServer(checkerFn = checkCartStock) {
 }
 
 export function getSavedCouponCode() {
-  return readStorage(COUPON_KEY, '');
+  return readStorage(getCartStorageKeys().couponKey, '');
 }
 
 export function saveCouponCode(code) {
-  if (code) writeStorage(COUPON_KEY, code);
-  else removeStorage(COUPON_KEY);
+  const { couponKey } = getCartStorageKeys();
+  if (code) writeStorage(couponKey, code);
+  else removeStorage(couponKey);
 }
 
 // Tính tiền hàng, phí ship, giảm giá và tổng thanh toán (tạm tính trên UI; server tính lại khi tạo đơn)

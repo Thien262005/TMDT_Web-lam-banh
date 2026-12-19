@@ -1,6 +1,7 @@
 // auth.js – đăng ký, đăng nhập, đăng xuất, quên mật khẩu, hồ sơ và sổ địa chỉ (API thật)
 import { http, ApiError, tokenStore } from './http.js';
 import { clearLegacyAndUserChatCache } from './chat.js';
+import { mergeGuestCartToUser, onCartAuthChanged } from './cart.js';
 
 const SESSION_KEY = 'tbm_session';
 
@@ -18,7 +19,7 @@ function toPublicUser(user) {
   return copy;
 }
 
-function saveSession(user) {
+function saveSession(user, { mergeGuestCart = false } = {}) {
   const prev = getCurrentUser();
   const pub = toPublicUser(user);
   if (prev && prev.id && pub && pub.id && String(prev.id) !== String(pub.id)) {
@@ -27,6 +28,11 @@ function saveSession(user) {
     clearLegacyAndUserChatCache(null);
   }
   localStorage.setItem(SESSION_KEY, JSON.stringify(pub));
+  if (mergeGuestCart && pub && pub.id) {
+    mergeGuestCartToUser(pub.id);
+  } else if (!prev || !pub || String(prev.id || '') !== String(pub.id || '')) {
+    onCartAuthChanged();
+  }
   if (!prev || !pub || String(prev.id || '') !== String(pub.id || '')) {
     notifyAuthChanged(pub);
   }
@@ -61,6 +67,7 @@ export async function bootstrapSession({ force = false } = {}) {
         tokenStore.clear();
         localStorage.removeItem(SESSION_KEY);
         clearLegacyAndUserChatCache(prev?.id);
+        onCartAuthChanged();
         notifyAuthChanged(null);
         return null;
       }
@@ -91,13 +98,13 @@ export function requireAuth() {
 export async function login(email, password) {
   const result = await http.post('/auth/login', { email, password });
   tokenStore.set(result.token);
-  return saveSession(result.user);
+  return saveSession(result.user, { mergeGuestCart: true });
 }
 
 export async function register({ fullName, email, phone, password }) {
   const result = await http.post('/auth/register', { fullName, email, phone, password });
   tokenStore.set(result.token);
-  return saveSession(result.user);
+  return saveSession(result.user, { mergeGuestCart: true });
 }
 
 export async function logout() {
@@ -106,6 +113,7 @@ export async function logout() {
   tokenStore.clear();
   localStorage.removeItem(SESSION_KEY);
   clearLegacyAndUserChatCache(prev?.id);
+  onCartAuthChanged();
   notifyAuthChanged(null);
 }
 

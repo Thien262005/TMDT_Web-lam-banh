@@ -243,6 +243,7 @@ export function initLayout() {
 
   updateCartCount();
   window.addEventListener('cart:changed', updateCartCount);
+  window.addEventListener('auth:changed', updateCartCount);
   window.addEventListener('storage', updateCartCount); // đồng bộ giữa các tab
   initCarousels();
   initCustomerChat();

@@ -303,3 +303,42 @@ describe('Validation error message casing (LỖI #8)', () => {
     assert.equal(errEmpty, 'Vui lòng nhập giá trị.');
   });
 });
+
+describe('Cart scoping per user (logout / switch account)', () => {
+  it('tách riêng giỏ hàng theo tài khoản: đăng xuất về giỏ guest trống, đăng nhập tài khoản khác không dính giỏ cũ, gộp giỏ guest khi đăng nhập', () => {
+    localStorage.clear();
+    // Tài khoản u5 thêm 1 món vào giỏ
+    localStorage.setItem('tbm_session', JSON.stringify({ id: 'u5', role: 'customer' }));
+    cartSvc.addToCart({ key: 'p1|s16|', type: 'product', productId: 'p1', sizeId: 's16', name: 'Bánh dâu', unitPrice: 420000, quantity: 1 });
+    assert.equal(cartSvc.getCartCount(), 1);
+
+    // Đăng xuất -> chuyển sang giỏ guest (trống, số lượng = 0)
+    localStorage.removeItem('tbm_session');
+    cartSvc.onCartAuthChanged();
+    assert.equal(cartSvc.getCartCount(), 0);
+
+    // Đăng nhập tài khoản khác u18 -> không thấy giỏ của u5
+    localStorage.setItem('tbm_session', JSON.stringify({ id: 'u18', role: 'customer' }));
+    cartSvc.mergeGuestCartToUser('u18');
+    assert.equal(cartSvc.getCartCount(), 0);
+
+    // Khách vãng lai thêm 2 món rồi đăng nhập u18 -> gộp vào u18 và dọn giỏ guest
+    localStorage.removeItem('tbm_session');
+    cartSvc.addToCart({ key: 'p2|s16|', type: 'product', productId: 'p2', sizeId: 's16', name: 'Socola', unitPrice: 460000, quantity: 2 });
+    assert.equal(cartSvc.getCartCount(), 2);
+
+    localStorage.setItem('tbm_session', JSON.stringify({ id: 'u18', role: 'customer' }));
+    cartSvc.mergeGuestCartToUser('u18');
+    assert.equal(cartSvc.getCartCount(), 2);
+
+    // u18 đăng xuất -> giỏ guest trống (0)
+    localStorage.removeItem('tbm_session');
+    cartSvc.onCartAuthChanged();
+    assert.equal(cartSvc.getCartCount(), 0);
+
+    // u5 đăng nhập lại -> vẫn còn đúng 1 món của riêng u5
+    localStorage.setItem('tbm_session', JSON.stringify({ id: 'u5', role: 'customer' }));
+    cartSvc.mergeGuestCartToUser('u5');
+    assert.equal(cartSvc.getCartCount(), 1);
+  });
+});
