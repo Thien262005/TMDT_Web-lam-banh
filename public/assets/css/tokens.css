@@ -84,6 +84,8 @@
   --primary: #e08a3c;
   --primary-hover: #f0a05a;
   --accent: #e8667f;
+  --danger: #f27c74;
+  --success: #86c77c;
   --scrollbar-track: var(--cocoa-900);
   --scrollbar-thumb: #d98236;
   --scrollbar-thumb-hover: #f0a05a;
